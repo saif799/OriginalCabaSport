@@ -179,4 +179,33 @@ describe("overrideStatus", () => {
       expect(res.error).toContain("terminal");
     }
   });
+
+  it("rejects manual override of Échange to Delivered per ADR-0009", async () => {
+    const inv = await seedVariant(5);
+    const orderId = "ORD-STAT-ECH-DELIV";
+
+    await db.insert(ordersTable).values({
+      id: orderId,
+      nom_client: "Customer",
+      telephone: "0555111111",
+      adresse: "Alger",
+      commune: "Alger",
+      code_wilaya: "16",
+      montant: "0",
+      type: 2, // Échange
+      stop_desk: 0,
+      statusId: READY_TO_SHIP_STATUS_ID,
+    });
+
+    const res = await overrideStatus(
+      { orderId, targetStatusId: DELIVERED_STATUS_ID },
+      { exec: db as unknown as Executor },
+    );
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.status).toBe(400);
+      expect(res.error).toContain("ADR-0009");
+    }
+  });
 });

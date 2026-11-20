@@ -5,6 +5,7 @@ import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -45,6 +46,7 @@ export function OverrideStatusDialog({
 }: Props) {
   const [statuses, setStatuses] = useState<StatusGroupRow[]>([]);
   const [selectedStatusId, setSelectedStatusId] = useState<string>(order.statusId);
+  const [stockConfirmed, setStockConfirmed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -138,7 +140,10 @@ export function OverrideStatusDialog({
               <Label htmlFor="status-select">Select New Status</Label>
               <Select
                 value={selectedStatusId}
-                onValueChange={setSelectedStatusId}
+                onValueChange={(val) => {
+                  setSelectedStatusId(val);
+                  setStockConfirmed(false);
+                }}
                 disabled={submitting}
               >
                 <SelectTrigger id="status-select" className="w-full">
@@ -155,21 +160,45 @@ export function OverrideStatusDialog({
             </div>
 
             {isCancel && !isNoChange ? (
-              <Alert className="border-amber-300 bg-amber-50 text-amber-900">
-                <AlertTriangle className="h-4 w-4 text-amber-600" />
-                <AlertDescription className="text-xs">
-                  <strong>Stock Restoration:</strong> Setting this order to <strong>Cancel</strong> will immediately put its items back into stock, cancel any associated Échange links, and stop future courier sync tracking.
-                </AlertDescription>
-              </Alert>
+              <div className="space-y-2">
+                <Alert className="border-amber-300 bg-amber-50 text-amber-900">
+                  <AlertTriangle className="h-4 w-4 text-amber-600" />
+                  <AlertDescription className="text-xs">
+                    <strong>Stock Restoration:</strong> Setting this order to <strong>Cancel</strong> will immediately put its items back into stock, cancel any associated Échange links, and stop future courier sync tracking.
+                  </AlertDescription>
+                </Alert>
+                <div className="flex items-center space-x-2 pt-1">
+                  <Checkbox
+                    id="confirm-cancel-stock"
+                    checked={stockConfirmed}
+                    onCheckedChange={(c) => setStockConfirmed(Boolean(c))}
+                  />
+                  <Label htmlFor="confirm-cancel-stock" className="text-xs cursor-pointer">
+                    I confirm that items should be returned to stock
+                  </Label>
+                </div>
+              </div>
             ) : null}
 
             {isRetour && !isNoChange ? (
-              <Alert className="border-amber-300 bg-amber-50 text-amber-900">
-                <AlertTriangle className="h-4 w-4 text-amber-600" />
-                <AlertDescription className="text-xs">
-                  <strong>Stock Restoration:</strong> Setting this order to <strong>Retour</strong> will immediately restore its items to inventory and mark the parcel returned.
-                </AlertDescription>
-              </Alert>
+              <div className="space-y-2">
+                <Alert className="border-amber-300 bg-amber-50 text-amber-900">
+                  <AlertTriangle className="h-4 w-4 text-amber-600" />
+                  <AlertDescription className="text-xs">
+                    <strong>Stock Restoration:</strong> Setting this order to <strong>Retour</strong> will immediately restore its items to inventory and mark the parcel returned.
+                  </AlertDescription>
+                </Alert>
+                <div className="flex items-center space-x-2 pt-1">
+                  <Checkbox
+                    id="confirm-retour-stock"
+                    checked={stockConfirmed}
+                    onCheckedChange={(c) => setStockConfirmed(Boolean(c))}
+                  />
+                  <Label htmlFor="confirm-retour-stock" className="text-xs cursor-pointer">
+                    I confirm that returned items should be restored to stock
+                  </Label>
+                </div>
+              </div>
             ) : null}
           </div>
         )}
@@ -186,7 +215,11 @@ export function OverrideStatusDialog({
           {!isTerminal ? (
             <Button
               type="button"
-              disabled={submitting || isNoChange}
+              disabled={
+                submitting ||
+                isNoChange ||
+                ((isCancel || isRetour) && !stockConfirmed)
+              }
               onClick={handleSubmit}
             >
               {submitting ? "Updating..." : "Save Status"}

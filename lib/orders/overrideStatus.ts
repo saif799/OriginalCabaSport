@@ -62,6 +62,15 @@ export async function overrideStatus(
     );
   }
 
+  // Échanges cannot be manually marked as Delivered because ADR-0009 requires
+  // the Delivery Leg (T-EXCH) to confirm the swap happened before restocking the Returned Pair.
+  if (order.type === 2 && targetStatusId === "830826fd-80f5-4a29-829b-6421264c7695") {
+    return reject(
+      400,
+      "Échange delivery must be resolved by courier sync from both exchange legs (ADR-0009).",
+    );
+  }
+
   // Validate targetStatusId exists
   const [targetGroup] = await readExec
     .select({ id: stautsGroupsTable.id, name: stautsGroupsTable.name })
@@ -103,6 +112,10 @@ export async function overrideStatus(
         );
       }
     } else if (targetStatusId === RETURNED_STATUS_ID) {
+      // If an Échange is refused/returned, Outgoing Pairs return to stock and links are cleared
+      if (order.type === 2) {
+        await e.delete(echangeReturns).where(eq(echangeReturns.echangeId, orderId));
+      }
       if (items.length > 0) {
         await applyMovement(
           {

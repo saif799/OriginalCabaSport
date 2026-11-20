@@ -130,7 +130,7 @@ export function EditOrderDialog({
           remarque: loaded.order.remarque,
         });
         setMontant(loaded.order.montant);
-        setIsManualMontant(false);
+        setIsManualMontant(true);
 
         const initialRows: EditableItemRow[] = loaded.lines.map((l, index) => ({
           key: index + 1,
@@ -522,23 +522,25 @@ export function EditOrderDialog({
               <div className="space-y-1">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="edit-montant">Montant (DZD) *</Label>
-                  {isManualMontant ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsManualMontant(false);
-                        setMontant(String(calculatedMontant));
-                      }}
-                      className="flex items-center gap-1 text-xs text-primary hover:underline"
-                    >
-                      <RefreshCw className="h-3 w-3" />
-                      Auto-calc ({formatDA(calculatedMontant)})
-                    </button>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">
-                      Auto-calculated (fee: {formatDA(fee ?? 0)})
-                    </span>
-                  )}
+                  {!isLineItemsLocked ? (
+                    isManualMontant ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsManualMontant(false);
+                          setMontant(String(calculatedMontant));
+                        }}
+                        className="flex items-center gap-1 text-xs text-primary hover:underline"
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        Auto-calc ({formatDA(calculatedMontant)})
+                      </button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        Auto-calculated (fee: {formatDA(fee ?? 0)})
+                      </span>
+                    )
+                  ) : null}
                 </div>
                 <Input
                   id="edit-montant"
