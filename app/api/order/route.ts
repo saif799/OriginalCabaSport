@@ -89,13 +89,13 @@ export async function DELETE(request: Request) {
   if (denied) return denied;
 
   try {
-    const { orderId } = await request.json();
+    const { orderId, force } = await request.json();
 
     if (!orderId) {
       return Response.json({ error: "order ID is required." }, { status: 400 });
     }
 
-    const result = await cancelOrder(orderId);
+    const result = await cancelOrder(orderId, { force: Boolean(force) });
     if (!result.ok) {
       return Response.json({ error: result.error }, { status: result.status });
     }

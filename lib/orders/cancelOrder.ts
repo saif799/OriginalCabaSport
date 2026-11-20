@@ -15,6 +15,8 @@ export type CancelOrderDeps = {
   provider?: DeliveryProvider;
   /** Defaults to opening its own `txClient().transaction()`; tests pass a test-db handle. */
   exec?: Executor;
+  /** When true, skips provider deletion and cancels locally immediately. */
+  force?: boolean;
 };
 
 /**
@@ -56,20 +58,22 @@ export async function cancelOrder(
 
   const provider = deps.provider ?? getProvider(order.provider);
 
-  let deletion;
-  try {
-    deletion = await provider.deleteOrder(orderId);
-  } catch (providerError) {
-    console.log("provider failed to delete order", providerError);
-    return {
-      ok: false,
-      status: 502,
-      error: `Failed to delete order: ${(providerError as Error).message}`,
-    };
-  }
+  if (!deps.force) {
+    let deletion;
+    try {
+      deletion = await provider.deleteOrder(orderId);
+    } catch (providerError) {
+      console.log("provider failed to delete order", providerError);
+      return {
+        ok: false,
+        status: 502,
+        error: `Failed to delete order: ${(providerError as Error).message}`,
+      };
+    }
 
-  if (!deletion.ok) {
-    return { ok: false, status: 500, error: "Provider failed to delete order" };
+    if (!deletion.ok) {
+      return { ok: false, status: 500, error: "Provider failed to delete order" };
+    }
   }
 
   const items = await readExec

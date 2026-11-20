@@ -6,6 +6,8 @@ import type {
   NormalizedOrderInput,
   ProviderStatus,
   SyncTargets,
+  UpdateOrderInput,
+  UpdateOrderResult,
 } from "./types";
 import { fetchDhdTrackingStatuses } from "./dhdTrackings";
 
@@ -72,11 +74,69 @@ export const dhdProvider: DeliveryProvider = {
     );
 
     if (!res.ok) {
-      throw new Error("DHD failed to delete order");
+      if (res.status === 404) {
+        return { ok: true };
+      }
+      const text = await res.text().catch(() => "");
+      const lower = text.toLowerCase();
+      if (
+        lower.includes("not found") ||
+        lower.includes("introuvable") ||
+        lower.includes("supprim") ||
+        lower.includes("already")
+      ) {
+        return { ok: true };
+      }
+      throw new Error(`DHD failed to delete order: ${res.statusText || text}`);
     }
 
-    const apiResponse = await res.json();
-    return { ok: apiResponse?.delete === "success" };
+    const apiResponse = await res.json().catch(() => ({}));
+    if (apiResponse?.delete === "success") {
+      return { ok: true };
+    }
+    const msg = String(apiResponse?.message ?? apiResponse?.error ?? "").toLowerCase();
+    if (
+      msg.includes("not found") ||
+      msg.includes("introuvable") ||
+      msg.includes("supprim") ||
+      msg.includes("already")
+    ) {
+      return { ok: true };
+    }
+    return { ok: false };
+  },
+
+  async updateOrder(input: UpdateOrderInput): Promise<UpdateOrderResult> {
+    const params = new URLSearchParams();
+    params.set("tracking", input.tracking);
+    if (input.nom_client) params.set("client", input.nom_client);
+    if (input.telephone) params.set("tel", input.telephone);
+    if (input.telephone_2) params.set("tel2", input.telephone_2);
+    if (input.adresse) params.set("adresse", input.adresse);
+    if (input.commune) params.set("commune", input.commune);
+    if (input.code_wilaya) params.set("wilaya", input.code_wilaya);
+    if (input.montant) params.set("montant", input.montant);
+    if (input.remarque) params.set("remarque", input.remarque);
+    if (input.produit) {
+      params.set("product", input.produit);
+      params.set("reference", input.produit);
+    }
+    if (input.type !== undefined) params.set("type", String(input.type));
+    if (input.stop_desk !== undefined) params.set("stop_desk", String(input.stop_desk));
+
+    const res = await fetch(`${BASE_URL}/update/order?${params.toString()}`, {
+      method: "POST",
+      headers: {
+        authorization: authHeader(),
+      },
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new Error(`DHD failed to update order: ${res.status} ${text || res.statusText}`);
+    }
+
+    return { ok: true };
   },
 
   async fetchStatuses({ inFlight }: SyncTargets): Promise<ProviderStatus[]> {

@@ -1,10 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeftRight, MessageCircle, MoreHorizontal } from "lucide-react";
+import {
+  ArrowLeftRight,
+  MessageCircle,
+  MoreHorizontal,
+  Pencil,
+  SlidersHorizontal,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,11 +34,15 @@ import {
 import {
   DELIVERED_STATUS_ID,
   EN_LIVRAISON_STATUS_ID,
+  READY_TO_SHIP_STATUS_ID,
+  RESOLVED_STATUS_IDS,
 } from "@/lib/orders/status";
 import type { EchangeLinks } from "@/lib/orders/echange";
 import type { OrderType } from "./columns";
 import { WhatsAppMessageDialog } from "./WhatsAppMessageDialog";
 import { EchangeDialog } from "./EchangeDialog";
+import { EditOrderDialog } from "./EditOrderDialog";
+import { OverrideStatusDialog } from "./OverrideStatusDialog";
 
 export function OrderRowActions({
   order,
@@ -50,21 +62,26 @@ export function OrderRowActions({
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [forceDelete, setForceDelete] = useState(false);
   const [whatsAppOpen, setWhatsAppOpen] = useState(false);
   const [echangeOpen, setEchangeOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [overrideOpen, setOverrideOpen] = useState(false);
 
-  // Offered only while the parcel is with the livreur. The message says it is
-  // arriving imminently, which is false on every other status — and on the 444
-  // delivered rows it would be sent to someone who already has their shoes.
+  // Offered only while the parcel is with the livreur.
   const canMessage = order.statusId === EN_LIVRAISON_STATUS_ID;
 
-  // The customer must have the pair to hand it back, only DHD carries an
-  // Échange, and each pair goes once (ADR-0009). A delivered Échange counts:
-  // to swap again, start from the Échange.
+  // The customer must have the pair to hand it back, only DHD carries an Échange.
   const canExchange =
     order.provider === "dhd" &&
     order.statusId === DELIVERED_STATUS_ID &&
     (echange?.exchangeablePairs ?? 0) > 0;
+
+  // Editable only while ready to ship.
+  const canEdit = order.statusId === READY_TO_SHIP_STATUS_ID;
+
+  // Status can be overridden for any non-terminal order.
+  const canOverrideStatus = !RESOLVED_STATUS_IDS.includes(order.statusId);
 
   const handleDelete = async () => {
     setIsDeleting(true);
@@ -72,16 +89,15 @@ export function OrderRowActions({
       const res = await fetch("/api/order", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId: order.id }),
+        body: JSON.stringify({ orderId: order.id, force: forceDelete }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err?.message || err?.error || "Failed to delete order");
       }
       setConfirmOpen(false);
+      setForceDelete(false);
       toast.success("Order deleted — stock restored");
-      // A server refetch rather than a full reload: the page's list state lives
-      // in the URL, so refreshing keeps the current filters, page and sort.
       onDeleted();
     } catch (error) {
       toast.error((error as Error).message || "Failed to delete order");
@@ -106,11 +122,34 @@ export function OrderRowActions({
           >
             Copy Livreur Number
           </DropdownMenuItem>
+
+          {canEdit ? (
+            <DropdownMenuItem
+              onSelect={(event) => {
+                event.preventDefault();
+                setEditOpen(true);
+              }}
+            >
+              <Pencil className="h-4 w-4" />
+              Edit Order
+            </DropdownMenuItem>
+          ) : null}
+
+          {canOverrideStatus ? (
+            <DropdownMenuItem
+              onSelect={(event) => {
+                event.preventDefault();
+                setOverrideOpen(true);
+              }}
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+              Override Status
+            </DropdownMenuItem>
+          ) : null}
+
           {canMessage ? (
             <DropdownMenuItem
               onSelect={(event) => {
-                // Same reason as Delete below: let the menu close before the
-                // dialog opens, or Radix fights over focus between the two.
                 event.preventDefault();
                 setWhatsAppOpen(true);
               }}
@@ -121,6 +160,7 @@ export function OrderRowActions({
                 : "Send WhatsApp"}
             </DropdownMenuItem>
           ) : null}
+
           {canExchange ? (
             <DropdownMenuItem
               onSelect={(event) => {
@@ -132,13 +172,13 @@ export function OrderRowActions({
               Échanger
             </DropdownMenuItem>
           ) : null}
+
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
             onSelect={(event) => {
-              // Let the menu close before the dialog opens, otherwise Radix
-              // fights over focus between the two overlays.
               event.preventDefault();
+              setForceDelete(false);
               setConfirmOpen(true);
             }}
           >
@@ -146,6 +186,24 @@ export function OrderRowActions({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      {canEdit ? (
+        <EditOrderDialog
+          order={order}
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          onUpdated={onDeleted}
+        />
+      ) : null}
+
+      {canOverrideStatus ? (
+        <OverrideStatusDialog
+          order={order}
+          open={overrideOpen}
+          onOpenChange={setOverrideOpen}
+          onUpdated={onDeleted}
+        />
+      ) : null}
 
       {canMessage ? (
         <WhatsAppMessageDialog
@@ -175,12 +233,23 @@ export function OrderRowActions({
               can&apos;t be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          <div className="flex items-center space-x-2 py-2">
+            <Checkbox
+              id="force-delete"
+              checked={forceDelete}
+              onCheckedChange={(checked) => setForceDelete(Boolean(checked))}
+            />
+            <Label htmlFor="force-delete" className="text-xs text-muted-foreground cursor-pointer">
+              Force delete locally without contacting carrier (e.g. if already deleted on DHD)
+            </Label>
+          </div>
+
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               disabled={isDeleting}
               onClick={(event) => {
-                // Keep the dialog mounted while the request is in flight.
                 event.preventDefault();
                 handleDelete();
               }}

@@ -154,6 +154,17 @@ The four verdicts a Delivery Record resolves to, read top-down so that the worst
 ### Wilaya / Commune
 The two administrative levels an Algerian delivery address resolves to: the Wilaya (province, numbered 1–58) and the Commune within it. A Delivery Provider need not cover every Wilaya. Fees are quoted per Wilaya by both couriers; Stop Desk availability varies per Commune.
 
+## Order Lifecycle & Management
+
+### Order Edit
+Updating details on an order that was entered erroneously. Permitted **strictly while in the Ready to Ship (`prete a expedier`) status**, before courier pickup or processing. For standard orders, this encompasses customer contact, delivery address, delivery mode, and line items (products, sizes, and quantities). If line items change, Physical Quantity is updated atomically (cancelling old lines and selling new lines in a single transaction). For Échanges (`type = 2`) and Borrower-placed orders, line items are locked to maintain return linkage and borrower stock integrity, permitting only contact and address corrections. Changes are pushed to DHD via its update API prior to local commit.
+
+### Manual Status Override
+An intentional, out-of-band status change initiated by an administrator in the admin dashboard. Designed as an operational escape hatch to resolve orders stuck due to external courier discrepancies or parcels deleted directly on courier platforms. Moving an order forward into a terminal state (such as `Cancel` or `Retour`) applies the corresponding stock restoration movements under confirmation, and permanently removes the order from future courier sync polls. Backward transitions from terminal states are prohibited to safeguard stock integrity.
+
+### Degraded Courier Cancellation
+The cancellation of an order where the courier's cancellation API is invoked, but if the parcel is already missing or deleted on the courier side (e.g. 404 Not Found), local cancellation and stock restoration proceed normally rather than failing. Prevents orders from becoming indefinitely stuck when parcels were already purged on external provider systems.
+
 ## Access
 
 ### Admin Session

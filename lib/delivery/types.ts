@@ -24,7 +24,23 @@ export type NormalizedOrderInput = {
 
 export type CreateOrderResult = { tracking: string };
 export type DeleteOrderResult = { ok: boolean };
+export type UpdateOrderResult = { ok: boolean };
 export type ProviderStatus = { tracking: string; status: string };
+
+export type UpdateOrderInput = {
+  tracking: string;
+  nom_client?: string;
+  telephone?: string;
+  telephone_2?: string | null;
+  adresse?: string;
+  commune?: string;
+  code_wilaya?: string;
+  montant?: string;
+  remarque?: string | null;
+  produit?: string;
+  type?: number;
+  stop_desk?: number;
+};
 
 /** Our own order ids for one provider, as handed to `fetchStatuses`. */
 export type SyncTargets = {
@@ -42,6 +58,7 @@ export interface DeliveryProvider {
   name: DeliveryProviderName;
   createOrder(input: NormalizedOrderInput): Promise<CreateOrderResult>;
   deleteOrder(tracking: string): Promise<DeleteOrderResult>;
+  updateOrder?(input: UpdateOrderInput): Promise<UpdateOrderResult>;
   /**
    * The current status of our parcels, for sync. May also return parcels that
    * are not ours (DHD lists everything on the account); the caller ignores those.
