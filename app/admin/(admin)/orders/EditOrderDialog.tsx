@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, ChevronsUpDown, Info, RefreshCw, X } from "lucide-react";
+import { AlertCircle, ChevronsUpDown, Info, Plus, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Popover,
   PopoverContent,
@@ -242,140 +243,173 @@ export function EditOrderDialog({
     }
   };
 
+  // A line whose size has sold out since the order was placed is missing from
+  // `data.products` (in-stock only), so fall back to what the order recorded.
+  const lineByInventoryId = useMemo(() => {
+    const map = new Map<string, EditOrderStart["lines"][number]>();
+    for (const l of data?.lines ?? []) map.set(l.shoeInventoryId, l);
+    return map;
+  }, [data]);
+
+  const updateItem = (key: number, next: Partial<EditableItemRow>) =>
+    setItems((prev) => prev.map((r) => (r.key === key ? { ...r, ...next } : r)));
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Edit Order {order.id}</DialogTitle>
+      {/* Header and footer stay put; only the form between them scrolls. */}
+      <DialogContent className="flex max-h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] flex-col gap-0 p-0 sm:max-h-[90vh] sm:max-w-3xl">
+        <DialogHeader className="shrink-0 border-b px-4 py-4 pe-12 text-start sm:px-6">
+          <DialogTitle className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            Edit order
+            <span className="break-all font-mono text-sm font-normal text-muted-foreground">
+              {order.id}
+            </span>
+          </DialogTitle>
           <DialogDescription>
-            Update customer information, delivery details, and products while ready to ship.
+            Update customer, delivery and products while the order is ready to ship.
           </DialogDescription>
         </DialogHeader>
 
-        {loading ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            Loading order details...
-          </p>
-        ) : loadError ? (
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
-            <AlertDescription>{loadError}</AlertDescription>
-          </Alert>
-        ) : (
-          <div className="space-y-6 py-2">
-            {error ? (
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            ) : null}
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+          {loading ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              Loading order details...
+            </p>
+          ) : loadError ? (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>{loadError}</AlertDescription>
+            </Alert>
+          ) : (
+            <div className="space-y-6">
+              {error ? (
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              ) : null}
 
-            {isLineItemsLocked ? (
-              <Alert className="border-blue-200 bg-blue-50 text-blue-900">
-                <Info className="h-4 w-4 text-blue-600" />
-                <AlertDescription className="text-xs">
-                  {order.type === 2
-                    ? "This is an Échange order. Line items cannot be modified to protect return links and price calculations."
-                    : "This order was placed by a borrower. Line items are locked to preserve borrower ledger integrity."}
-                </AlertDescription>
-              </Alert>
-            ) : null}
+              {isLineItemsLocked ? (
+                <Alert className="border-blue-200 bg-blue-50 text-blue-900">
+                  <Info className="h-4 w-4 text-blue-600" />
+                  <AlertDescription className="text-xs">
+                    {order.type === 2
+                      ? "This is an Échange order. Line items cannot be modified to protect return links and price calculations."
+                      : "This order was placed by a borrower. Line items are locked to preserve borrower ledger integrity."}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
 
-            {/* Line items section */}
-            <section className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold">Ordered Products</h3>
-                <span className="text-xs text-muted-foreground">
-                  Merchandise: {formatDA(merchandiseTotal)}
-                </span>
-              </div>
+              <section className="space-y-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h3 className="text-sm font-semibold">Products</h3>
+                  <span className="text-xs text-muted-foreground">
+                    Merchandise{" "}
+                    <span className="font-medium tabular-nums text-foreground">
+                      {formatDA(merchandiseTotal)}
+                    </span>
+                  </span>
+                </div>
 
-              <div className="space-y-2 rounded-lg border p-3 bg-muted/20">
-                {items.map((row) => {
-                  const product = data?.products.find((p) => p.shoeId === row.shoeId);
-                  const size = sizeByInventoryId.get(row.inventoryId);
-                  return (
-                    <div
-                      key={row.key}
-                      className="flex flex-wrap items-center gap-2 border-b pb-2 last:border-0 last:pb-0"
-                    >
-                      <span className="min-w-[140px] flex-1 text-sm font-medium">
-                        {product?.label ?? "Product"}
-                      </span>
+                <div className="divide-y rounded-lg border">
+                  {items.map((row) => {
+                    const product = data?.products.find((p) => p.shoeId === row.shoeId);
+                    const line = lineByInventoryId.get(row.inventoryId);
+                    const size = sizeByInventoryId.get(row.inventoryId);
+                    const label =
+                      product?.label ?? (line ? `${line.modelName} ${line.color}` : "Product");
+                    const sizeLabel = size?.size ?? line?.size;
+                    const unitPrice = size?.price ?? line?.price;
+                    const lineTotal =
+                      unitPrice != null ? formatDA(unitPrice * row.quantity) : "";
 
-                      {!isLineItemsLocked ? (
-                        <>
-                          <Select
-                            value={row.inventoryId}
-                            onValueChange={(inventoryId) =>
-                              setItems((prev) =>
-                                prev.map((r) =>
-                                  r.key === row.key ? { ...r, inventoryId } : r,
-                                ),
-                              )
-                            }
-                          >
-                            <SelectTrigger className="w-32">
-                              <SelectValue>{size?.size}</SelectValue>
-                            </SelectTrigger>
-                            <SelectContent>
-                              {product?.sizes.map((s) => (
-                                <SelectItem
-                                  key={s.inventoryId}
-                                  value={s.inventoryId}
-                                >
-                                  Size {s.size} ({s.quantity} in stock)
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                    const removeButton = (className: string) => (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Remove ${label}`}
+                        className={`size-8 shrink-0 text-muted-foreground hover:text-destructive ${className}`}
+                        onClick={() => removeItem(row.key)}
+                      >
+                        <X className="size-4" />
+                      </Button>
+                    );
 
-                          <div className="flex items-center gap-1">
-                            <Label className="text-xs text-muted-foreground">Qty:</Label>
+                    return (
+                      <div
+                        key={row.key}
+                        className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-3"
+                      >
+                        <div className="flex min-w-0 flex-1 items-start justify-between gap-2">
+                          <span className="min-w-0 break-words text-sm font-medium leading-snug">
+                            {label}
+                          </span>
+                          {!isLineItemsLocked ? removeButton("-my-1 sm:hidden") : null}
+                        </div>
+
+                        {!isLineItemsLocked ? (
+                          <div className="flex items-center gap-2 sm:gap-3">
+                            <Select
+                              value={row.inventoryId}
+                              onValueChange={(inventoryId) =>
+                                updateItem(row.key, { inventoryId })
+                              }
+                            >
+                              <SelectTrigger
+                                aria-label="Size"
+                                className="min-w-0 flex-1 sm:w-32 sm:flex-none"
+                              >
+                                <SelectValue>
+                                  {sizeLabel ? `Size ${sizeLabel}` : "Size"}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                {product?.sizes.map((s) => (
+                                  <SelectItem key={s.inventoryId} value={s.inventoryId}>
+                                    Size {s.size} ({s.quantity} in stock)
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+
                             <Input
                               type="number"
+                              inputMode="numeric"
+                              aria-label="Quantity"
                               min={1}
                               max={20}
                               value={row.quantity}
-                              onChange={(e) => {
-                                const q = Math.max(
-                                  1,
-                                  Math.floor(Number(e.target.value) || 1),
-                                );
-                                setItems((prev) =>
-                                  prev.map((r) =>
-                                    r.key === row.key ? { ...r, quantity: q } : r,
+                              onChange={(e) =>
+                                updateItem(row.key, {
+                                  quantity: Math.max(
+                                    1,
+                                    Math.floor(Number(e.target.value) || 1),
                                   ),
-                                );
-                              }}
-                              className="h-9 w-16"
+                                })
+                              }
+                              className="h-9 w-16 shrink-0 text-center"
                             />
+
+                            <span className="w-24 shrink-0 text-right text-sm font-medium tabular-nums">
+                              {lineTotal}
+                            </span>
+
+                            {removeButton("hidden sm:inline-flex")}
                           </div>
-
-                          <span className="w-24 text-right text-sm font-medium">
-                            {size ? formatDA(size.price * row.quantity) : ""}
-                          </span>
-
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-8 p-0"
-                            onClick={() => removeItem(row.key)}
-                          >
-                            <X className="h-4 w-4 text-muted-foreground hover:text-destructive" />
-                          </Button>
-                        </>
-                      ) : (
-                        <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                          <span>Size: {size?.size}</span>
-                          <span>Qty: {row.quantity}</span>
-                          <span>{size ? formatDA(size.price * row.quantity) : ""}</span>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                        ) : (
+                          <div className="flex items-center gap-4 text-sm text-muted-foreground sm:justify-end">
+                            <span>Size {sizeLabel}</span>
+                            <span>×{row.quantity}</span>
+                            <span className="ms-auto font-medium tabular-nums text-foreground sm:ms-0 sm:w-24 sm:text-right">
+                              {lineTotal}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
 
                 {!isLineItemsLocked && data ? (
                   <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
@@ -384,10 +418,13 @@ export function EditOrderDialog({
                         type="button"
                         variant="outline"
                         role="combobox"
-                        className="mt-2 w-full justify-between"
+                        className="w-full justify-between"
                       >
-                        Add another shoe to this order
-                        <ChevronsUpDown className="h-4 w-4 opacity-50" />
+                        <span className="flex items-center gap-2">
+                          <Plus className="size-4" />
+                          Add a shoe
+                        </span>
+                        <ChevronsUpDown className="size-4 opacity-50" />
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent
@@ -417,157 +454,166 @@ export function EditOrderDialog({
                     </PopoverContent>
                   </Popover>
                 ) : null}
-              </div>
-            </section>
+              </section>
 
-            {/* Customer Details */}
-            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="edit-nom">Customer Name *</Label>
-                <Input
-                  id="edit-nom"
-                  value={fields.nom_client}
-                  onChange={(e) => patchFields({ nom_client: e.target.value })}
-                />
-              </div>
+              <section className="space-y-3">
+                <h3 className="text-sm font-semibold">Customer</h3>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label htmlFor="edit-nom">Name *</Label>
+                    <Input
+                      id="edit-nom"
+                      value={fields.nom_client}
+                      onChange={(e) => patchFields({ nom_client: e.target.value })}
+                    />
+                  </div>
 
-              <div className="space-y-1">
-                <Label htmlFor="edit-tel">Phone *</Label>
-                <Input
-                  id="edit-tel"
-                  type="tel"
-                  value={fields.telephone}
-                  onChange={(e) => patchFields({ telephone: e.target.value })}
-                />
-              </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="edit-tel">Phone *</Label>
+                    <Input
+                      id="edit-tel"
+                      type="tel"
+                      inputMode="tel"
+                      value={fields.telephone}
+                      onChange={(e) => patchFields({ telephone: e.target.value })}
+                    />
+                  </div>
 
-              <div className="space-y-1">
-                <Label htmlFor="edit-tel2">Secondary Phone</Label>
-                <Input
-                  id="edit-tel2"
-                  type="tel"
-                  value={fields.telephone_2 ?? ""}
-                  onChange={(e) =>
-                    patchFields({ telephone_2: e.target.value || null })
-                  }
-                />
-              </div>
-
-              <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="edit-addr">Delivery Address *</Label>
-                <Input
-                  id="edit-addr"
-                  value={fields.adresse}
-                  onChange={(e) => patchFields({ adresse: e.target.value })}
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="edit-wilaya">Wilaya *</Label>
-                <Select
-                  value={fields.code_wilaya}
-                  onValueChange={(code) => {
-                    patchFields({ code_wilaya: code, commune: "" });
-                  }}
-                >
-                  <SelectTrigger id="edit-wilaya">
-                    <SelectValue placeholder="Select Wilaya" />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-60">
-                    {wilayas.map((w) => (
-                      <SelectItem key={w.wilayaId} value={String(w.wilayaId)}>
-                        {w.wilayaId} - {w.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="edit-commune">Commune *</Label>
-                <Select
-                  value={fields.commune}
-                  onValueChange={(commune) => patchFields({ commune })}
-                  disabled={!fields.code_wilaya}
-                >
-                  <SelectTrigger id="edit-commune">
-                    <SelectValue placeholder="Select Commune" />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-60">
-                    {communeNames.map((c) => (
-                      <SelectItem key={c} value={c}>
-                        {c}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="edit-mode">Delivery Mode</Label>
-                <Select
-                  value={String(fields.stop_desk)}
-                  onValueChange={(val) => patchFields({ stop_desk: Number(val) })}
-                >
-                  <SelectTrigger id="edit-mode">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="0">Home Delivery (À domicile)</SelectItem>
-                    <SelectItem value="1">Stop Desk (Bureau)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="edit-montant">Montant (DZD) *</Label>
-                  {!isLineItemsLocked ? (
-                    isManualMontant ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsManualMontant(false);
-                          setMontant(String(calculatedMontant));
-                        }}
-                        className="flex items-center gap-1 text-xs text-primary hover:underline"
-                      >
-                        <RefreshCw className="h-3 w-3" />
-                        Auto-calc ({formatDA(calculatedMontant)})
-                      </button>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">
-                        Auto-calculated (fee: {formatDA(fee ?? 0)})
-                      </span>
-                    )
-                  ) : null}
+                  <div className="space-y-1.5">
+                    <Label htmlFor="edit-tel2">Secondary phone</Label>
+                    <Input
+                      id="edit-tel2"
+                      type="tel"
+                      inputMode="tel"
+                      value={fields.telephone_2 ?? ""}
+                      onChange={(e) =>
+                        patchFields({ telephone_2: e.target.value || null })
+                      }
+                    />
+                  </div>
                 </div>
-                <Input
-                  id="edit-montant"
-                  value={effectiveMontant}
-                  onChange={(e) => {
-                    setIsManualMontant(true);
-                    setMontant(e.target.value);
-                  }}
-                />
-              </div>
+              </section>
 
-              <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="edit-remarque">Remarks / Notes</Label>
-                <Input
-                  id="edit-remarque"
-                  value={fields.remarque ?? ""}
-                  onChange={(e) =>
-                    patchFields({ remarque: e.target.value || null })
-                  }
-                  placeholder="Optional delivery instructions..."
-                />
-              </div>
-            </section>
-          </div>
-        )}
+              <section className="space-y-3">
+                <h3 className="text-sm font-semibold">Delivery</h3>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="edit-wilaya">Wilaya *</Label>
+                    <Select
+                      value={fields.code_wilaya}
+                      onValueChange={(code) => {
+                        patchFields({ code_wilaya: code, commune: "" });
+                      }}
+                    >
+                      <SelectTrigger id="edit-wilaya" className="w-full">
+                        <SelectValue placeholder="Select wilaya" />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-60">
+                        {wilayas.map((w) => (
+                          <SelectItem key={w.wilayaId} value={String(w.wilayaId)}>
+                            {w.wilayaId} - {w.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-        <DialogFooter className="gap-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="edit-commune">Commune *</Label>
+                    <Select
+                      value={fields.commune}
+                      onValueChange={(commune) => patchFields({ commune })}
+                      disabled={!fields.code_wilaya}
+                    >
+                      <SelectTrigger id="edit-commune" className="w-full">
+                        <SelectValue placeholder="Select commune" />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-60">
+                        {communeNames.map((c) => (
+                          <SelectItem key={c} value={c}>
+                            {c}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label htmlFor="edit-addr">Address *</Label>
+                    <Input
+                      id="edit-addr"
+                      value={fields.adresse}
+                      onChange={(e) => patchFields({ adresse: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="edit-mode">Delivery mode</Label>
+                    <Select
+                      value={String(fields.stop_desk)}
+                      onValueChange={(val) => patchFields({ stop_desk: Number(val) })}
+                    >
+                      <SelectTrigger id="edit-mode" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="0">Home delivery (À domicile)</SelectItem>
+                        <SelectItem value="1">Stop desk (Bureau)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="edit-montant">Montant (DZD) *</Label>
+                    <Input
+                      id="edit-montant"
+                      inputMode="numeric"
+                      value={effectiveMontant}
+                      onChange={(e) => {
+                        setIsManualMontant(true);
+                        setMontant(e.target.value);
+                      }}
+                    />
+                    {!isLineItemsLocked ? (
+                      isManualMontant ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsManualMontant(false);
+                            setMontant(String(calculatedMontant));
+                          }}
+                          className="flex items-center gap-1 text-xs text-primary hover:underline"
+                        >
+                          <RefreshCw className="size-3" />
+                          Use calculated ({formatDA(calculatedMontant)})
+                        </button>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          Products + delivery fee ({formatDA(fee ?? 0)})
+                        </p>
+                      )
+                    ) : null}
+                  </div>
+
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label htmlFor="edit-remarque">Notes</Label>
+                    <Textarea
+                      id="edit-remarque"
+                      rows={2}
+                      value={fields.remarque ?? ""}
+                      onChange={(e) =>
+                        patchFields({ remarque: e.target.value || null })
+                      }
+                      placeholder="Optional delivery instructions..."
+                    />
+                  </div>
+                </div>
+              </section>
+            </div>
+          )}
+        </div>
+
+        <DialogFooter className="shrink-0 gap-2 border-t px-4 py-3 sm:px-6">
           <Button
             type="button"
             variant="outline"
@@ -581,7 +627,7 @@ export function EditOrderDialog({
             disabled={submitting || loading || !!loadError}
             onClick={handleSubmit}
           >
-            {submitting ? "Saving..." : "Save Changes"}
+            {submitting ? "Saving..." : "Save changes"}
           </Button>
         </DialogFooter>
       </DialogContent>
