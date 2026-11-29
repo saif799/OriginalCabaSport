@@ -10,6 +10,10 @@
     "placeholder": "Rechercher un modèle ou une couleur…",
     "label": "Rechercher un modèle ou une couleur"
   },
+  "quickSize": {
+    "label": "Pointure",
+    "all": "Toutes"
+  },
   "count_one": "Produits ({{count}})",
   "count_other": "Produits ({{count}})",
   "sort": {

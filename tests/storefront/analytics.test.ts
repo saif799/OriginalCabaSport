@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  changedFilters,
   trackBeginCheckout,
+  trackFilterApply,
+  trackFilterButtonClick,
   trackPageView,
   trackPurchase,
   trackViewItem,
@@ -146,6 +149,65 @@ describe("storefront analytics", () => {
           { item_id: "shoe-2", price: 12000, quantity: 1 },
         ],
       });
+    });
+  });
+
+  describe("trackFilterButtonClick", () => {
+    it("fires filter_button_click on GA4 with the page path", () => {
+      trackFilterButtonClick();
+      expect(mockGtag).toHaveBeenCalledWith("event", "filter_button_click", {
+        page_path: expect.any(String),
+      });
+    });
+  });
+
+  describe("trackFilterApply", () => {
+    it("fires filter_apply on GA4 with filter parameters", () => {
+      trackFilterApply({
+        filterType: "size",
+        value: "42",
+        resultCount: 15,
+        source: "quick_bar",
+      });
+      expect(mockGtag).toHaveBeenCalledWith("event", "filter_apply", {
+        filter_type: "size",
+        filter_value: "42",
+        result_count: 15,
+        filter_source: "quick_bar",
+      });
+    });
+  });
+
+  describe("changedFilters", () => {
+    const none = { models: [], sizes: [], minPrice: null, maxPrice: null };
+
+    it("reports nothing when nothing changed", () => {
+      expect(changedFilters(none, { ...none })).toEqual([]);
+    });
+
+    it("reports each changed type with its whole selection, sorted", () => {
+      expect(
+        changedFilters(none, { ...none, sizes: [43, 41], models: ["Dunk"] }),
+      ).toEqual([
+        { filterType: "size", value: "41,43" },
+        { filterType: "model", value: "Dunk" },
+      ]);
+    });
+
+    it("ignores a reordering of the same selection", () => {
+      expect(
+        changedFilters({ ...none, sizes: [41, 43] }, { ...none, sizes: [43, 41] }),
+      ).toEqual([]);
+    });
+
+    it("treats clearing a filter as no apply", () => {
+      expect(changedFilters({ ...none, sizes: [42] }, none)).toEqual([]);
+    });
+
+    it("folds both price bounds into one value", () => {
+      expect(changedFilters(none, { ...none, maxPrice: "9000" })).toEqual([
+        { filterType: "price", value: "0-9000" },
+      ]);
     });
   });
 });

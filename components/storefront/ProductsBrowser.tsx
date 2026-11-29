@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import FilterTool, { type FilterParams } from "@/components/filterTool";
 import ProductCard from "./ProductCard";
@@ -18,9 +18,19 @@ import { cn } from "@/lib/utils";
 import type { StorefrontProduct } from "@/lib/storefront/products";
 import { getEffectiveProductPrice } from "@/lib/helpers";
 import { useT } from "@/app/i18n/client";
+import QuickSizeBar from "./QuickSizeBar";
+import {
+  changedFilters,
+  trackFilterApply,
+  trackFilterButtonClick,
+  type FilterSource,
+} from "@/lib/storefront/analytics";
 
 type SortOption = "nouveautes" | "prix-asc" | "prix-desc";
 
+/** Filter changes are reported once they settle, so a price typed digit by
+ *  digit, or three sizes tapped in a row, is one event and not several. */
+const FILTER_TRACK_DEBOUNCE_MS = 800;
 
 
 /**
@@ -118,20 +128,72 @@ export default function ProductsBrowser({
     return copy;
   }, [filtered, sort, filterParams.sizes]);
 
+  // Only sizes some product still has a pair of — the size filter matches on
+  // `quantity > 0`, so any other chip would lead straight to the empty state.
+  const inStockSizes = useMemo(() => {
+    const set = new Set<number>();
+    for (const p of productsWithSearch) {
+      for (const s of p.sizesNum) {
+        if (s.quantity > 0 && Number.isFinite(s.sizeNum)) set.add(s.sizeNum);
+      }
+    }
+    return [...set].sort((a, b) => a - b);
+  }, [productsWithSearch]);
+
+  // Whatever changed the filters, report the settled result. The baseline is
+  // the state the page loaded with, so filters arriving from the URL are not
+  // counted as applied.
+  const trackedFiltersRef = useRef(filterParams);
+  const filterSourceRef = useRef<FilterSource>("filters");
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const source = filterSourceRef.current;
+      for (const change of changedFilters(trackedFiltersRef.current, filterParams)) {
+        trackFilterApply({ ...change, resultCount: filtered.length, source });
+      }
+      trackedFiltersRef.current = filterParams;
+      filterSourceRef.current = "filters";
+    }, FILTER_TRACK_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [filterParams, filtered.length]);
+
+  const setUrlParam = (key: string, value: string | null) => {
+    const params = new URLSearchParams(window.location.search);
+    if (value) params.set(key, value);
+    else params.delete(key);
+    window.history.replaceState(null, "", `${pathname}?${params.toString()}`);
+  };
+
   const updateSearch = (value: string) => {
     setFilterParams((prev) => ({ ...prev, ProductName: value }));
-    const params = new URLSearchParams(window.location.search);
-    if (value) params.set("ProductName", value);
-    else params.delete("ProductName");
-    window.history.replaceState(null, "", `${pathname}?${params.toString()}`);
+    setUrlParam("ProductName", value);
   };
 
   const updateSort = (value: SortOption) => {
     setSort(value);
-    const params = new URLSearchParams(window.location.search);
-    if (value !== "nouveautes") params.set("sort", value);
-    else params.delete("sort");
-    window.history.replaceState(null, "", `${pathname}?${params.toString()}`);
+    setUrlParam("sort", value !== "nouveautes" ? value : null);
+  };
+
+  const setSizes = (sizes: number[], source: FilterSource) => {
+    filterSourceRef.current = source;
+    setFilterParams((prev) => ({ ...prev, sizes }));
+    setUrlParam("sizes", sizes.length > 0 ? sizes.join(",") : null);
+  };
+
+  // Toggles like the filter panel's own size chips, so a selection made in
+  // the panel survives a tap on the bar.
+  const toggleQuickSize = (size: number) => {
+    setSizes(
+      filterParams.sizes.includes(size)
+        ? filterParams.sizes.filter((s) => s !== size)
+        : [...filterParams.sizes, size],
+      "quick_bar",
+    );
+  };
+
+  const handleDrawerOpenChange = (open: boolean) => {
+    setDrawerOpen(open);
+    if (open) trackFilterButtonClick();
   };
 
   // Each model and each size counts once; the price range counts as one
@@ -223,7 +285,7 @@ export default function ProductsBrowser({
                 <ArrowDownUp className="size-4 text-(--sf-muted)" strokeWidth={1.5} />
               </div>
 
-              <Drawer open={drawerOpen} onOpenChange={setDrawerOpen}>
+              <Drawer open={drawerOpen} onOpenChange={handleDrawerOpenChange}>
                 <DrawerTrigger asChild>
                   <button
                     type="button"
@@ -282,6 +344,16 @@ export default function ProductsBrowser({
               </Drawer>
             </div>
           </div>
+
+          {/* Mobile only: on desktop the filter rail's size section is
+              already on screen beside the grid. */}
+          <QuickSizeBar
+            sizes={inStockSizes}
+            selectedSizes={filterParams.sizes}
+            onToggleSize={toggleQuickSize}
+            onClearSizes={() => setSizes([], "quick_bar")}
+            className="pb-3 pt-2 lg:hidden"
+          />
 
           {sorted.length === 0 ? (
             <p className="sf-body py-16 text-center text-sm text-(--sf-muted)">

@@ -133,3 +133,69 @@ export function trackPurchase({
     })),
   });
 }
+
+/**
+ * Mobile "Filtres" drawer opened. The desktop rail is always on screen, so it
+ * has no open to count.
+ */
+export function trackFilterButtonClick(): void {
+  trackGtag("filter_button_click", {
+    page_path: typeof window !== "undefined" ? window.location.pathname : "",
+  });
+}
+
+export type FilterType = "size" | "model" | "price";
+/** Which control changed the filters: the catalog's quick size bar, or the
+ *  full filter panel (desktop rail and mobile drawer share one). */
+export type FilterSource = "quick_bar" | "filters";
+
+type FilterState = {
+  models: string[];
+  sizes: number[];
+  minPrice?: string | null;
+  maxPrice?: string | null;
+};
+
+/**
+ * The filter types that changed between two states and are still set after,
+ * each with its whole current selection as one string — so `filter_value`
+ * has the same shape whichever control produced it. Clearing a filter is not
+ * an apply and yields nothing.
+ */
+export function changedFilters(
+  prev: FilterState,
+  next: FilterState,
+): { filterType: FilterType; value: string }[] {
+  const sizes = (f: FilterState) => [...f.sizes].sort((a, b) => a - b).join(",");
+  const models = (f: FilterState) => [...f.models].sort().join(",");
+  const price = (f: FilterState) =>
+    f.minPrice || f.maxPrice ? `${f.minPrice || 0}-${f.maxPrice || "max"}` : "";
+
+  const out: { filterType: FilterType; value: string }[] = [];
+  for (const [filterType, read] of [
+    ["size", sizes],
+    ["model", models],
+    ["price", price],
+  ] as const) {
+    const value = read(next);
+    if (value && value !== read(prev)) out.push({ filterType, value });
+  }
+  return out;
+}
+
+/**
+ * Filter applied: one event per filter type that changed.
+ */
+export function trackFilterApply(params: {
+  filterType: FilterType;
+  value: string;
+  resultCount: number;
+  source: FilterSource;
+}): void {
+  trackGtag("filter_apply", {
+    filter_type: params.filterType,
+    filter_value: params.value,
+    result_count: params.resultCount,
+    filter_source: params.source,
+  });
+}
