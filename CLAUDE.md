@@ -34,7 +34,7 @@ Tests are Vitest (`pnpm test` -> `vitest run`), living in `tests/` against a PGl
 
 ## Architecture
 
-Next.js 16 App Router + React 19, Tailwind v4, shadcn/ui (new-york, `components/ui/`), Drizzle ORM on Neon Postgres, deployed on Vercel. `vercel.json` registers a daily cron on `/api/status` (delivery status sync).
+Next.js 16 App Router + React 19, Tailwind v4, shadcn/ui (new-york, `components/ui/`), Drizzle ORM on Neon Postgres, deployed on Vercel. `vercel.json` registers a daily cron on `/api/status` (delivery status sync) and pins functions to `fra1`, next to Neon's `eu-central-1` — Vercel does not move a function toward the visitor, and the default `iad1` added a transatlantic hop per DB round-trip (check `x-vercel-id: <edge>::<fn-region>::…` on any page).
 
 ### Two apps in one Next project
 

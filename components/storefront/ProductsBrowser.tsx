@@ -32,6 +32,9 @@ type SortOption = "nouveautes" | "prix-asc" | "prix-desc";
  *  digit, or three sizes tapped in a row, is one event and not several. */
 const FILTER_TRACK_DEBOUNCE_MS = 800;
 
+/** Cards rendered up front and per scroll step; divisible by both 2 and 3 columns. */
+const RENDER_SLICE = 24;
+
 
 /**
  * Design system §3.3 — a filter rail plus a 2/3-column product grid that
@@ -127,6 +130,33 @@ export default function ProductsBrowser({
     // "nouveautes": keep the server order (already newestAt DESC).
     return copy;
   }, [filtered, sort, filterParams.sizes]);
+
+  // Render in slices. The whole catalog is still fetched once — filtering and
+  // sorting need all of it — but building every card up front cost ~2s of main
+  // thread on a mid-range phone. A new filter or sort starts back at one slice.
+  const listKey = `${sort}|${JSON.stringify(filterParams)}`;
+  const [slice, setSlice] = useState({ key: listKey, count: RENDER_SLICE });
+  if (slice.key !== listKey) setSlice({ key: listKey, count: RENDER_SLICE });
+  const visibleCount = slice.key === listKey ? slice.count : RENDER_SLICE;
+  const visible = sorted.slice(0, visibleCount);
+  const hasMore = visibleCount < sorted.length;
+
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasMore) return;
+    // Rebuilt after every slice so a sentinel still on screen fires again.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setSlice((s) => ({ key: s.key, count: s.count + RENDER_SLICE }));
+        }
+      },
+      { rootMargin: "800px 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMore, visibleCount]);
 
   // Only sizes some product still has a pair of — the size filter matches on
   // `quantity > 0`, so any other chip would lead straight to the empty state.
@@ -360,16 +390,19 @@ export default function ProductsBrowser({
               {t("empty")}
             </p>
           ) : (
-            <div className="grid grid-cols-2 gap-3 pb-10 pt-2 md:grid-cols-3 md:gap-4">
-              {sorted.map((product, i) => (
-                <ProductCard
-                  key={product.shoeId}
-                  product={product}
-                  selectedSizes={filterParams.sizes}
-                  priority={i < 6}
-                />
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-2 gap-3 pb-10 pt-2 md:grid-cols-3 md:gap-4">
+                {visible.map((product, i) => (
+                  <ProductCard
+                    key={product.shoeId}
+                    product={product}
+                    selectedSizes={filterParams.sizes}
+                    priority={i < 6}
+                  />
+                ))}
+              </div>
+              {hasMore && <div ref={sentinelRef} aria-hidden="true" className="h-px" />}
+            </>
           )}
         </div>
       </div>
