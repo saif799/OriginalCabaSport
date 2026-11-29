@@ -60,11 +60,17 @@ const nextConfig = {
      * separate billable transformation of every image, and
      * `CLIENT_MAX_EDGE` (lib/images/downscale.ts) caps the stored source at
      * 2000px — so the 2048 and 3840 entries would bill for widths that cannot
-     * exist. These four cover the storefront's breakpoints; `imageSizes`
-     * covers the admin thumbnails.
+     * exist. These three cover the storefront's breakpoints; `imageSizes`
+     * covers the carousel strip and admin thumbnails.
+     *
+     * 828 and 384 were dropped (2026-11-29) to stay inside the Hobby plan's
+     * 5,000 transformations/month, a quota shared with the account's other
+     * projects. A request that would have used one gets the next width up
+     * (1080 / 640) — a few more bytes per image, two fewer transformations
+     * per image.
      */
-    deviceSizes: [640, 828, 1080, 1920],
-    imageSizes: [128, 256, 384],
+    deviceSizes: [640, 1080, 1920],
+    imageSizes: [128, 256],
   },
 }
 
