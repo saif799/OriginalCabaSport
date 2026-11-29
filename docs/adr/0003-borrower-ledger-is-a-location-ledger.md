@@ -19,3 +19,6 @@ This ADR **upholds**, rather than supersedes, the storefront's existing out-of-s
 ## Consequences
 - Lending out an owner's entire remaining stock of a variant no longer pulls its photo from the gallery. The gallery drops a variant only when it is actually sold out (Physical Quantity reaches zero via `sale` / `borrower-sale`), matching what customers can actually still buy.
 - Code that reads "lent stock is unsellable" is wrong going forward; the ledger records location, not availability.
+
+## Note (ADR-0012)
+A Borrower holds **Shoes only**: clothes and accessories cannot be lent, sold from a Borrower's stock or suggested by Rebalance, and a Model's Kind cannot leave Shoes while a Borrower holds any of it. A Borrower is still a Storage Location, not a sale.

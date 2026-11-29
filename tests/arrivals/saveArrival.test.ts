@@ -422,7 +422,7 @@ describe("saveArrival: a payload it refuses", () => {
     const model = await seedModel("Air Force 1");
     await expectRefused(
       [{ mode: "new", modelId: model.id, color: "   ", sizes: [{ size: "42", quantity: 1 }] }],
-      /model and color/,
+      /model and a colour name/,
     );
   });
 
@@ -462,7 +462,84 @@ describe("saveArrival: a payload it refuses", () => {
   it("refuses a colour that no longer exists, naming it", async () => {
     await expectRefused(
       [{ mode: "existing", shoeId: "gone1234567", sizes: [{ size: "42", quantity: 1 }] }],
-      /Unknown shoe: gone1234567/,
+      /Unknown colour: gone1234567/,
     );
+  });
+});
+
+describe("saveArrival: the Model's Size Scale", () => {
+  async function expectRefused(lines: unknown, message: RegExp) {
+    const attempt = save(lines);
+    await expect(attempt).rejects.toBeInstanceOf(ArrivalError);
+    await expect(attempt).rejects.toThrow(message);
+    expect(await db.select().from(arrivals)).toEqual([]);
+  }
+
+  it("stores a fixed scale's size in the scale's own spelling", async () => {
+    const hoodie = await seedModel("Tech Fleece Hoodie", { kind: "clothes", sizeScale: "letters" });
+
+    await save([
+      {
+        mode: "new",
+        modelId: hoodie.id,
+        color: "Grey",
+        sizes: [
+          { size: "xl", quantity: 2 },
+          { size: "M", quantity: 1 },
+          { size: " xl ", quantity: 1 },
+        ],
+      },
+    ]);
+
+    const [grey] = await coloursOf(hoodie.id);
+    expect(await stockOf(grey.id)).toEqual({ XL: 3, M: 1 });
+  });
+
+  it("brings a One Size Model in on its single size", async () => {
+    const cap = await seedModel("Jordan Cap", { kind: "accessories", sizeScale: "one-size" });
+
+    await save([
+      { mode: "new", modelId: cap.id, color: "Standard", sizes: [{ size: "one size", quantity: 5 }] },
+    ]);
+
+    const [standard] = await coloursOf(cap.id);
+    expect(await stockOf(standard.id)).toEqual({ "One Size": 5 });
+  });
+
+  it("refuses a size that is not on a fixed scale, naming it and the scale", async () => {
+    const hoodie = await seedModel("Tech Fleece Hoodie", { kind: "clothes", sizeScale: "letters" });
+    await expectRefused(
+      [{ mode: "new", modelId: hoodie.id, color: "Grey", sizes: [{ size: "XXXXL", quantity: 1 }] }],
+      /XXXXL is not a size on Tech Fleece Hoodie's scale \(Letters\)/,
+    );
+    expect(await coloursOf(hoodie.id)).toEqual([]);
+  });
+
+  it("refuses a size off the scale of the colour an existing line names", async () => {
+    const shorts = await seedModel("Club Short", { kind: "clothes", sizeScale: "clothing-numbers" });
+    const black = await seedColour(shorts.id, "Black", { "40": 1 });
+
+    await expectRefused(
+      [{ mode: "existing", shoeId: black.id, sizes: [{ size: "41", quantity: 1 }] }],
+      /41 is not a size on Club Short's scale \(Clothing Numbers\)/,
+    );
+    expect(await stockOf(black.id)).toEqual({ "40": 1 });
+  });
+
+  it("refuses a Shoe EU size written as a range", async () => {
+    const model = await seedModel("Luka 77");
+    await expectRefused(
+      [{ mode: "new", modelId: model.id, color: "Blue", sizes: [{ size: "41/42", quantity: 1 }] }],
+      /41\/42 is not a size on Luka 77's scale \(Shoe EU\)/,
+    );
+  });
+
+  it("files 42.0 under the 42 a Shoe EU colour already has", async () => {
+    const model = await seedModel("Air Force 1");
+    const white = await seedColour(model.id, "White", { "42": 1 });
+
+    await save([{ mode: "existing", shoeId: white.id, sizes: [{ size: "42.0", quantity: 2 }] }]);
+
+    expect(await stockOf(white.id)).toEqual({ "42": 3 });
   });
 });

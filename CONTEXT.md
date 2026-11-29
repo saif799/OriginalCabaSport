@@ -7,8 +7,30 @@ Canonical terminology and concepts for the OCS Inventory & Storefront project.
 ### Product (Storefront)
 A public-facing item available for browsing and purchasing. Corresponds to a specific color variant of a model (a `shoes` record in the database, e.g., "Air Force 1 - Black"). A Product features its own Cloudflare R2 image gallery, pricing, and size availability.
 
-### Shoe Model
-A brand or style classification (e.g., "Air Force 1", "Yeezy 350"). Groups one or more color variants (`shoes`). On the storefront, switching colors navigates between products sharing the same Shoe Model.
+### Model
+A style the shop sells, of any Kind (e.g., "Air Force 1", "Tech Fleece Hoodie", "Jordan Cap"). Groups one or more colour variants (`shoes`), each of which holds one row per size. Shoes, clothes and accessories all have exactly these three levels — Model → colour → size — so an item without a size has a single size, One Size, and an item without a colour still has one colour variant whose colour the owner names in a word ("Standard", "Multicolor"); there is no "no colour". On the storefront, switching colors navigates between products sharing the same Model. See ADR-0012.
+_Avoid_: Shoe Model (the pre-clothes name, still on `shoe_models` and in code — the tables keep their `shoe` names, the language does not)
+
+### Kind
+What sort of thing a Model is: **Shoes**, **Clothes** or **Accessories** — a fixed list, one per Model, inherited by its colours and sizes. Kind is *classification*: unlike a Collection, every Model has exactly one, and it follows from what the item is. Only **Shoes** can be held by a Borrower or raise a task in the Instagram gallery queue (`/admin/gallery`); so a Model's Kind cannot leave Shoes while a Borrower holds any of it.
+_Avoid_: Category, type (reserved for a future finer taxonomy such as Basketball / Running)
+
+### Size Scale
+The set of sizes a Model is sold in, picked per Model — the Model's Kind only pre-selects it (Shoes → Shoe EU, Clothes → Letters, Accessories → One Size). The scales are:
+- **Shoe EU** — open: any number, halves included (31.5, 40.5, 47.5), kids' sizes too.
+- **Letters** — fixed: XS, S, M, L, XL, XXL, XXXL.
+- **Clothing Numbers** — fixed: the even numbers 34 to 56.
+- **One Size** — fixed: the single size One Size.
+
+Every size a Model is stocked in belongs to its Size Scale, which is what orders and filters them. A Model's Kind can change at any time; its Size Scale only while none of its sizes holds a piece (correct the stock to zero first).
+
+### Piece
+One unit of stock of one size, whatever the Kind: a pair of shoes, one hoodie, one cap. Stock, sales, returns and the Movement Ledger all count in Pieces.
+_Avoid_: pair (the pre-clothes word, still in older ADRs and in code), unit, article
+
+### One Size
+The only size of a Model whose Size Scale is One Size: a cap, a bag, socks. It is a real size row holding the stock, never an absence of one.
+_Avoid_: no size, TU, unique
 
 ### Shoe Image Gallery (`shoe_images`)
 The ordered set of photographs belonging to a specific color variant (`shoeId`). One row is one photograph and, since ADR-0008, one R2 object; the sizes a customer is served are derived from it on read.
@@ -26,11 +48,11 @@ The line below which the browser does not re-encode before uploading: a downscal
 The **Quality Budget** (`QUALITY_BUDGET_BYTES`, 50 KB) was its write-time counterpart under ADR-0007, deciding which of several server encodes to store. There is no server encode now, and the term is retired.
 
 ### Variant Pricing
-The monetary price of a shoe item in Algerian Dinars (DZD / DA), resolved through three levels (see ADR-0002, superseding ADR-0001 §3):
+The monetary price of an item in Algerian Dinars (DZD / DA), resolved through three levels (see ADR-0002, superseding ADR-0001 §3):
 - **Base Price (`shoeModels.basePrice`)**: The model's default price. Root of the resolution chain.
 - **Compare-At Price (`shoeModels.compareAtPrice`)**: The model's original/list price, shown with strikethrough formatting during sales.
 - **Price Override (`shoes.priceOverride` / `shoes.compareAtPriceOverride`)**: Optional colour-level overrides of the model's price/compare-at price.
-- **Size Price Override (`shoeInventory.priceOverride`)**: An optional size-specific price adjustment that overrides the colour's price for particular sizes (e.g., rare or oversized pairs).
+- **Size Price Override (`shoeInventory.priceOverride`)**: An optional size-specific price adjustment that overrides the colour's price for particular sizes (e.g., rare or oversized pieces).
 - Resolution order (highest priority first): size override → colour override → model base price. First non-null wins (`resolveProductPrice` / `resolveCompareAtPrice` in `lib/helpers.ts`).
 
 ### Out-of-Stock Size Guard
@@ -39,7 +61,7 @@ Mechanism disabling selection and submission for size variants whose `quantity` 
 ### Collection
 An admin-curated, ordered set of Products presented on the storefront as one browsable destination — "Suggestions", "Offres", "Ja Morant". A Collection is **curation, not classification**: its members are hand-picked one by one, a Product can belong to several Collections at once, and nothing about a Product determines which Collection it lands in. It carries a title, an optional subtitle, an image, and a Collection Slug. Collections are the homepage's only navigational content — the homepage is a grid of Collection cards, not a list of products (see ADR-0006).
 
-A future taxonomy on Shoe Model (Basketball / Running) would be *classification* and is a different concept — do not call it a Collection.
+A Model's Kind, or a future finer taxonomy on Model (Basketball / Running), is *classification* and a different concept — do not call it a Collection.
 
 ### Collection Slug
 The stable, human-readable public identifier a Collection is addressed by (`/collection/ja-morant`). Derived from the title when the Collection is created, then treated as fixed: changing it breaks every link already shared, so it is only editable through a deliberate unlock. Renaming a Collection's title does not change its Slug.
@@ -55,7 +77,7 @@ A Collection whose every pick is currently unpriced or out of stock, so nothing 
 
 ### Storefront Filtering Tool
 Catalog filtering mechanism adapting the admin `FilterTool` pattern:
-- **Shoe Model Filter**: Filter catalog listings by one or more selected shoe models.
+- **Model Filter**: Filter catalog listings by one or more selected Models.
 - **Size Filter**: Filter catalog listings by available numerical sizes (35.5 - 51.5).
 - **Price Filter**: Filter catalog by minimum and maximum resolved price range (DZD).
 - **Product Search**: Instant text search matching model and color names.
@@ -72,49 +94,49 @@ The post-checkout summary view presented to the customer upon successful order p
 Total units of one size-variant owned, wherever they physically sit — at the store or with a Borrower. This is what is sellable, and what the storefront, the admin listing and the Shoe Image Gallery flags all read. See ADR-0003.
 
 ### Storage Location
-Where a unit of stock physically sits: the store itself, or a Borrower. A Borrower holding stock has not bought it — Physical Quantity is unaffected by where a unit sits.
+Where a Piece physically sits: the store itself, or a Borrower — and a Borrower holds Shoes only. A Borrower holding stock has not bought it — Physical Quantity is unaffected by where a Piece sits.
 
 ### Store-Held Stock
 Physical Quantity minus everything currently at a Borrower (`storeHeldStock` / `storeHeldStockSql` in `lib/stock/availability.ts`). Governs what can be handed to a Borrower and what `/admin/rebalance` chases. **Never** governs sellability — that's Physical Quantity's job alone. See ADR-0003.
 
 ### Holdings
-The units of one size-variant currently at one Borrower's location, computed live as `SUM(lended_shoes.quantity)` for that borrower+variant. `lended_shoes` is an append-only ledger of *where a pair sits*, not a stored balance — lending inserts `+n`, returning inserts `-n`, and a borrower-placed sale inserts `-1`.
+The units of one size-variant currently at one Borrower's location, computed live as `SUM(lended_shoes.quantity)` for that borrower+variant. `lended_shoes` is an append-only ledger of *where a piece sits*, not a stored balance — lending inserts `+n`, returning inserts `-n`, and a borrower-placed sale inserts `-1`.
 
 ### Stock Movement
-Any change to Physical Quantity or Storage Location, always carrying a reason (`sale`, `borrower-sale`, `cancel`, `retour`, `echange-return`, `arrival`, `lend`, `return`, or `correction`). `echange-return` is an Échange's Returned Pair coming back once the swap is confirmed — the same effect as `retour`, attributed to the Échange rather than to the order that sold the pair. The single owner of every Stock Movement is `applyMovement` in `lib/stock/movement.ts` — see ADR-0004.
+Any change to Physical Quantity or Storage Location, always carrying a reason (`sale`, `borrower-sale`, `cancel`, `retour`, `echange-return`, `arrival`, `lend`, `return`, or `correction`). `echange-return` is an Échange's Returned Piece coming back once the swap is confirmed — the same effect as `retour`, attributed to the Échange rather than to the order that sold the piece. The single owner of every Stock Movement is `applyMovement` in `lib/stock/movement.ts` — see ADR-0004.
 
 ### Movement Ledger (`stock_movements`)
 The record of every Stock Movement: one row per size touched, written by `applyMovement` in the same transaction as the movement itself. The rows of one movement share a group, and that group is the **event** the owner did — one arrivage, one order, one lend. It keeps what was asked for beside what actually happened, and the Physical Quantity on either side.
 
 The ledger **records, it never decides**: no quantity is read from it. Physical Quantity and Holdings stay where they were (see ADR-0010).
-_Avoid_: audit log (it is about pairs, not about who clicked what), stock log.
+_Avoid_: audit log (it is about pieces, not about who clicked what), stock log.
 
 ### Reconstructed Movement
-A Movement Ledger row for something that happened before the ledger existed, rebuilt by the one-shot backfill from arrivages, orders, store sales, decided Échanges and the Borrower ledger. It has no stock level, and its day may be all that is known of when. A past order that came back has a Reconstructed sale and **no** reversal — nothing dated it — so its order's current status is what says the pairs returned.
+A Movement Ledger row for something that happened before the ledger existed, rebuilt by the one-shot backfill from arrivages, orders, store sales, decided Échanges and the Borrower ledger. It has no stock level, and its day may be all that is known of when. A past order that came back has a Reconstructed sale and **no** reversal — nothing dated it — so its order's current status is what says the pieces returned.
 
 ### Event Family
-How the stock history groups the nine movement reasons for a reader, by what happened to the pairs: **Arrived** (`arrival`), **Sold** (`sale`, `borrower-sale`), **Came back** (`retour`, `echange-return`), **Cancel** (`cancel`), **Lent** (`lend`), **Back from borrower** (`return`), **Correction**. One family is one colour on `/admin/history` and one chip in its filter. "Sold" is gross: a pair sold and returned counts once in Sold and once in Came back; a pair sold and cancelled counts once in Sold and once in Cancel.
+How the stock history groups the nine movement reasons for a reader, by what happened to the pieces: **Arrived** (`arrival`), **Sold** (`sale`, `borrower-sale`), **Came back** (`retour`, `echange-return`), **Cancel** (`cancel`), **Lent** (`lend`), **Back from borrower** (`return`), **Correction**. One family is one colour on `/admin/history` and one chip in its filter. "Sold" is gross: a piece sold and returned counts once in Sold and once in Came back; a piece sold and cancelled counts once in Sold and once in Cancel.
 
 ### Échange
-An order (`type = 2`) that sends a customer a replacement for a pair they already received, and collects that pair in the same courier visit. Every Échange is started from, and linked to, exactly one Original Order, and returns some or all of its pairs — each pair of an Original Order can be exchanged at most once (to swap again, start from the Échange). Only DHD carries Échanges.
+An order (`type = 2`) that sends a customer a replacement for a piece they already received, and collects that piece in the same courier visit. Every Échange is started from, and linked to, exactly one Original Order, and returns some or all of its pieces — each piece of an Original Order can be exchanged at most once (to swap again, start from the Échange). Only DHD carries Échanges.
 
 Its montant is the **price difference** (new minus returned), never the full price: the customer already paid the Original Order. A cheaper swap has a montant of `0` and any refund happens outside the app. A delivered Échange is a delivered order like any other — it counts towards revenue and the Delivery Record.
 
 The Échanges placed before Original Orders existed are **Legacy Échanges**: unlinked, their stock reconciled by hand — the status sync corrects their status but never moves their stock. Do not conflate an Échange's stock effect with a `retour` when reading order-status code (see ADR-0009).
 
 ### Original Order
-The delivered order whose pair the customer is giving back in an Échange. **It stays delivered**: an Échange swaps a pair inside a sale that happened, it does not undo it — so the Original Order keeps its revenue and still counts as "arrived" in the customer's Delivery Record. It only carries a link to the Échange that replaced its pair.
+The delivered order whose piece the customer is giving back in an Échange. **It stays delivered**: an Échange swaps a piece inside a sale that happened, it does not undo it — so the Original Order keeps its revenue and still counts as "arrived" in the customer's Delivery Record. It only carries a link to the Échange that replaced its piece.
 _Avoid_: previous order, old order.
 
-### Outgoing Pair / Returned Pair
-The two sides of an Échange. The **Outgoing Pair** is the replacement sent to the customer; the **Returned Pair** is the one they hand back to the livreur. The Returned Pair re-enters Physical Quantity at the moment the swap is confirmed, the same way an ordinary retour does — not when it physically reaches the store.
-_Avoid_: incoming pair (it reads as the Outgoing Pair from the customer's side).
+### Outgoing Piece / Returned Piece
+The two sides of an Échange. The **Outgoing Piece** is the replacement sent to the customer; the **Returned Piece** is the one they hand back to the livreur. The Returned Piece re-enters Physical Quantity at the moment the swap is confirmed, the same way an ordinary retour does — not when it physically reaches the store.
+_Avoid_: incoming piece (it reads as the Outgoing Piece from the customer's side); Outgoing / Returned Pair (the pre-clothes names, still in ADR-0009 and in code).
 
 ### Exchange Legs
-DHD records one Échange as two parcels. The **Return Leg** is the Échange's own tracking: once the swap happens, DHD switches it to a return status, because from then on it carries the Returned Pair back. The **Delivery Leg** is the same tracking suffixed `-EXCH`, created at the swap and marked delivered. A return status on the Return Leg therefore does **not** mean the Outgoing Pair came back — only the absence of a Delivery Leg says that.
+DHD records one Échange as two parcels. The **Return Leg** is the Échange's own tracking: once the swap happens, DHD switches it to a return status, because from then on it carries the Returned Piece back. The **Delivery Leg** is the same tracking suffixed `-EXCH`, created at the swap and marked delivered. A return status on the Return Leg therefore does **not** mean the Outgoing Piece came back — only the absence of a Delivery Leg says that.
 
 ### Refused Échange
-An Échange whose customer refused the Outgoing Pair: the Return Leg goes to a return status and no Delivery Leg ever appears. It is an ordinary retour of the Outgoing Pair, and the Original Order is untouched — the customer kept the pair they had.
+An Échange whose customer refused the Outgoing Piece: the Return Leg goes to a return status and no Delivery Leg ever appears. It is an ordinary retour of the Outgoing Piece, and the Original Order is untouched — the customer kept the piece they had.
 
 ## Delivery & Coverage
 

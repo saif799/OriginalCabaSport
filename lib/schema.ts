@@ -11,6 +11,7 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
+import type { Kind, SizeScale } from "@/lib/catalog/kinds";
 
 export const shoeModels = pgTable("shoe_models", {
   id: uuid().primaryKey().defaultRandom(),
@@ -22,6 +23,12 @@ export const shoeModels = pgTable("shoe_models", {
   // the storefront catalog and the admin pickers, but keep their stock, their
   // history and their public product URLs. Never touches Physical Quantity.
   archived: boolean("archived").notNull().default(false),
+  // What sort of thing the Model is, and the sizes it is sold in (ADR-0012).
+  // Every Kind shares this table and the shoe names below it: a hoodie is a
+  // `shoe_models` row too. Values and their rules live in lib/catalog/kinds.ts
+  // and lib/catalog/models.ts; existing rows read as Shoes / Shoe EU.
+  kind: varchar("kind").$type<Kind>().notNull().default("shoes"),
+  sizeScale: varchar("size_scale").$type<SizeScale>().notNull().default("shoe-eu"),
 });
 
 export const shoes = pgTable(

@@ -422,7 +422,7 @@ export function EditOrderDialog({
                       >
                         <span className="flex items-center gap-2">
                           <Plus className="size-4" />
-                          Add a shoe
+                          Add a product
                         </span>
                         <ChevronsUpDown className="size-4 opacity-50" />
                       </Button>
@@ -432,7 +432,7 @@ export function EditOrderDialog({
                       className="w-[var(--radix-popover-trigger-width)] p-0"
                     >
                       <Command>
-                        <CommandInput placeholder="Search shoes..." className="h-9" />
+                        <CommandInput placeholder="Search products..." className="h-9" />
                         <CommandList>
                           <CommandEmpty>No in-stock models match.</CommandEmpty>
                           <CommandGroup>

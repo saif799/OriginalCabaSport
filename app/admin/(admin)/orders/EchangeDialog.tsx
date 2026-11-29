@@ -192,7 +192,7 @@ export function EchangeDialog({ order, open, onOpenChange, onCreated }: Props) {
           <DialogTitle>Échanger</DialogTitle>
           <DialogDescription>
             {order.nom_client} — {order.id}. Sent with DHD as an Échange; the
-            pairs coming back return to stock once DHD confirms the swap.
+            pieces coming back return to stock once DHD confirms the swap.
           </DialogDescription>
         </DialogHeader>
 
@@ -243,7 +243,7 @@ export function EchangeDialog({ order, open, onOpenChange, onCreated }: Props) {
                           setReturns((prev) => ({ ...prev, [line.orderItemId]: next }));
                         }}
                         className="w-20"
-                        aria-label={`Pairs of ${line.label} coming back`}
+                        aria-label={`Pieces of ${line.label} coming back`}
                       />
                     ) : null}
                     <span className="w-28 text-right text-sm text-muted-foreground">
@@ -307,7 +307,7 @@ export function EchangeDialog({ order, open, onOpenChange, onCreated }: Props) {
                     aria-expanded={pickerOpen}
                     className="w-full justify-between"
                   >
-                    Add a pair to send
+                    Add a piece to send
                     <ChevronsUpDown className="opacity-50" />
                   </Button>
                 </PopoverTrigger>

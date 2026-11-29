@@ -12,14 +12,18 @@ import {
   stautsGroupsTable,
   stockMovements,
 } from "@/lib/schema";
-import { applyMovement, type MovementInput } from "@/lib/stock/movement";
+import { MovementRefused, applyMovement, type MovementInput } from "@/lib/stock/movement";
+import { DEFAULT_SCALE, type Kind } from "@/lib/catalog/kinds";
 import { createTestDb, type TestDb } from "../testDb";
 import type { Executor } from "@/lib/db";
 
 let db: TestDb;
 
-async function seedVariant(quantity: number) {
-  const [model] = await db.insert(shoeModels).values({ modelName: "Air Force 1" }).returning();
+async function seedVariant(quantity: number, kind: Kind = "shoes") {
+  const [model] = await db
+    .insert(shoeModels)
+    .values({ modelName: "Air Force 1", kind, sizeScale: DEFAULT_SCALE[kind] })
+    .returning();
   const [shoe] = await db
     .insert(shoes)
     .values({ id: `shoe-${crypto.randomUUID()}`, modelId: model.id, color: "White" })
@@ -134,6 +138,56 @@ describe("applyMovement: lend and return never flag the gallery", () => {
     expect(row.quantity).toBe(1);
     expect(await notifierDirection(inv.id)).toEqual([]);
     expect(await heldByBorrower(b.id, inv.id)).toBe(0);
+  });
+});
+
+describe("applyMovement: only Shoes go to a Borrower or the gallery queue (ADR-0012)", () => {
+  it("raises no gallery task when Clothes or Accessories sell out or come back", async () => {
+    for (const kind of ["clothes", "accessories"] as const) {
+      const inv = await seedVariant(1, kind);
+
+      await move({ reason: "sale", items: [{ inventoryId: inv.id, quantity: 1 }] });
+      await move({ reason: "arrival", items: [{ inventoryId: inv.id, quantity: 2 }] });
+      await move({ reason: "correction", items: [{ inventoryId: inv.id, newQuantity: 0 }] });
+
+      const [row] = await db.select().from(shoeInventory).where(eq(shoeInventory.id, inv.id));
+      expect(row.quantity).toBe(0);
+      expect(await notifierDirection(inv.id)).toEqual([]);
+    }
+  });
+
+  it("refuses to lend a piece that is not Shoes, and writes nothing", async () => {
+    const inv = await seedVariant(3, "clothes");
+    const b = await seedBorrower();
+
+    const attempt = move({ reason: "lend", items: [{ inventoryId: inv.id, quantity: 1 }], borrowerId: b.id });
+    await expect(attempt).rejects.toBeInstanceOf(MovementRefused);
+    await expect(attempt).rejects.toThrow(/Only Shoes can be lent/);
+
+    expect(await heldByBorrower(b.id, inv.id)).toBe(0);
+    expect(await db.select().from(stockMovements)).toEqual([]);
+  });
+
+  it("refuses a Borrower's sale of a piece that is not Shoes", async () => {
+    const inv = await seedVariant(3, "accessories");
+    const b = await seedBorrower();
+
+    await expect(
+      move({ reason: "borrower-sale", items: [{ inventoryId: inv.id, quantity: 1 }], borrowerId: b.id }),
+    ).rejects.toBeInstanceOf(MovementRefused);
+
+    const [row] = await db.select().from(shoeInventory).where(eq(shoeInventory.id, inv.id));
+    expect(row.quantity).toBe(3);
+  });
+
+  it("still sells, cancels and returns Clothes like any other stock", async () => {
+    const inv = await seedVariant(2, "clothes");
+
+    await move({ reason: "sale", items: [{ inventoryId: inv.id, quantity: 2 }] });
+    await move({ reason: "retour", items: [{ inventoryId: inv.id, quantity: 1 }] });
+
+    const [row] = await db.select().from(shoeInventory).where(eq(shoeInventory.id, inv.id));
+    expect(row.quantity).toBe(1);
   });
 });
 

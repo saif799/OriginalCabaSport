@@ -5,11 +5,11 @@ import { asc, eq, inArray, sql } from "drizzle-orm";
 import AdminPage from "@/components/admin/AdminPage";
 import { Button } from "@/components/ui/button";
 import { requireAdminPage } from "@/lib/auth/guard";
+import { compareSizes } from "@/lib/catalog/kinds";
 import { db } from "@/lib/db";
 import { borrower, shoeInventory, shoeModels, shoes } from "@/lib/schema";
 import {
   HISTORY_PAGE_SIZE,
-  compareSizes,
   getHistorySummary,
   getMovementHistory,
   isIsoDay,
@@ -84,14 +84,14 @@ export default async function HistoryPage({
     return (
       <AdminPage
         title="Stock history"
-        description="Everything that happened to a shoe: arrived, sold, cancelled, lent, brought back, came back."
+        description="Everything that happened to a product: arrived, sold, cancelled, lent, brought back, came back."
         width="wide"
       >
         {picker}
         <div className="mt-6 rounded-md border p-10 text-center">
-          <p className="text-sm font-medium">Pick one or more shoes to read their history.</p>
+          <p className="text-sm font-medium">Pick one or more products to read their history.</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Search by model or colour. Several shoes share one timeline.
+            Search by model or colour. Several products share one timeline.
           </p>
         </div>
       </AdminPage>
@@ -119,7 +119,7 @@ export default async function HistoryPage({
   return (
     <AdminPage
       title="Stock history"
-      description="Everything that happened to a shoe: arrived, sold, cancelled, lent, brought back, came back."
+      description="Everything that happened to a product: arrived, sold, cancelled, lent, brought back, came back."
       width="wide"
     >
       <div className="flex flex-col gap-4">
@@ -150,7 +150,7 @@ export default async function HistoryPage({
             <p className="mt-1 text-sm text-muted-foreground">
               {isFiltered
                 ? "Widen the dates or clear a filter."
-                : "The history starts with the first arrivage, sale or lend it can find for these shoes."}
+                : "The history starts with the first arrivage, sale or lend it can find for these products."}
             </p>
           </div>
         )}

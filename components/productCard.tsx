@@ -38,6 +38,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { storeHeldStock } from "@/lib/stock/availability";
+import { canBeLent, compareSizes } from "@/lib/catalog/kinds";
 
 interface ProductCardProps {
   product: GroupedProduct;
@@ -53,12 +54,6 @@ interface ProductCardProps {
   borrowerName?: string;
 }
 
-function numericSizeCompare(a: string, b: string): number {
-  const na = Number(a);
-  const nb = Number(b);
-  if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
-  return a.localeCompare(b);
-}
 export default function ProductCard({
   product: {
     modelId,
@@ -66,6 +61,7 @@ export default function ProductCard({
     color,
     sizes,
     shoeId,
+    kind = "shoes",
     archived,
     primaryImageUrl,
   },
@@ -138,12 +134,12 @@ export default function ProductCard({
       maxQty: s.quantity,
       helperText: `${s.quantity} held`,
     }))
-    .sort((a, b) => numericSizeCompare(a.size, b.size));
+    .sort((a, b) => compareSizes(a.size, b.size));
 
   const sortedSizes = [...sizes].sort((a, b) =>
-    numericSizeCompare(a.size, b.size),
+    compareSizes(a.size, b.size),
   );
-  const totalPairs = sizes.reduce((total, s) => total + s.quantity, 0);
+  const totalPieces = sizes.reduce((total, s) => total + s.quantity, 0);
   const isSelected = selectedShoes?.some((shoe) => shoe.id === shoeId) ?? false;
 
   return (
@@ -194,11 +190,11 @@ export default function ProductCard({
             {modelName}
           </h4>
           <span
-            title={`${totalPairs} pairs`}
+            title={`${totalPieces} pieces`}
             className="shrink-0 rounded-md bg-gray-100 px-1.5 py-0.5 text-xs font-medium tabular-nums text-gray-700"
           >
-            {totalPairs}
-            <span className="sr-only"> pairs in stock</span>
+            {totalPieces}
+            <span className="sr-only"> pieces in stock</span>
           </span>
           {archived && (
             <span className="shrink-0 rounded border border-gray-300 px-1.5 py-0.5 text-[10px] font-medium text-gray-500">
@@ -284,12 +280,15 @@ export default function ProductCard({
                     <ShoppingCart className="h-3 w-3" /> Store Sale
                   </DropdownMenuItem>
 
-                  <DropdownMenuItem
-                    className="flex items-center gap-1"
-                    onSelect={() => setIsLendInventoryOpen(true)}
-                  >
-                    <Handshake className="h-3 w-3" /> Lend
-                  </DropdownMenuItem>
+                  {/* Only Shoes can sit at a Borrower (ADR-0012). */}
+                  {canBeLent(kind) && (
+                    <DropdownMenuItem
+                      className="flex items-center gap-1"
+                      onSelect={() => setIsLendInventoryOpen(true)}
+                    >
+                      <Handshake className="h-3 w-3" /> Lend
+                    </DropdownMenuItem>
+                  )}
 
                   <DropdownMenuItem
                     className="flex items-center gap-1"

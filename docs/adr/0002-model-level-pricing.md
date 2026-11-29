@@ -29,3 +29,6 @@ admin.
 
 ## Note (issue #21)
 `app/api/arrivals/route.ts` no longer writes the model price: an arrivage never touches `shoe_models.base_price` / `compare_at_price`. A price is set when the model is created (`POST /api/models`, optional) or in `/admin/products`. The resolution chain above is unchanged.
+
+## Note (ADR-0012)
+The resolution chain holds unchanged for every Kind — clothes and accessories are priced exactly like shoes.

@@ -50,7 +50,7 @@ export function SummaryStrip({
               label="In stock"
               value={summary.inStock}
               now
-              title="Every pair owned, including the ones at borrowers"
+              title="Every piece owned, including the ones at borrowers"
             />
           </dl>
         </div>

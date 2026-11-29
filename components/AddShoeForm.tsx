@@ -31,17 +31,25 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { KindSelect, SizeScaleSelect } from "@/components/admin/KindScaleSelect";
 import { cleanColorName, colorKey } from "@/lib/arrivals/colorKey";
 import {
-  DEFAULT_SIZES,
-  linePairs,
+  gridSizes,
+  linePieces,
   parseDraft,
-  parseSizeInput,
-  sortSizes,
   type CartLine,
   type CreatedColour,
   type ModelColour,
 } from "@/lib/arrivals/form";
+import {
+  DEFAULT_SCALE,
+  KIND_LABELS,
+  ONE_SIZE,
+  SIZE_SCALE_LABELS,
+  parseSize,
+  type Kind,
+  type SizeScale,
+} from "@/lib/catalog/kinds";
 import { formatDA } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import AddedShoeCard from "./addedShoeCard";
@@ -52,6 +60,8 @@ type Model = {
   basePrice: number;
   compareAtPrice: number | null;
   archived: boolean;
+  kind: Kind;
+  sizeScale: SizeScale;
 };
 
 // Whether a colour is new or existing is a fact the form derives from what was
@@ -62,7 +72,7 @@ type ColourPick =
 
 type Saved = {
   colours: number;
-  pairs: number;
+  pieces: number;
   created: CreatedColour[];
 };
 
@@ -113,10 +123,19 @@ export default function AddShoeForm() {
   const [colourOpen, setColourOpen] = useState(false);
   const [colourSearch, setColourSearch] = useState("");
   const [showNewModel, setShowNewModel] = useState(false);
-  const [newModel, setNewModel] = useState({
+  // Kind is asked only here, and pre-selects the Size Scale (ADR-0012).
+  const [newModel, setNewModel] = useState<{
+    name: string;
+    basePrice: string;
+    compareAtPrice: string;
+    kind: Kind;
+    sizeScale: SizeScale;
+  }>({
     name: "",
     basePrice: "",
     compareAtPrice: "",
+    kind: "shoes",
+    sizeScale: DEFAULT_SCALE.shoes,
   });
   const [addingModel, setAddingModel] = useState(false);
 
@@ -252,6 +271,9 @@ export default function AddShoeForm() {
     !colours.some((c) => colorKey(c.color) === searchKey) &&
     !stagedNewColours.some((l) => colorKey(l.color) === searchKey);
 
+  // The grid follows the Model's Size Scale: Shoe EU is open (+ size), a
+  // fixed scale shows all of its sizes, One Size is a single box.
+  const scale: SizeScale = model?.sizeScale ?? "shoe-eu";
   const sizes = useMemo(() => {
     const known = colours.flatMap((c) => c.sizes.map((s) => s.size));
     const staged = model
@@ -259,23 +281,19 @@ export default function AddShoeForm() {
           .filter((l) => l.modelId === model.id)
           .flatMap((l) => l.sizes.map((s) => s.size))
       : [];
-    return sortSizes([
-      ...(known.length ? known : DEFAULT_SIZES),
-      ...staged,
-      ...extraSizes,
-    ]);
-  }, [colours, cart, model, extraSizes]);
+    return gridSizes(scale, { known, staged, extra: extraSizes });
+  }, [colours, cart, model, scale, extraSizes]);
 
   const stockBySize = useMemo(
     () => new Map(pickedColour?.sizes.map((s) => [s.size, s.quantity])),
     [pickedColour],
   );
 
-  const linePairsTotal = sizes.reduce(
+  const linePiecesTotal = sizes.reduce(
     (sum, size) => sum + toQuantity(quantities[size]),
     0,
   );
-  const totalPairs = cart.reduce((sum, l) => sum + linePairs(l), 0);
+  const totalPieces = cart.reduce((sum, l) => sum + linePieces(l), 0);
 
   const selectModel = (next: Model) => {
     setModel(next);
@@ -346,6 +364,8 @@ export default function AddShoeForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           modelName: name,
+          kind: newModel.kind,
+          sizeScale: newModel.sizeScale,
           ...(basePrice ? { basePrice: Number(basePrice) } : {}),
           ...(Number(compareAtPrice) > 0
             ? { compareAtPrice: Number(compareAtPrice) }
@@ -362,7 +382,13 @@ export default function AddShoeForm() {
       }
 
       setModels((prev) => [...prev, data]);
-      setNewModel({ name: "", basePrice: "", compareAtPrice: "" });
+      setNewModel({
+        name: "",
+        basePrice: "",
+        compareAtPrice: "",
+        kind: "shoes",
+        sizeScale: DEFAULT_SCALE.shoes,
+      });
       setShowNewModel(false);
       selectModel(data);
     } catch {
@@ -372,8 +398,9 @@ export default function AddShoeForm() {
     }
   };
 
+  // Only Shoe EU is open; a fixed scale already shows every size it has.
   const addSize = () => {
-    const size = parseSizeInput(sizeDraft);
+    const size = parseSize("shoe-eu", sizeDraft);
     if (!size) {
       setError("A size is a number, like 42 or 36.5");
       return;
@@ -406,7 +433,7 @@ export default function AddShoeForm() {
     if (lineSizes.length === 0) {
       setError(
         stagedLine
-          ? "Enter at least one pair — or remove the line with ×"
+          ? "Enter at least one piece — or remove the line with ×"
           : "Enter a quantity for at least one size",
       );
       return;
@@ -505,7 +532,7 @@ export default function AddShoeForm() {
 
       setSaved({
         colours: cart.length,
-        pairs: totalPairs,
+        pieces: totalPieces,
         created: Array.isArray(data?.created) ? data.created : [],
       });
       setCart([]);
@@ -615,6 +642,9 @@ export default function AddShoeForm() {
                             <span className="min-w-0 truncate">
                               {m.modelName}
                             </span>
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                              {KIND_LABELS[m.kind]}
+                            </span>
                             {m.archived && (
                               <span className="shrink-0 text-xs text-muted-foreground">
                                 (archived)
@@ -645,6 +675,8 @@ export default function AddShoeForm() {
 
             {model && !showNewModel && (
               <p className="text-xs text-muted-foreground">
+                {KIND_LABELS[model.kind]} · {SIZE_SCALE_LABELS[model.sizeScale]}
+                {" · "}
                 {model.basePrice > 0 ? (
                   <>
                     Price {formatDA(model.basePrice)}
@@ -679,12 +711,42 @@ export default function AddShoeForm() {
                   <Input
                     id="new-model-name"
                     autoFocus
-                    placeholder="e.g. Air Force 1"
+                    placeholder="e.g. Air Force 1, Tech Fleece Hoodie"
                     value={newModel.name}
                     onChange={(e) =>
                       setNewModel({ ...newModel, name: e.target.value })
                     }
                   />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="new-model-kind">Kind</Label>
+                    <KindSelect
+                      id="new-model-kind"
+                      className="w-full"
+                      value={newModel.kind}
+                      onChange={(kind) =>
+                        // The Kind pre-selects the scale; the owner can still
+                        // pick another beside it.
+                        setNewModel({
+                          ...newModel,
+                          kind,
+                          sizeScale: DEFAULT_SCALE[kind],
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="new-model-scale">Sizes</Label>
+                    <SizeScaleSelect
+                      id="new-model-scale"
+                      className="w-full"
+                      value={newModel.sizeScale}
+                      onChange={(sizeScale) =>
+                        setNewModel({ ...newModel, sizeScale })
+                      }
+                    />
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
@@ -895,9 +957,9 @@ export default function AddShoeForm() {
           <form onSubmit={handleSubmitLine} className="space-y-4">
             <fieldset disabled={!pick} className="min-w-0 space-y-2">
               <legend className="flex w-full items-baseline justify-between text-sm font-medium">
-                <span>Pairs per size</span>
+                <span>{scale === "one-size" ? "Pieces" : "Pieces per size"}</span>
                 <span className="text-xs font-normal tabular-nums text-muted-foreground">
-                  {plural(linePairsTotal, "pair")}
+                  {plural(linePiecesTotal, "piece")}
                 </span>
               </legend>
 
@@ -907,7 +969,10 @@ export default function AddShoeForm() {
                   return (
                     <div
                       key={size}
-                      className="flex w-14 flex-col items-center gap-1"
+                      className={cn(
+                        "flex flex-col items-center gap-1",
+                        size === ONE_SIZE ? "w-24" : "w-14",
+                      )}
                     >
                       <Label
                         htmlFor={`arrivage-size-${size}`}
@@ -949,45 +1014,47 @@ export default function AddShoeForm() {
                   );
                 })}
 
-                <div className="flex w-24 flex-col items-center gap-1">
-                  <Label htmlFor="arrivage-add-size" className="text-xs">
-                    + size
-                  </Label>
-                  <div className="flex gap-1">
-                    <Input
-                      id="arrivage-add-size"
-                      inputMode="decimal"
-                      placeholder="46"
-                      value={sizeDraft}
-                      onChange={(e) => setSizeDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        // Enter here adds the size; it must not submit the line.
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          addSize();
-                        }
-                      }}
-                      className="h-9 px-1 text-center tabular-nums"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      className="size-9 shrink-0"
-                      onClick={addSize}
-                      aria-label="Add size"
-                    >
-                      <Plus />
-                    </Button>
+                {scale === "shoe-eu" && (
+                  <div className="flex w-24 flex-col items-center gap-1">
+                    <Label htmlFor="arrivage-add-size" className="text-xs">
+                      + size
+                    </Label>
+                    <div className="flex gap-1">
+                      <Input
+                        id="arrivage-add-size"
+                        inputMode="decimal"
+                        placeholder="46"
+                        value={sizeDraft}
+                        onChange={(e) => setSizeDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          // Enter here adds the size; it must not submit the line.
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            addSize();
+                          }
+                        }}
+                        className="h-9 px-1 text-center tabular-nums"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="size-9 shrink-0"
+                        onClick={addSize}
+                        aria-label="Add size"
+                      >
+                        <Plus />
+                      </Button>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               <p className="text-xs text-muted-foreground">
                 {!pick
                   ? "Pick a colour to enter what arrived."
                   : pickedColour
-                    ? "Under each size: pairs in stock now (– means the colour does not have that size yet). Sizes left at 0 are not added."
+                    ? "Under each size: pieces in stock now (– means the colour does not have that size yet). Sizes left at 0 are not added."
                     : "Sizes left at 0 are not added."}
               </p>
             </fieldset>
@@ -1021,7 +1088,7 @@ export default function AddShoeForm() {
                   <p className="font-semibold">Arrivage saved</p>
                   <p className="text-sm text-muted-foreground tabular-nums">
                     {plural(saved.colours, "colour")} ·{" "}
-                    {plural(saved.pairs, "pair")}
+                    {plural(saved.pieces, "piece")}
                   </p>
                 </div>
               </div>
@@ -1075,7 +1142,7 @@ export default function AddShoeForm() {
                 {cart.length > 0 && (
                   <span className="text-sm tabular-nums text-muted-foreground">
                     {plural(cart.length, "colour")} ·{" "}
-                    {plural(totalPairs, "pair")}
+                    {plural(totalPieces, "piece")}
                   </span>
                 )}
               </div>
@@ -1155,7 +1222,7 @@ export default function AddShoeForm() {
       {cart.length > 0 && (
         <div className="sticky bottom-0 z-20 -mx-4 mt-6 flex items-center justify-between gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8 lg:hidden">
           <span className="text-sm font-medium tabular-nums">
-            {plural(cart.length, "colour")} · {plural(totalPairs, "pair")}
+            {plural(cart.length, "colour")} · {plural(totalPieces, "piece")}
           </span>
           <Button type="button" onClick={handleSaveArrivage} disabled={saving}>
             {saving ? "Saving…" : "Save"}

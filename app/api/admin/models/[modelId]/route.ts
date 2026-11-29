@@ -2,6 +2,8 @@ import { requireAdmin } from "@/lib/auth/guard";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { shoeModels } from "@/lib/schema";
+import { parseKind, parseSizeScale } from "@/lib/catalog/kinds";
+import { reclassificationBlocker } from "@/lib/catalog/models";
 import { and, eq, ilike, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
@@ -9,8 +11,9 @@ type Params = { params: Promise<{ modelId: string }> };
 
 /**
  * PATCH /api/admin/models/[modelId]
- * Updates the model's name, its archived flag, and the model-level base price
- * and compare-at price — the root of the 3-level price resolution chain
+ * Updates the model's name, its archived flag, its Kind and Size Scale (under
+ * the rules in lib/catalog/models.ts, ADR-0012), and the model-level base
+ * price and compare-at price — the root of the 3-level price resolution chain
  * (model -> colour override -> size override).
  *
  * Renames are retroactive: nothing denormalises the model name, so correcting
@@ -29,9 +32,30 @@ export async function PATCH(request: Request, { params }: Params) {
       basePrice === undefined &&
       compareAtPrice === undefined &&
       modelName === undefined &&
-      archived === undefined
+      archived === undefined &&
+      body.kind === undefined &&
+      body.sizeScale === undefined
     ) {
       return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
+    }
+
+    const kind = body.kind === undefined ? undefined : parseKind(body.kind);
+    if (kind === null) {
+      return NextResponse.json({ error: `Unknown Kind: ${body.kind}` }, { status: 400 });
+    }
+    const sizeScale =
+      body.sizeScale === undefined ? undefined : parseSizeScale(body.sizeScale);
+    if (sizeScale === null) {
+      return NextResponse.json(
+        { error: `Unknown Size Scale: ${body.sizeScale}` },
+        { status: 400 },
+      );
+    }
+    if (kind !== undefined || sizeScale !== undefined) {
+      const blocked = await reclassificationBlocker(modelId, { kind, sizeScale });
+      if (blocked) {
+        return NextResponse.json({ error: blocked.error }, { status: blocked.status });
+      }
     }
 
     let nextName: string | undefined;
@@ -69,6 +93,8 @@ export async function PATCH(request: Request, { params }: Params) {
           : {}),
         ...(nextName !== undefined ? { modelName: nextName } : {}),
         ...(archived !== undefined ? { archived: Boolean(archived) } : {}),
+        ...(kind !== undefined ? { kind } : {}),
+        ...(sizeScale !== undefined ? { sizeScale } : {}),
       })
       .where(eq(shoeModels.id, modelId))
       .returning();

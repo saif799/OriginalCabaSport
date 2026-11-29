@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 
+import { compareSizes } from "@/lib/catalog/kinds";
 import { db, type Executor } from "@/lib/db";
 import {
   LendedShoes,
@@ -113,12 +114,6 @@ function ledgerFilters(filters: HistoryFilters): (SQL | undefined)[] {
   ];
 }
 
-/** "38" before "38.5" before "40"; anything that isn't a number sorts by name. */
-export function compareSizes(a: string, b: string): number {
-  const [x, y] = [Number(a), Number(b)];
-  if (Number.isNaN(x) || Number.isNaN(y)) return a.localeCompare(b);
-  return x - y;
-}
 
 export async function getMovementHistory(
   filters: HistoryFilters,

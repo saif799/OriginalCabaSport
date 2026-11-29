@@ -77,7 +77,7 @@ export function ArrivalsList({ arrivals }: { arrivals: ArrivalSummary[] }) {
   if (arrivals.length === 0) {
     return (
       <div className="rounded-md border p-8 text-center text-muted-foreground">
-        No arrivages yet. Add shoes to record your first shipment.
+        No arrivages yet. Add stock to record your first shipment.
       </div>
     );
   }
@@ -91,7 +91,7 @@ export function ArrivalsList({ arrivals }: { arrivals: ArrivalSummary[] }) {
             <TableHead>Arrivage</TableHead>
             <TableHead>Date</TableHead>
             <TableHead>Variants</TableHead>
-            <TableHead>Pairs</TableHead>
+            <TableHead>Pieces</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -158,7 +158,7 @@ export function ArrivalsList({ arrivals }: { arrivals: ArrivalSummary[] }) {
                                       <Link
                                         href={historyHref({ shoeIds: [item.shoeId] })}
                                         className="min-w-0 hover:underline"
-                                        title="See this shoe's stock history"
+                                        title="See this colour's stock history"
                                       >
                                         <div className="font-medium truncate">
                                           {item.modelName}

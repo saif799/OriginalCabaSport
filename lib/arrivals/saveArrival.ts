@@ -7,6 +7,7 @@ import {
   shoes,
 } from "@/lib/schema";
 import { generateShortId } from "@/lib/generateId";
+import { SIZE_SCALE_LABELS, parseSize } from "@/lib/catalog/kinds";
 import { applyMovement } from "@/lib/stock/movement";
 import { and, eq, inArray, or } from "drizzle-orm";
 import { cleanColorName, colorKey } from "./colorKey";
@@ -58,14 +59,14 @@ function parseLines(raw: unknown): { line: ArrivalLine; sizes: Map<string, numbe
     if (line?.mode === "new") {
       const color = typeof line.color === "string" ? cleanColorName(line.color) : "";
       if (typeof line.modelId !== "string" || !line.modelId || !color) {
-        throw new ArrivalError("New shoe lines need a model and color");
+        throw new ArrivalError("A new colour needs a model and a colour name");
       }
       return { line: { ...line, color } as ArrivalLine, sizes };
     }
 
     if (line?.mode === "existing") {
       if (typeof line.shoeId !== "string" || !line.shoeId) {
-        throw new ArrivalError("Existing shoe lines need a shoeId");
+        throw new ArrivalError("An existing colour line needs its shoeId");
       }
       return { line: line as ArrivalLine, sizes };
     }
@@ -76,8 +77,9 @@ function parseLines(raw: unknown): { line: ArrivalLine; sizes: Map<string, numbe
 
 /**
  * Saves one arrivage: resolves every line to the Product it lands on, creates
- * the colours and sizes that do not exist yet, and brings every pair in as an
- * `arrival` Stock Movement.
+ * the colours and sizes that do not exist yet, and brings every piece in as an
+ * `arrival` Stock Movement. Every size is checked against its Model's Size
+ * Scale.
  *
  * Runs entirely on `exec`, reads included, so the caller decides the
  * transaction — `POST /api/arrivals` passes a `txClient()` transaction, and
@@ -100,7 +102,7 @@ export async function saveArrival(
   const malformed = findMalformedModelIds(modelIds);
   if (malformed.length) {
     throw new ArrivalError(
-      `Not a valid model id: ${malformed.join(", ")}. Pick the model again — this looks like a shoe id.`,
+      `Not a valid model id: ${malformed.join(", ")}. Pick the model again — this looks like a colour (barcode) id.`,
     );
   }
   const unknown = await findUnknownModelIds(modelIds, exec);
@@ -133,17 +135,48 @@ export async function saveArrival(
   const missing = lineShoeIds.filter((id) => !shoeById.has(id));
   if (missing.length) {
     throw new ArrivalError(
-      `Unknown shoe: ${Array.from(new Set(missing)).join(", ")}. It may have been deleted — remove the line and add it again.`,
+      `Unknown colour: ${Array.from(new Set(missing)).join(", ")}. It may have been deleted — remove the line and add it again.`,
     );
   }
 
-  const models = modelIds.length
+  // Every model a line lands on — named outright or through its colour — for
+  // its name and its Size Scale.
+  const lineModelIds = Array.from(
+    new Set([...modelIds, ...lineShoeIds.map((id) => shoeById.get(id)!.modelId)]),
+  );
+  const models = lineModelIds.length
     ? await e
-        .select({ id: shoeModels.id, modelName: shoeModels.modelName })
+        .select({
+          id: shoeModels.id,
+          modelName: shoeModels.modelName,
+          sizeScale: shoeModels.sizeScale,
+        })
         .from(shoeModels)
-        .where(inArray(shoeModels.id, modelIds))
+        .where(inArray(shoeModels.id, lineModelIds))
     : [];
   const modelById = new Map(models.map((m) => [m.id, m]));
+
+  // Every size must be on its model's Size Scale (ADR-0012), and is filed under
+  // the scale's own spelling: "xl" is XL, "42.0" is 42. A fixed scale admits
+  // nothing outside its list; Shoe EU admits any number, never a range.
+  for (const entry of parsed) {
+    const modelId =
+      entry.line.mode === "new"
+        ? entry.line.modelId
+        : shoeById.get(entry.line.shoeId)!.modelId;
+    const model = modelById.get(modelId)!;
+    const sizes = new Map<string, number>();
+    for (const [raw, quantity] of entry.sizes) {
+      const size = parseSize(model.sizeScale, raw);
+      if (!size) {
+        throw new ArrivalError(
+          `${raw} is not a size on ${model.modelName}'s scale (${SIZE_SCALE_LABELS[model.sizeScale]})`,
+        );
+      }
+      sizes.set(size, (sizes.get(size) ?? 0) + quantity);
+    }
+    entry.sizes = sizes;
+  }
 
   // The duplicate guard. There is no unique index on (model_id, color), so a
   // colour's identity within its model is its colorKey and nothing else. Where

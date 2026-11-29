@@ -134,7 +134,7 @@ function TimelineRow({ event }: { event: HistoryEvent }) {
             {event.oversold && (
               <span
                 className="inline-flex items-center gap-1 text-xs font-medium text-amber-700"
-                title="Asked for more pairs than the stock held — the count stopped at zero."
+                title="Asked for more pieces than the stock held — the count stopped at zero."
               >
                 <AlertTriangle className="h-3.5 w-3.5" />
                 oversold
@@ -195,7 +195,7 @@ function SizeLine({
     <tr>
       <td className="pr-4 text-muted-foreground">Size {size.size}</td>
       <td className="pr-4 font-medium">
-        {showsStock ? signed(size.delta) : `${units} pair${units === 1 ? "" : "s"}`}
+        {showsStock ? signed(size.delta) : `${units} piece${units === 1 ? "" : "s"}`}
       </td>
       <td className="pr-4 text-muted-foreground">
         {size.quantityBefore !== null && size.quantityAfter !== null

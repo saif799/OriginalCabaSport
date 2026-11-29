@@ -31,6 +31,7 @@ import type { OrderDraft, OrderFormFields } from "@/lib/orders/placeOrder";
 import type { DeliveryProviderName } from "@/lib/delivery";
 
 import { ChevronsUpDown } from "lucide-react";
+import { compareSizes } from "@/lib/catalog/kinds";
 
 import {
   Command,
@@ -54,14 +55,6 @@ type OrderFormData = OrderFormFields;
 const PRODUIT_VARIANT_LABEL_MAX = 48;
 const PRODUIT_MAX_LENGTH = 255;
 
-function sortShoeSizes(sizes: string[]): string[] {
-  return [...sizes].sort((a, b) => {
-    const na = Number.parseFloat(a);
-    const nb = Number.parseFloat(b);
-    if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
-    return a.localeCompare(b, undefined, { numeric: true });
-  });
-}
 
 function buildMultiItemProduit(
   selectedShoes: Array<{ shoe: GroupedProduct; selectedSize: string }>,
@@ -80,7 +73,7 @@ function buildMultiItemProduit(
         label.length > PRODUIT_VARIANT_LABEL_MAX
           ? `${label.slice(0, PRODUIT_VARIANT_LABEL_MAX - 1)}…`
           : label;
-      return `${displayLabel} ${sortShoeSizes(sizes).join("/")}`;
+      return `${displayLabel} ${[...sizes].sort(compareSizes).join("/")}`;
     })
     .join(", ");
   let produit = `${selectedShoes.length} chassures ${variantSummary} ${source}`;
@@ -149,7 +142,7 @@ export default function MultipleItemsOrder({
     setSuccess("");
     setLoading(true);
     if (selectedShoes.length === 0) {
-      setError("Please select at least one shoe");
+      setError("Please select at least one product");
       setLoading(false);
       return;
     }
@@ -592,7 +585,7 @@ export function ChooseShoeComboBox({
           aria-expanded={open}
           className="w-full justify-between"
         >
-          Select a shoe
+          Select a product
           <ChevronsUpDown className="opacity-50" />
         </Button>
       </PopoverTrigger>
@@ -603,7 +596,7 @@ export function ChooseShoeComboBox({
         <Command id="addShoe">
           <CommandInput placeholder="Search framework..." className="h-9" />
           <CommandList>
-            <CommandEmpty>No Shoes Found.</CommandEmpty>
+            <CommandEmpty>No products found.</CommandEmpty>
             <CommandGroup>
               {shoes.map((shoe) => (
                 <CommandItem

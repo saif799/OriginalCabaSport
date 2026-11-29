@@ -3,6 +3,7 @@ import AdminPage from "@/components/admin/AdminPage";
 import { db } from "@/lib/db";
 import { primaryImageByShoeId } from "@/lib/images";
 import { shoeInventory, shoes, shoeModels } from "@/lib/schema";
+import type { Kind } from "@/lib/catalog/kinds";
 import { eq, gt } from "drizzle-orm";
 import { connection } from "next/server";
 
@@ -12,8 +13,14 @@ export type GroupedProduct = {
   modelName: string;
   color: string;
   /**
+   * The Model's Kind. Only Shoes can be lent (ADR-0012), so the card offers
+   * Lend for nothing else. Optional: surfaces built from a Borrower's holdings
+   * hold Shoes by construction and need not carry it.
+   */
+  kind?: Kind;
+  /**
    * Archived variants stay on this page on purpose: archive is a
-   * discoverability flag, and you still physically own these pairs.
+   * discoverability flag, and you still physically own these pieces.
    * Optional: surfaces that reuse this shape (e.g. a borrower's holdings) do
    * not carry the flag and render the card unbadged.
    */
@@ -47,6 +54,7 @@ export default async function InventoryPage() {
       quantity: shoeInventory.quantity,
       size: shoeInventory.size,
       modelName: shoeModels.modelName,
+      kind: shoeModels.kind,
     })
     .from(shoes)
     .innerJoin(shoeInventory, eq(shoes.id, shoeInventory.shoeId))
@@ -69,6 +77,7 @@ export default async function InventoryPage() {
         modelId: product.modelId,
         modelName: product.modelName,
         color: product.color,
+        kind: product.kind,
         archived: product.archived || product.modelArchived,
         primaryImageUrl: imageByShoe.get(product.shoeId) ?? null,
         sizes: [],
@@ -88,7 +97,7 @@ export default async function InventoryPage() {
   return (
     <AdminPage
       title="Inventory"
-      description="Every colour variant with pairs on the shelf."
+      description="Every colour variant with pieces on the shelf."
       width="wide"
     >
       <div className="flex flex-col items-center justify-center gap-8">

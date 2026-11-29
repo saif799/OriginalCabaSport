@@ -1,5 +1,6 @@
 import { db, type Executor } from "@/lib/db";
-import { ImageNotifierTable } from "@/lib/schema";
+import { ImageNotifierTable, shoeInventory, shoeModels, shoes } from "@/lib/schema";
+import { raisesGalleryTasks } from "@/lib/catalog/kinds";
 import { and, eq } from "drizzle-orm";
 
 export type NotifierDirection = "remove" | "restock";
@@ -11,6 +12,9 @@ export type NotifierDirection = "remove" | "restock";
  *    actions cancel out (e.g. sold-out then restocked) -> delete it, insert nothing.
  *  - if a SAME-direction row already exists -> no-op (already pending).
  *  - otherwise insert a fresh entry.
+ *
+ * Only Shoes raise gallery tasks (ADR-0012): a size of any other Kind is
+ * ignored here, so no caller can queue one.
  *
  * Call sites are responsible for deciding WHETHER availability actually flipped
  * (stock reached 0, or was 0 and is now back) before calling this.
@@ -28,6 +32,15 @@ export async function flagNotifier(
   // The two drivers expose the same query builder at runtime but slightly
   // different static types; narrow to one so the builder chains type-check.
   const e = exec as typeof db;
+
+  const [model] = await e
+    .select({ kind: shoeModels.kind })
+    .from(shoeInventory)
+    .innerJoin(shoes, eq(shoeInventory.shoeId, shoes.id))
+    .innerJoin(shoeModels, eq(shoes.modelId, shoeModels.id))
+    .where(eq(shoeInventory.id, inventoryId))
+    .limit(1);
+  if (model && !raisesGalleryTasks(model.kind)) return;
 
   const opposite: NotifierDirection =
     direction === "remove" ? "restock" : "remove";

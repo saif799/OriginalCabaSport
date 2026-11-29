@@ -1,3 +1,5 @@
+import type { Kind, SizeScale } from "@/lib/catalog/kinds";
+
 /**
  * The shape the server component hands the client list. Lives apart from the
  * client component so the pure filter logic in params.ts can name it without
@@ -22,5 +24,7 @@ export type ModelRow = {
   basePrice: number;
   compareAtPrice: number | null;
   archived: boolean;
+  kind: Kind;
+  sizeScale: SizeScale;
   variants: VariantRow[];
 };

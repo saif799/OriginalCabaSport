@@ -67,7 +67,7 @@ function reject(status: number, error: string): PlaceOrderResult {
   return { ok: false, status, error };
 }
 
-const ALREADY_EXCHANGED = "One of these pairs has already been exchanged.";
+const ALREADY_EXCHANGED = "One of these pieces has already been exchanged.";
 
 /** Pairs of each Original Order line already taken back by an Échange, by `order_items.id`. */
 async function returnedByLine(
@@ -134,7 +134,7 @@ export async function placeEchange(
   const quantityByLine = new Map<string, number>();
   for (const r of draft.returns ?? []) {
     if (!Number.isInteger(r.quantity) || r.quantity < 1) {
-      return reject(400, "Each returned line needs a whole number of pairs.");
+      return reject(400, "Each returned line needs a whole number of pieces.");
     }
     quantityByLine.set(r.orderItemId, (quantityByLine.get(r.orderItemId) ?? 0) + r.quantity);
   }
@@ -143,10 +143,10 @@ export async function placeEchange(
     quantity,
   }));
   if (returns.length === 0) {
-    return reject(400, "Tick at least one pair the customer is giving back.");
+    return reject(400, "Tick at least one piece the customer is giving back.");
   }
   if (!outgoing?.length) {
-    return reject(400, "Pick at least one pair to send.");
+    return reject(400, "Pick at least one piece to send.");
   }
   // The price difference, floored at 0 by the dialog: a refund on a cheaper
   // swap happens outside the app, never as a negative montant.
@@ -183,7 +183,7 @@ export async function placeEchange(
     .where(eq(orderItems.orderId, originalOrderId));
   const lineById = new Map(lines.map((l) => [l.id, l]));
   if (returns.some((r) => !lineById.has(r.orderItemId))) {
-    return reject(400, "A returned pair is not on the Original Order.");
+    return reject(400, "A returned piece is not on the Original Order.");
   }
 
   // Checked here so a refusal never reaches the courier, and again under a

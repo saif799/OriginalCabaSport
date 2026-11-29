@@ -6,8 +6,10 @@
  *   ?q=<text>  ?price=priced|unpriced  ?images=with|without
  *   ?stock=all|out      (absent => "in", the default)
  *   ?archived=1         (absent => the active scope)
+ *   ?kind=clothes|accessories   (absent => the Shoes tab)
  */
 
+import { parseKind, type Kind } from "@/lib/catalog/kinds";
 import type { ModelRow } from "./types";
 
 /** Three-state controls. "all" is the default for price and images. */
@@ -165,4 +167,44 @@ export function filterModels(models: ModelRow[], filters: ProductFilters): Model
 /** The row count both the "N of M" label and its denominator are built from. */
 export function countVariants(models: ModelRow[]): number {
   return models.reduce((sum, m) => sum + m.variants.length, 0);
+}
+
+/**
+ * The Kind tabs (Shoes / Clothes / Accessories — no mixed "All"). A scope
+ * applied before everything else, like `archived`, but not one of the
+ * filters: "Clear filters" keeps the tab, and a tab alone is not "filtered".
+ * The page opens on Shoes; the last tab is remembered by the client.
+ */
+export function parseKindTab(raw: string | null | undefined): Kind {
+  return parseKind(raw) ?? "shoes";
+}
+
+export function serializeKindTab(kind: Kind): { kind: string | null } {
+  return { kind: kind === "shoes" ? null : kind };
+}
+
+export function inKind(models: ModelRow[], kind: Kind): ModelRow[] {
+  return models.filter((m) => m.kind === kind);
+}
+
+/**
+ * What the banners count: live variants of live models with no price, and with
+ * no photograph — whatever their stock. Archived rows are retired on purpose
+ * and stop nagging.
+ */
+export function needsAttention(models: ModelRow[]): {
+  unpriced: number;
+  unphotographed: number;
+} {
+  let unpriced = 0;
+  let unphotographed = 0;
+  for (const model of models) {
+    if (model.archived) continue;
+    for (const v of model.variants) {
+      if (v.archived) continue;
+      if (!v.hasPrice) unpriced++;
+      if (v.imageCount === 0) unphotographed++;
+    }
+  }
+  return { unpriced, unphotographed };
 }

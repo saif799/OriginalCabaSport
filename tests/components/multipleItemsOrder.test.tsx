@@ -105,7 +105,7 @@ async function fillAndSubmit(u: ReturnType<typeof user>, commune: string) {
     commune,
   );
 
-  await u.click(screen.getByText(/select a shoe/i));
+  await u.click(screen.getByText(/select a product/i));
   await u.click(await screen.findByRole("option", { name: /air force 1/i }));
 
   await u.click(screen.getByRole("button", { name: /create order/i }));

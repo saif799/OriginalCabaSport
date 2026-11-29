@@ -1,7 +1,17 @@
 import { db, txClient, type Executor } from "@/lib/db";
-import { LendedShoes, shoeInventory, stockMovements } from "@/lib/schema";
-import { eq, sql } from "drizzle-orm";
+import {
+  LendedShoes,
+  shoeInventory,
+  shoeModels,
+  shoes,
+  stockMovements,
+} from "@/lib/schema";
+import { KIND_LABELS, canBeLent, type Kind } from "@/lib/catalog/kinds";
+import { eq, inArray, sql } from "drizzle-orm";
 import { flagNotifier } from "./notifier";
+
+/** The movement breaks a stock rule the owner can act on; the message says which. */
+export class MovementRefused extends Error {}
 
 /**
  * Every way a unit of stock (or its Storage Location) can move. `correction`
@@ -92,6 +102,10 @@ const BORROWER_REQUIRED = new Set<MovementReason>([
   "return",
 ]);
 
+// Put stock at a Borrower, so only Shoes may make them (ADR-0012 §4). "return"
+// is deliberately absent: bringing a piece back must never be refused.
+const SHOES_ONLY = new Set<MovementReason>(["lend", "borrower-sale"]);
+
 const FLAGS_NOTIFIER = new Set<MovementReason>([
   "sale",
   "borrower-sale",
@@ -101,7 +115,29 @@ const FLAGS_NOTIFIER = new Set<MovementReason>([
   "arrival",
 ]);
 
-/** Flags the gallery only when Physical Quantity actually crossed the zero boundary. */
+/** The Model each size belongs to: its Kind, and its name for messages. */
+async function modelsOf(
+  exec: typeof db,
+  inventoryIds: string[],
+): Promise<Map<string, { kind: Kind; modelName: string }>> {
+  if (inventoryIds.length === 0) return new Map();
+  const rows = await exec
+    .select({
+      inventoryId: shoeInventory.id,
+      kind: shoeModels.kind,
+      modelName: shoeModels.modelName,
+    })
+    .from(shoeInventory)
+    .innerJoin(shoes, eq(shoeInventory.shoeId, shoes.id))
+    .innerJoin(shoeModels, eq(shoes.modelId, shoeModels.id))
+    .where(inArray(shoeInventory.id, inventoryIds));
+  return new Map(rows.map(({ inventoryId, ...model }) => [inventoryId, model]));
+}
+
+/**
+ * Flags the gallery only when Physical Quantity actually crossed the zero
+ * boundary. `flagNotifier` itself ignores every Kind but Shoes (ADR-0012).
+ */
 async function maybeFlagNotifier(
   exec: typeof db,
   inventoryId: string,
@@ -190,6 +226,19 @@ async function runMovement(
 
   if (BORROWER_REQUIRED.has(reason) && !borrowerId) {
     throw new Error(`Movement reason "${reason}" requires a borrowerId`);
+  }
+
+  // Checked before the first write, so a refusal leaves nothing behind even
+  // when the caller's transaction carries on.
+  if (SHOES_ONLY.has(reason)) {
+    const models = await modelsOf(e, items.map((item) => item.inventoryId));
+    for (const model of models.values()) {
+      if (!canBeLent(model.kind)) {
+        throw new MovementRefused(
+          `Only Shoes can be lent to a Borrower: ${model.modelName} is ${KIND_LABELS[model.kind]}`,
+        );
+      }
+    }
   }
 
   for (const item of items) {

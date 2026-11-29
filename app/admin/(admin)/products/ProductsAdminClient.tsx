@@ -8,6 +8,7 @@ import AdminPage from "@/components/admin/AdminPage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { KindSelect, SizeScaleSelect } from "@/components/admin/KindScaleSelect";
 import {
   Edit2,
   Save,
@@ -20,6 +21,13 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  KINDS,
+  KIND_LABELS,
+  SIZE_SCALE_LABELS,
+  type Kind,
+  type SizeScale,
+} from "@/lib/catalog/kinds";
 import { useDebouncedSearchParam, useUrlParams } from "@/lib/hooks/useUrlParams";
 import ProductsFilterBar from "./ProductsFilterBar";
 import {
@@ -27,32 +35,35 @@ import {
   clearedFilters,
   countVariants,
   filterModels,
+  inKind,
   isFiltered,
+  needsAttention,
   parseFilters,
+  parseKindTab,
   serializeFilters,
+  serializeKindTab,
   type ProductFilters,
 } from "./params";
 import type { ModelRow } from "./types";
 
-export default function ProductsAdminClient({
-  models,
-  unpricedCount,
-  unphotographedCount,
-}: {
-  models: ModelRow[];
-  unpricedCount: number;
-  unphotographedCount: number;
-}) {
+// Per-viewer convenience only: a bare /admin/products reopens the last tab.
+const KIND_TAB_KEY = "ocs:products-kind-tab";
+
+export default function ProductsAdminClient({ models }: { models: ModelRow[] }) {
   const [modelList, setModelList] = useState(models);
   const [editingModelId, setEditingModelId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<{
     modelName: string;
     basePrice: string;
     compareAtPrice: string;
+    kind: Kind;
+    sizeScale: SizeScale;
   }>({
     modelName: "",
     basePrice: "",
     compareAtPrice: "",
+    kind: "shoes",
+    sizeScale: "shoe-eu",
   });
   const [saving, setSaving] = useState(false);
 
@@ -64,6 +75,30 @@ export default function ProductsAdminClient({
     [searchParams],
   );
   const hasActiveFilters = isFiltered(filters);
+  const kindTab = parseKindTab(searchParams.get("kind"));
+
+  // Opens on Shoes the first time, then on whichever tab was last used. Only
+  // on arrival at a bare URL: a link naming a tab always wins.
+  useEffect(() => {
+    if (searchParams.has("kind")) return;
+    try {
+      const remembered = parseKindTab(window.localStorage.getItem(KIND_TAB_KEY));
+      if (remembered !== "shoes") setParams(serializeKindTab(remembered), "replace");
+    } catch {
+      // Blocked storage: the page simply opens on Shoes.
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const selectKindTab = (kind: Kind) => {
+    setEditingModelId(null);
+    setParams(serializeKindTab(kind));
+    try {
+      window.localStorage.setItem(KIND_TAB_KEY, kind);
+    } catch {
+      // Remembering the tab is a convenience; switching still works.
+    }
+  };
 
   // `models` is a prop, and this component never unmounts, so seeding state
   // once would make router.refresh() a no-op after an archive elsewhere.
@@ -88,9 +123,15 @@ export default function ProductsAdminClient({
   const applyBanner = (patch: Partial<ProductFilters>) =>
     applyFilters({ ...patch, stock: "all", archived: "active", q: "" });
 
+  // Every count and list below is of the open tab's Kind only — never a mix.
+  const tabModels = useMemo(() => inKind(modelList, kindTab), [modelList, kindTab]);
+  const attention = useMemo(() => needsAttention(tabModels), [tabModels]);
+  const unpricedCount = attention.unpriced;
+  const unphotographedCount = attention.unphotographed;
+
   const visibleModels = useMemo(
-    () => filterModels(modelList, filters),
-    [modelList, filters],
+    () => filterModels(tabModels, filters),
+    [tabModels, filters],
   );
   const visibleCount = countVariants(visibleModels);
   // The denominator is everything the current archived scope admits, so
@@ -98,13 +139,13 @@ export default function ProductsAdminClient({
   const totalCount = useMemo(
     () =>
       countVariants(
-        filterModels(modelList, {
+        filterModels(tabModels, {
           ...DEFAULT_FILTERS,
           stock: "all",
           archived: filters.archived,
         }),
       ),
-    [modelList, filters.archived],
+    [tabModels, filters.archived],
   );
 
   // Cards are collapsed until something is filtered, when every match opens.
@@ -125,8 +166,20 @@ export default function ProductsAdminClient({
       modelName: model.modelName,
       basePrice: String(model.basePrice),
       compareAtPrice: model.compareAtPrice != null ? String(model.compareAtPrice) : "",
+      kind: model.kind,
+      sizeScale: model.sizeScale,
     });
   };
+
+  /**
+   * The Size Scale can change only while no size of the Model holds a piece
+   * (ADR-0012) — counted over every colour, archived ones and those the
+   * filters hide included. The route enforces it; this only says so up front.
+   */
+  const hasStock = (modelId: string) =>
+    modelList
+      .find((m) => m.modelId === modelId)
+      ?.variants.some((v) => v.totalStock > 0) ?? false;
 
   const cancelEdit = () => setEditingModelId(null);
 
@@ -140,11 +193,16 @@ export default function ProductsAdminClient({
       }
       const basePrice = Number(editForm.basePrice) || 0;
       const compareAtPrice = editForm.compareAtPrice ? Number(editForm.compareAtPrice) : null;
+      const before = modelList.find((m) => m.modelId === modelId);
+      // Sent only when changed, so a rename never trips a Kind or scale rule.
+      const kind = editForm.kind !== before?.kind ? editForm.kind : undefined;
+      const sizeScale =
+        editForm.sizeScale !== before?.sizeScale ? editForm.sizeScale : undefined;
 
       const res = await fetch(`/api/admin/models/${modelId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ modelName, basePrice, compareAtPrice }),
+        body: JSON.stringify({ modelName, basePrice, compareAtPrice, kind, sizeScale }),
       });
 
       if (!res.ok) {
@@ -161,6 +219,8 @@ export default function ProductsAdminClient({
                 modelName,
                 basePrice,
                 compareAtPrice,
+                kind: kind ?? m.kind,
+                sizeScale: sizeScale ?? m.sizeScale,
                 variants: m.variants.map((v) => ({
                   ...v,
                   effectivePrice: v.priceOverride ?? basePrice,
@@ -170,7 +230,8 @@ export default function ProductsAdminClient({
             : m,
         ),
       );
-      toast.success("Model saved");
+      // A new Kind moves the Model to another tab, out of sight: say where.
+      toast.success(kind ? `Model saved — now under ${KIND_LABELS[kind]}` : "Model saved");
       setEditingModelId(null);
     } finally {
       setSaving(false);
@@ -217,8 +278,8 @@ export default function ProductsAdminClient({
   };
 
   const archivedCount =
-    modelList.filter((m) => m.archived).length +
-    modelList.reduce((sum, m) => sum + m.variants.filter((v) => v.archived).length, 0);
+    tabModels.filter((m) => m.archived).length +
+    tabModels.reduce((sum, m) => sum + m.variants.filter((v) => v.archived).length, 0);
 
   return (
     <AdminPage
@@ -231,6 +292,30 @@ export default function ProductsAdminClient({
       }
     >
       <div className="space-y-6">
+        <div
+          role="tablist"
+          aria-label="Kind"
+          className="bg-muted inline-flex rounded-lg p-1"
+        >
+          {KINDS.map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              role="tab"
+              aria-selected={kindTab === kind}
+              onClick={() => selectKindTab(kind)}
+              className={cn(
+                "text-muted-foreground rounded-md px-4 py-1.5 text-sm font-medium transition-colors",
+                kindTab === kind
+                  ? "bg-background text-foreground shadow-sm"
+                  : "hover:text-foreground",
+              )}
+            >
+              {KIND_LABELS[kind]}
+            </button>
+          ))}
+        </div>
+
         {(unpricedCount > 0 || unphotographedCount > 0) && (
           <div className="flex flex-wrap gap-3">
             {unpricedCount > 0 && (
@@ -279,14 +364,23 @@ export default function ProductsAdminClient({
         />
 
         <div className="space-y-4">
-          {visibleModels.length === 0 && (
-            <div className="text-muted-foreground rounded-lg border border-dashed px-4 py-10 text-center text-sm">
-              No products match these filters.
-              <Button size="sm" variant="ghost" className="ml-2 h-7" onClick={clearFilters}>
-                Clear filters
-              </Button>
-            </div>
-          )}
+          {visibleModels.length === 0 &&
+            (tabModels.length === 0 ? (
+              <div className="text-muted-foreground rounded-lg border border-dashed px-4 py-10 text-center text-sm">
+                No {KIND_LABELS[kindTab].toLowerCase()} yet. Create a Model of this Kind in{" "}
+                <Link href="/admin/add-shoes" className="underline underline-offset-4">
+                  Add Stock
+                </Link>
+                .
+              </div>
+            ) : (
+              <div className="text-muted-foreground rounded-lg border border-dashed px-4 py-10 text-center text-sm">
+                No products match these filters.
+                <Button size="sm" variant="ghost" className="ml-2 h-7" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              </div>
+            ))}
           {visibleModels.map((model) => {
             const isEditing = editingModelId === model.modelId;
             // Already scoped and filtered by filterModels — the summary below
@@ -330,6 +424,8 @@ export default function ProductsAdminClient({
                       {!expanded && (
                         <span className="text-muted-foreground flex items-center gap-2 text-xs font-normal">
                           {variants.length} colour{variants.length === 1 ? "" : "s"}
+                          {" · "}
+                          {SIZE_SCALE_LABELS[model.sizeScale]}
                           {unpriced > 0 && (
                             <Badge
                               variant="outline"
@@ -350,6 +446,32 @@ export default function ProductsAdminClient({
 
                   {isEditing ? (
                     <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-1">
+                        <span className="text-xs text-muted-foreground">Kind</span>
+                        <KindSelect
+                          value={editForm.kind}
+                          onChange={(kind) => setEditForm({ ...editForm, kind })}
+                          size="sm"
+                          className="h-8 w-32"
+                        />
+                      </div>
+                      <div
+                        className="flex items-center gap-1"
+                        title={
+                          hasStock(model.modelId)
+                            ? "Correct this model's stock to zero before changing its Size Scale"
+                            : undefined
+                        }
+                      >
+                        <span className="text-xs text-muted-foreground">Sizes</span>
+                        <SizeScaleSelect
+                          value={editForm.sizeScale}
+                          onChange={(sizeScale) => setEditForm({ ...editForm, sizeScale })}
+                          disabled={hasStock(model.modelId)}
+                          size="sm"
+                          className="h-8 w-40"
+                        />
+                      </div>
                       <div className="flex items-center gap-1">
                         <span className="text-xs text-muted-foreground">Prix</span>
                         <Input
@@ -406,7 +528,7 @@ export default function ProductsAdminClient({
                         variant="ghost"
                         className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
                         onClick={() => startEdit(model)}
-                        title="Rename / edit price"
+                        title="Rename / edit Kind, sizes and price"
                       >
                         <Edit2 className="h-4 w-4" />
                       </Button>

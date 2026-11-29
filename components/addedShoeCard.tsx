@@ -27,7 +27,7 @@ export default function AddedShoeCard({
   onSelect,
   onRemove,
 }: AddedShoeCardProps) {
-  const pairs = sizes.reduce((sum, s) => sum + s.quantity, 0);
+  const pieces = sizes.reduce((sum, s) => sum + s.quantity, 0);
 
   return (
     <div
@@ -51,7 +51,7 @@ export default function AddedShoeCard({
             </Badge>
           )}
           <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
-            {pairs} pair{pairs === 1 ? "" : "s"}
+            {pieces} piece{pieces === 1 ? "" : "s"}
           </span>
         </div>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">{color}</p>

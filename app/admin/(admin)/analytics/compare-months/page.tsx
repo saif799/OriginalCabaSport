@@ -229,7 +229,7 @@ export default async function CompareMonthsPage({
             </ChartCard>
             <ChartCard
               title="Size demand"
-              description="Units sold per shoe size in each month"
+              description="Units sold per size in each month"
             >
               <SizeDemandCompareChart
                 data={comparison.sizeDemand}

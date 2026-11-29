@@ -4,6 +4,7 @@
  * product price stored anywhere, and store sales carry no amount — so store
  * sales are counted as units). Money is "COD collected".
  */
+import { compareSizes } from "@/lib/catalog/kinds";
 import { db } from "@/lib/db";
 import {
   orderItems,
@@ -623,7 +624,7 @@ export async function getModelComparison(params: {
     sizeByModel.set(size, rec);
   }
   const sizeDemand: WideRow[] = Array.from(sizeByModel.keys())
-    .sort((a, b) => Number(a) - Number(b) || a.localeCompare(b))
+    .sort(compareSizes)
     .map((size) => {
       const row: WideRow = { key: size };
       for (const m of models) row[m.id] = sizeByModel.get(size)?.[m.id] ?? 0;
@@ -1141,9 +1142,7 @@ export async function getMonthComparison(monthKeys: string[]): Promise<MonthComp
   for (const d of monthData) {
     for (const s of d.sizesMap.keys()) allSizes.add(s);
   }
-  const sortedSizes = Array.from(allSizes).sort(
-    (a, b) => Number(a) - Number(b) || a.localeCompare(b),
-  );
+  const sortedSizes = Array.from(allSizes).sort(compareSizes);
   const sizeDemand: WideRow[] = sortedSizes.map((size) => {
     const row: WideRow = { key: size };
     for (let idx = 0; idx < months.length; idx++) {

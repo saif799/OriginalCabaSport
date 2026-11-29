@@ -1,6 +1,6 @@
 import { db, txClient, type Executor } from "@/lib/db";
 import { LendedShoes, orderItems, ordersTable, shoeInventory } from "@/lib/schema";
-import { applyMovement } from "@/lib/stock/movement";
+import { MovementRefused, applyMovement } from "@/lib/stock/movement";
 import { getProvider, type DeliveryProvider, type DeliveryProviderName } from "@/lib/delivery";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { canonicalPhone } from "@/lib/orders/phone";
@@ -305,7 +305,13 @@ export async function placeParcel(
     } else {
       await txClient().transaction((tx) => persist(tx));
     }
-  } catch (error) {
+  } catch (caught) {
+    // A Stock Movement the rules refuse (a Borrower's sale of something that is
+    // not Shoes) is refused like any other persist: the parcel goes back.
+    const error =
+      caught instanceof MovementRefused
+        ? new PersistRejected(400, caught.message)
+        : caught;
     if (!(error instanceof PersistRejected)) throw error;
     // Nothing was written, so the parcel the courier just created belongs to
     // no order. Take it back rather than leave a tracking nobody can find.

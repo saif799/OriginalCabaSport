@@ -38,6 +38,9 @@ export async function GET() {
       .innerJoin(shoes, eq(shoeInventory.shoeId, shoes.id))
       .innerJoin(shoeModels, eq(shoes.modelId, shoeModels.id))
       .leftJoin(ordersTable, eq(ImageNotifierTable.orderId, ordersTable.id))
+      // Only Shoes raise gallery tasks (ADR-0012); this hides any left behind
+      // on a Model whose Kind has since moved away from Shoes.
+      .where(eq(shoeModels.kind, "shoes"))
       .orderBy(desc(ImageNotifierTable.createdAt));
 
     return Response.json(notifiers);

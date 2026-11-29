@@ -12,7 +12,9 @@ import { and, eq, sql } from "drizzle-orm";
 
 /**
  * Live owner<->borrower rebalancing view — computed on demand from
- * shoe_inventory + lended_shoes (no stored table, never stale).
+ * shoe_inventory + lended_shoes (no stored table, never stale). Bring-back
+ * needs no Kind filter: only Shoes can be held, and a Model cannot leave
+ * Shoes while it is.
  *   ownerStore(variant) = shoeInventory.quantity - SUM(lended_shoes.quantity)
  */
 export async function GET() {
@@ -56,7 +58,8 @@ export async function GET() {
         ),
       );
 
-    // GIVE SOME: any variant you have >1 of that isn't currently lent to anyone.
+    // GIVE SOME: any variant you have >1 of that isn't currently lent to anyone
+    // — Shoes only, the one Kind a Borrower can hold (ADR-0012).
     const give = await db
       .select({
         shoeInventoryId: shoeInventory.id,
@@ -71,6 +74,7 @@ export async function GET() {
       .innerJoin(shoeModels, eq(shoes.modelId, shoeModels.id))
       .where(
         and(
+          eq(shoeModels.kind, "shoes"),
           sql`${shoeInventory.quantity} > 1`,
           sql`${totalLentSql(shoeInventory.id)} = 0`,
         ),

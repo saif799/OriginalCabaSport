@@ -1,5 +1,7 @@
-// What the add-shoes form and its routes agree on. No db imports: the form
+// What the Add Stock form and its routes agree on. No db imports: the form
 // bundles this file.
+
+import { fixedSizes, parseSize, sortSizes, type SizeScale } from "@/lib/catalog/kinds";
 
 export type ArrivalSize = { size: string; quantity: number };
 
@@ -41,38 +43,35 @@ export type ArrivageDraft = {
   note: string;
 };
 
-/** A model with no sizes yet starts from the EU run the shop actually stocks. */
+/** A Shoe EU model with no sizes yet starts from the EU run the shop stocks. */
 export const DEFAULT_SIZES = [
   "36", "37", "38", "39", "40", "41", "42", "43", "44", "45",
 ];
 
-/** Numeric sizes in numeric order (36.5 between 36 and 37); anything else after. */
-export function sortSizes(sizes: Iterable<string>): string[] {
-  return Array.from(new Set(sizes)).sort((a, b) => {
-    const na = Number(a);
-    const nb = Number(b);
-    const aIsNumber = a.trim() !== "" && Number.isFinite(na);
-    const bIsNumber = b.trim() !== "" && Number.isFinite(nb);
-    if (aIsNumber && bIsNumber) return na - nb;
-    if (aIsNumber) return -1;
-    if (bIsNumber) return 1;
-    return a.localeCompare(b);
-  });
-}
-
 /**
- * What the owner typed into "+ size", as the size it names — or null when it
- * is not a number. Halves are real sizes here (`36.5`), a comma is accepted
- * for the decimal point, and `42.0` is `42` so it cannot sit beside it.
+ * The sizes the Add Stock grid offers for a Model, driven by its Size Scale.
+ * Shoe EU is open: the sizes on it the Model already has (36–45 when none),
+ * plus any staged in this arrivage or added with "+ size". A fixed scale
+ * offers all of its sizes and nothing else — One Size is a single box.
  */
-export function parseSizeInput(raw: string): string | null {
-  const text = raw.trim().replace(",", ".");
-  if (!/^\d+(\.\d+)?$/.test(text)) return null;
-  const value = Number(text);
-  return value > 0 ? String(value) : null;
+export function gridSizes(
+  scale: SizeScale,
+  sizes: { known: string[]; staged: string[]; extra: string[] },
+): string[] {
+  const fixed = fixedSizes(scale);
+  if (fixed) return [...fixed];
+  // A size the Model has but the scale does not (a legacy range, or a zero row
+  // left behind by a scale change) would only be refused on save.
+  const known = sizes.known.filter((size) => parseSize(scale, size) === size);
+  return sortSizes([
+    ...(known.length ? known : DEFAULT_SIZES),
+    ...sizes.staged,
+    ...sizes.extra,
+  ]);
 }
 
-export function linePairs(line: Pick<CartLine, "sizes">): number {
+/** Pieces on one staged line. */
+export function linePieces(line: Pick<CartLine, "sizes">): number {
   return line.sizes.reduce((sum, s) => sum + s.quantity, 0);
 }
 

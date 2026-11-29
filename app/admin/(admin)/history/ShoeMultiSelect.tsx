@@ -99,8 +99,8 @@ export function ShoeMultiSelect({
               className="w-[300px] justify-between"
             >
               {selected.length
-                ? `${selected.length} shoe${selected.length > 1 ? "s" : ""} selected`
-                : "Pick shoes…"}
+                ? `${selected.length} product${selected.length > 1 ? "s" : ""} selected`
+                : "Pick products…"}
               {isPending ? (
                 <Loader2 className="ml-2 h-4 w-4 animate-spin" />
               ) : (
@@ -119,7 +119,7 @@ export function ShoeMultiSelect({
                 onValueChange={setQuery}
               />
               <CommandList>
-                <CommandEmpty>No shoes found.</CommandEmpty>
+                <CommandEmpty>No products found.</CommandEmpty>
                 {groups.map(([modelId, group]) => (
                   <CommandGroup key={modelId} heading={group.modelName}>
                     {group.colours.map((option) => (

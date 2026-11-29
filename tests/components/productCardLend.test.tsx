@@ -122,3 +122,18 @@ describe("ProductCard lend action", () => {
     expect(await screen.findByRole("heading", { name: /lend/i })).toBeTruthy();
   });
 });
+
+describe("ProductCard lend action for a Kind a Borrower cannot hold", () => {
+  it("offers no Lend for Clothes or Accessories, and keeps the other actions", async () => {
+    for (const kind of ["clothes", "accessories"]) {
+      render(<ProductCard product={{ ...product, kind }} selectshoe={vi.fn()} />);
+      const u = user();
+      await openMenu(u);
+
+      const labels = screen.getAllByRole("menuitem").map((el) => el.textContent ?? "");
+      expect(labels.some((text) => /lend/i.test(text))).toBe(false);
+      expect(labels.some((text) => /store sale/i.test(text))).toBe(true);
+      cleanup();
+    }
+  });
+});

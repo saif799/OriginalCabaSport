@@ -5,6 +5,10 @@ import {
   clearedFilters,
   countVariants,
   filterModels,
+  inKind,
+  needsAttention,
+  parseKindTab,
+  serializeKindTab,
   isFiltered,
   parseArchived,
   parseFilters,
@@ -15,6 +19,7 @@ import {
   type ProductFilters,
 } from "@/app/admin/(admin)/products/params";
 import type { ModelRow, VariantRow } from "@/app/admin/(admin)/products/types";
+import { DEFAULT_SCALE } from "@/lib/catalog/kinds";
 
 function variant(overrides: Partial<VariantRow> = {}): VariantRow {
   return {
@@ -31,13 +36,20 @@ function variant(overrides: Partial<VariantRow> = {}): VariantRow {
   };
 }
 
-function model(name: string, variants: VariantRow[], archived = false): ModelRow {
+function model(
+  name: string,
+  variants: VariantRow[],
+  archived = false,
+  kind: ModelRow["kind"] = "shoes",
+): ModelRow {
   return {
     modelId: name,
     modelName: name,
     basePrice: 5000,
     compareAtPrice: null,
     archived,
+    kind,
+    sizeScale: DEFAULT_SCALE[kind],
     variants,
   };
 }
@@ -219,3 +231,42 @@ describe("the banner contract", () => {
     expect(shown).toBe(bannerCount);
   });
 });
+
+describe("the Kind tabs", () => {
+  it("open on Shoes, and only Clothes and Accessories are written to the URL", () => {
+    expect(parseKindTab(null)).toBe("shoes");
+    expect(parseKindTab("clothes")).toBe("clothes");
+    expect(parseKindTab("accessories")).toBe("accessories");
+    expect(parseKindTab("all")).toBe("shoes");
+    expect(serializeKindTab("shoes")).toEqual({ kind: null });
+    expect(serializeKindTab("clothes")).toEqual({ kind: "clothes" });
+  });
+
+  it("are a scope, not a filter: clearing filters keeps the tab", () => {
+    expect(clearedFilters()).not.toHaveProperty("kind");
+    expect(isFiltered(parseFilters(new URLSearchParams("kind=clothes")))).toBe(false);
+  });
+
+  it("show one Kind's Models and never a mix", () => {
+    const models = [
+      model("Air Force 1", [variant()]),
+      model("Hoodie", [variant()], false, "clothes"),
+      model("Cap", [variant()], false, "accessories"),
+    ];
+    expect(inKind(models, "clothes").map((m) => m.modelName)).toEqual(["Hoodie"]);
+    expect(inKind(models, "shoes").map((m) => m.modelName)).toEqual(["Air Force 1"]);
+  });
+
+  it("count what needs attention per tab, live rows only, whatever their stock", () => {
+    const models = [
+      model("A", [
+        variant({ color: "a1", hasPrice: false, imageCount: 0, totalStock: 0 }),
+        variant({ color: "a2", hasPrice: false, archived: true }),
+      ]),
+      model("B", [variant({ color: "b1", imageCount: 0 })]),
+      model("C", [variant({ color: "c1", hasPrice: false })], true),
+    ];
+    expect(needsAttention(models)).toEqual({ unpriced: 1, unphotographed: 2 });
+  });
+});
+

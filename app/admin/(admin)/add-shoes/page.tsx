@@ -1,11 +1,11 @@
 import AddShoeForm from "@/components/AddShoeForm";
 import AdminPage from "@/components/admin/AdminPage";
 
-export default function AddShoesPage() {
+export default function AddStockPage() {
   return (
     <AdminPage
-      title="Add Shoes"
-      description="Receive an arrivage: pick a model and colour, enter the pairs per size."
+      title="Add Stock"
+      description="Receive an arrivage: pick a model and colour, enter the pieces per size."
     >
       <AddShoeForm />
     </AdminPage>

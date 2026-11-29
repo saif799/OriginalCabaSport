@@ -201,7 +201,7 @@ describe("placeEchange", () => {
     expect(third).toEqual({
       ok: false,
       status: 409,
-      error: "One of these pairs has already been exchanged.",
+      error: "One of these pieces has already been exchanged.",
     });
     // Refused before reaching the courier, and nothing left stock.
     expect(created).toBe(2);

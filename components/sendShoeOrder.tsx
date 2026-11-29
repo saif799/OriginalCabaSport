@@ -185,7 +185,7 @@ export default function SendOrderForm({
     if (!selectedSize) {
       errors.size = "This colour has no sizes to sell.";
     } else if (selectedSize.quantity <= 0) {
-      errors.size = `Size ${selectedSize.size} is out of stock — pick a size with pairs left.`;
+      errors.size = `Size ${selectedSize.size} is out of stock — pick a size with pieces left.`;
     }
 
     return errors;

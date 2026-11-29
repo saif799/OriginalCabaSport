@@ -1,6 +1,7 @@
 import { requireAdmin } from "@/lib/auth/guard";
 import { db } from "@/lib/db";
 import { shoeModels } from "@/lib/schema";
+import { classifyNewModel } from "@/lib/catalog/kinds";
 import { asc, ilike } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
@@ -9,7 +10,7 @@ export async function GET() {
   if (denied) return denied;
 
   try {
-    // Feeds the add-shoes model picker. Archived models are listed too, after
+    // Feeds the Add Stock model picker, Kind and Size Scale included. Archived models are listed too, after
     // the live ones: withholding them made restocking one impossible — its
     // name is taken, so creating it again 409s.
     const models = await db
@@ -27,7 +28,8 @@ export async function POST(request: Request) {
   if (denied) return denied;
 
   try {
-    const { modelName, basePrice, compareAtPrice } = await request.json();
+    const { modelName, basePrice, compareAtPrice, kind, sizeScale } =
+      await request.json();
     const name = typeof modelName === "string" ? modelName.trim() : "";
 
     if (!name) {
@@ -49,6 +51,13 @@ export async function POST(request: Request) {
         { error: "Prices must be whole numbers of DA, 0 or more" },
         { status: 400 }
       );
+    }
+
+    // Kind is asked only here, in the new-Model form, and pre-selects the
+    // Size Scale (ADR-0012).
+    const classification = classifyNewModel({ kind, sizeScale });
+    if ("error" in classification) {
+      return Response.json({ error: classification.error }, { status: 400 });
     }
 
     // Caught here as well as on rename: a guard that only fires when correcting
@@ -77,6 +86,8 @@ export async function POST(request: Request) {
       .insert(shoeModels)
       .values({
         modelName: name,
+        kind: classification.kind,
+        sizeScale: classification.sizeScale,
         ...(basePrice != null ? { basePrice } : {}),
         compareAtPrice: compareAtPrice ?? null,
       })

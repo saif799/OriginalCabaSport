@@ -1,7 +1,7 @@
 import { requireAdmin } from "@/lib/auth/guard";
 import { db, txClient } from "@/lib/db";
 import { LendedShoes, borrower, shoeInventory } from "@/lib/schema";
-import { applyMovement } from "@/lib/stock/movement";
+import { MovementRefused, applyMovement } from "@/lib/stock/movement";
 import { revalidateStockPaths } from "@/lib/stock/revalidate";
 import { storeHeldStock } from "@/lib/stock/availability";
 import { eq, inArray, sql } from "drizzle-orm";
@@ -165,6 +165,10 @@ export async function POST(request: Request) {
     revalidateStockPaths(borrowerId);
     return Response.json({ success: true, borrowerId });
   } catch (error) {
+    // Only Shoes can sit at a Borrower (ADR-0012).
+    if (error instanceof MovementRefused) {
+      return Response.json({ error: error.message }, { status: 400 });
+    }
     console.error("Failed to lend inventory:", error);
     return Response.json({ error: "Failed to lend inventory" }, { status: 500 });
   }

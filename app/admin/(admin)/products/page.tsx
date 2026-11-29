@@ -34,6 +34,8 @@ export default async function ProductsAdminPage() {
         basePrice: m.basePrice,
         compareAtPrice: m.compareAtPrice,
         archived: m.archived,
+        kind: m.kind,
+        sizeScale: m.sizeScale,
         variants: [],
       },
     ]),
@@ -65,23 +67,7 @@ export default async function ProductsAdminPage() {
   const modelList = Array.from(modelsById.values()).sort((a, b) =>
     a.modelName.localeCompare(b.modelName),
   );
-  // Archived rows are retired on purpose — they should stop nagging.
-  const liveVariants = (m: ModelRow) =>
-    m.archived ? [] : m.variants.filter((v) => !v.archived);
-  const unpricedCount = modelList.reduce(
-    (sum, m) => sum + liveVariants(m).filter((v) => !v.hasPrice).length,
-    0,
-  );
-  const unphotographedCount = modelList.reduce(
-    (sum, m) => sum + liveVariants(m).filter((v) => v.imageCount === 0).length,
-    0,
-  );
 
-  return (
-    <ProductsAdminClient
-      models={modelList}
-      unpricedCount={unpricedCount}
-      unphotographedCount={unphotographedCount}
-    />
-  );
+  // The banners are counted by the client, per Kind tab (params.ts).
+  return <ProductsAdminClient models={modelList} />;
 }
