@@ -58,18 +58,9 @@ export default async function ProductsPage({ params }: Props) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:py-8 lg:px-8">
-      <p className="sf-body text-xs font-medium uppercase tracking-[0.12em] text-(--sf-muted)">
-        {t("catalog:eyebrow")}
-      </p>
-      <h1 className="sf-heading mt-3 text-xl font-medium text-(--sf-text) md:mt-4 md:text-3xl">
-        {t("catalog:heading")}
-      </h1>
-      {/* One sentence of indexable copy under the H1. The listing itself is
-          rendered client-side by ProductsBrowser, so without this the page has
-          no crawlable text of its own. */}
-      <p className="sf-body mt-2 max-w-2xl text-sm font-normal text-(--sf-muted)">
-        {t("catalog:lede", { count: products.length, brand: BRAND.name })}
-      </p>
+      {/* Visually hidden: the page opens straight on search + filters, but
+          keeps one H1 for crawlers and screen readers. */}
+      <h1 className="sr-only">{t("catalog:heading")}</h1>
       <JsonLd
         data={breadcrumbJsonLd(lng, [
           { name: t("common:nav.home"), path: "/" },
