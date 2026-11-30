@@ -48,6 +48,26 @@ const FILTER_TRACK_DEBOUNCE_MS = 800;
 const RENDER_SLICE = 24;
 
 
+/** The filters and sort a Catalog URL carries. */
+function readUrl(params: URLSearchParams, hasSizeFilter: boolean) {
+  const filters: FilterParams<string> = {
+    models: params.get("models")?.split(",").filter(Boolean) ?? [],
+    // With no Size Filter on screen, a size in the URL could not be removed.
+    sizes: hasSizeFilter ? parseSizeTokens(params.get("sizes")) : [],
+    minPrice: params.get("minPrice"),
+    maxPrice: params.get("maxPrice"),
+    ProductName: params.get("ProductName") ?? "",
+  };
+  return { filters, sort: (params.get("sort") as SortOption) || "nouveautes" };
+}
+
+/** Whether two filter states narrow alike: an unset value has several spellings. */
+function sameFilters(a: FilterParams<string>, b: FilterParams<string>): boolean {
+  const spell = (f: FilterParams<string>) =>
+    JSON.stringify([f.models, f.sizes, f.minPrice || "", f.maxPrice || "", f.ProductName || ""]);
+  return spell(a) === spell(b);
+}
+
 /** A Product's price under the Size Filter: only its own scale's sizes count. */
 function filteredPrice(product: StorefrontProduct, sizes: string[]): number {
   return getEffectiveProductPrice(product, selectedSizesOn(product.sizeScale, sizes));
@@ -80,17 +100,11 @@ export default function ProductsBrowser({
   // no chip leads straight to the empty state.
   const sections = useMemo(() => sizeSections(initialProducts), [initialProducts]);
 
-  const [filterParams, setFilterParams] = useState<FilterParams<string>>(() => ({
-    models: searchParams.get("models")?.split(",").filter(Boolean) ?? [],
-    // With no Size Filter on screen, a size in the URL could not be removed.
-    sizes: sections.length > 0 ? parseSizeTokens(searchParams.get("sizes")) : [],
-    minPrice: searchParams.get("minPrice"),
-    maxPrice: searchParams.get("maxPrice"),
-    ProductName: searchParams.get("ProductName") ?? "",
-  }));
-  const [sort, setSort] = useState<SortOption>(
-    (searchParams.get("sort") as SortOption) || "nouveautes",
+  const hasSizeFilter = sections.length > 0;
+  const [filterParams, setFilterParams] = useState<FilterParams<string>>(
+    () => readUrl(searchParams, hasSizeFilter).filters,
   );
+  const [sort, setSort] = useState<SortOption>(() => readUrl(searchParams, hasSizeFilter).sort);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const filtered = useMemo(() => {
@@ -174,6 +188,21 @@ export default function ProductsBrowser({
     }, FILTER_TRACK_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [filterParams, filtered.length]);
+
+  // The header's search, like Back and Forward, can move the URL of an open
+  // Catalog without remounting it. Every control here writes the URL as it
+  // changes the state, so a URL that disagrees came from outside and wins. The
+  // live address is read, not `searchParams`, which can trail fast typing.
+  useEffect(() => {
+    const next = readUrl(new URLSearchParams(window.location.search), hasSizeFilter);
+    setSort(next.sort);
+    setFilterParams((prev) => {
+      if (sameFilters(prev, next.filters)) return prev;
+      // Arriving from a URL, so not reported as applied.
+      trackedFiltersRef.current = next.filters;
+      return next.filters;
+    });
+  }, [searchParams, hasSizeFilter]);
 
   const setUrlParam = (key: string, value: string | null) => {
     const params = new URLSearchParams(window.location.search);
@@ -264,7 +293,7 @@ export default function ProductsBrowser({
           strokeWidth={1.5}
         />
         <Input
-          defaultValue={filterParams.ProductName ?? ""}
+          value={filterParams.ProductName ?? ""}
           placeholder={t("search.placeholder")}
           aria-label={t("search.label")}
           className="h-12 w-full ps-9"
