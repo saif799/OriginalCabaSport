@@ -28,9 +28,10 @@ function withAlternates(path: string, lng: Locale) {
 }
 
 /**
- * Static pages plus every live product. `getStorefrontProducts()` already
- * filters to in-stock and priced rows — exactly the set that should be
- * indexable, since an out-of-stock or unpriced variant 404s the buyer's intent.
+ * Static pages plus every Listed product (`getStorefrontProducts()` returns
+ * nothing else). Leaving the sitemap is the whole of what being unlisted does
+ * for search engines: an unlisted Product's page is never `noindex`ed and
+ * keeps answering (#25).
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticEntries: MetadataRoute.Sitemap = LOCALES.flatMap((lng) => [

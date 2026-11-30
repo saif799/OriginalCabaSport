@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { shoeModels, shoes, shoeInventory, shoeImages } from "@/lib/schema";
 import { resolveProductPrice } from "@/lib/helpers";
+import { pricedAndInStock } from "@/lib/catalog/listing";
 import ProductsAdminClient from "./ProductsAdminClient";
 import type { ModelRow, VariantRow } from "./types";
 
@@ -11,14 +12,20 @@ export default async function ProductsAdminPage() {
     db.select().from(shoeModels),
     db.select().from(shoes),
     db
-      .select({ shoeId: shoeInventory.shoeId, quantity: shoeInventory.quantity })
+      .select({
+        shoeId: shoeInventory.shoeId,
+        quantity: shoeInventory.quantity,
+        priceOverride: shoeInventory.priceOverride,
+      })
       .from(shoeInventory),
     db.select({ shoeId: shoeImages.shoeId }).from(shoeImages),
   ]);
 
-  const stockByShoe = new Map<string, number>();
+  const sizesByShoe = new Map<string, { quantity: number; priceOverride: number | null }[]>();
   for (const r of inventoryRows) {
-    stockByShoe.set(r.shoeId, (stockByShoe.get(r.shoeId) ?? 0) + r.quantity);
+    const sizes = sizesByShoe.get(r.shoeId) ?? [];
+    sizes.push(r);
+    sizesByShoe.set(r.shoeId, sizes);
   }
   const imagesByShoe = new Map<string, number>();
   for (const r of imageRows) {
@@ -36,6 +43,7 @@ export default async function ProductsAdminPage() {
         archived: m.archived,
         kind: m.kind,
         sizeScale: m.sizeScale,
+        websiteVisibility: m.websiteVisibility,
         variants: [],
       },
     ]),
@@ -45,6 +53,16 @@ export default async function ProductsAdminPage() {
     const model = modelsById.get(s.modelId);
     if (!model) continue;
     const effectivePrice = resolveProductPrice(model.basePrice, s.priceOverride, null);
+    const sizes = sizesByShoe.get(s.id) ?? [];
+    // Priced exactly as the storefront judges it, size overrides included, so
+    // the Unpriced badge and filter never disagree with what the site shows.
+    const { priced } = pricedAndInStock(
+      sizes.map((size) => ({
+        quantity: size.quantity,
+        price: resolveProductPrice(model.basePrice, s.priceOverride, size.priceOverride),
+      })),
+      effectivePrice,
+    );
     const variant: VariantRow = {
       shoeId: s.id,
       color: s.color,
@@ -52,8 +70,8 @@ export default async function ProductsAdminPage() {
       compareAtPriceOverride: s.compareAtPriceOverride,
       effectivePrice,
       imageCount: imagesByShoe.get(s.id) ?? 0,
-      totalStock: stockByShoe.get(s.id) ?? 0,
-      hasPrice: effectivePrice > 0,
+      totalStock: sizes.reduce((sum, size) => sum + size.quantity, 0),
+      hasPrice: priced,
       archived: s.archived,
     };
     model.variants.push(variant);

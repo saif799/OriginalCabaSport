@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ImageUploader, type UploadedObject } from "@/components/ui/image-uploader";
 import { collectionSlug } from "@/lib/storefront/slug";
+import { UNLISTED_REASON_LABELS, type UnlistedReason } from "@/lib/catalog/listing";
 import { cn } from "@/lib/utils";
 import {
   ArrowLeft,
@@ -83,8 +84,8 @@ const statusCopy = (
   empty: {
     label: "Empty",
     body:
-      "Nothing live — every pick is unpriced or sold out. The card drops off the homepage, " +
-      `but /collection/${slug} still resolves.`,
+      "Nothing to show — no pick is Listed right now (each is badged with why). " +
+      `The card drops off the homepage, but /collection/${slug} still resolves.`,
     tone: WARNING_TONE,
   },
 });
@@ -136,7 +137,7 @@ export default function CollectionEditorClient({
   const [slugUnlocked, setSlugUnlocked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState("");
-  const [hideOffline, setHideOffline] = useState(false);
+  const [hideUnlisted, setHideUnlisted] = useState(false);
   const [expandedModels, setExpandedModels] = useState<Set<string>>(new Set());
   const [discardOpen, setDiscardOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
@@ -154,8 +155,8 @@ export default function CollectionEditorClient({
   );
 
   const groups = useMemo(
-    () => buildGroups(catalog, { query, hideOffline }),
-    [catalog, query, hideOffline],
+    () => buildGroups(catalog, { query, hideUnlisted }),
+    [catalog, query, hideUnlisted],
   );
   const visibleGroups = groups.slice(0, MAX_ROWS);
 
@@ -503,11 +504,7 @@ export default function CollectionEditorClient({
                       <span className="min-w-0 flex-1 truncate text-sm">
                         {item.modelName} — {item.color}
                       </span>
-                      {!item.isLive && (
-                        <Badge variant="destructive" className="shrink-0">
-                          offline
-                        </Badge>
-                      )}
+                      <UnlistedBadge reasons={item.unlistedReasons} />
                       {/* Move to top / bottom earn their place at 26 picks, where
                           one arrow at a time costs 25 clicks. */}
                       <MoveButton
@@ -553,10 +550,10 @@ export default function CollectionEditorClient({
                     the box takes, which is the same rule, not an exception. */}
                 <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
                   <Checkbox
-                    checked={hideOffline}
-                    onCheckedChange={(value) => setHideOffline(value === true)}
+                    checked={hideUnlisted}
+                    onCheckedChange={(value) => setHideUnlisted(value === true)}
                   />
-                  Hide offline
+                  Hide unlisted
                 </label>
               </div>
               <div className="relative">
@@ -701,7 +698,7 @@ function GroupRow({
           <Thumb entry={{ primaryImageUrl: group.thumbUrl }} />
           <span className="min-w-0 flex-1 truncate text-sm">{group.modelName}</span>
           {/* The count is what the checkbox acts on — the colours *shown*, after
-              the search and the offline filter, never the model's full set. */}
+              the search and the unlisted filter, never the model's full set. */}
           <span className="shrink-0 text-xs text-muted-foreground">
             · {group.colours.length} colours
           </span>
@@ -767,12 +764,25 @@ function ColourRow({
       <Checkbox checked={checked} className="pointer-events-none" tabIndex={-1} aria-hidden />
       <Thumb entry={entry} />
       <span className="min-w-0 flex-1 truncate text-sm">{label}</span>
-      {!entry.isLive && (
-        <Badge variant="destructive" className="shrink-0">
-          offline
-        </Badge>
-      )}
+      <UnlistedBadge reasons={entry.unlistedReasons} />
     </div>
+  );
+}
+
+/**
+ * Why the storefront skips this pick, every reason in one badge. Nothing when
+ * it is Listed. The pick stays in the Collection either way.
+ */
+function UnlistedBadge({ reasons }: { reasons: UnlistedReason[] }) {
+  if (reasons.length === 0) return null;
+  return (
+    <Badge
+      variant="destructive"
+      className="shrink-0"
+      title="Not Listed — the storefront skips this pick until it is"
+    >
+      {reasons.map((reason) => UNLISTED_REASON_LABELS[reason]).join(" · ")}
+    </Badge>
   );
 }
 

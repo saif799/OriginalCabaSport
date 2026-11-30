@@ -3,6 +3,13 @@ import { db, type Executor } from "@/lib/db";
 import { shoes, shoeInventory, shoeModels, shoeImages } from "@/lib/schema";
 import { eq, gt, inArray, asc, sql, and, or, gte, lte, ilike, type SQL } from "drizzle-orm";
 import { resolveProductPrice, resolveCompareAtPrice, getEffectiveProductPrice, type ProductWithPriceAndSizes } from "@/lib/helpers";
+import {
+  pricedAndInStock,
+  unlistedReasons,
+  type ListingFacts,
+  type UnlistedReason,
+  type WebsiteVisibility,
+} from "@/lib/catalog/listing";
 
 export { getEffectiveProductPrice, type ProductWithPriceAndSizes };
 
@@ -49,11 +56,20 @@ export type StorefrontProductDetail = {
   sizes: StorefrontProductSize[];
 };
 
+/**
+ * A Product as the admin sees it beside the storefront: every colour, Listed
+ * or not, with the reasons it is not (empty when it is).
+ */
+export type AdminCatalogProduct = StorefrontProduct & { unlistedReasons: UnlistedReason[] };
+
 type Row = {
   inventoryId: string;
   shoeId: string;
   modelId: string;
   color: string;
+  websiteVisibility: WebsiteVisibility;
+  modelArchived: boolean;
+  shoeArchived: boolean;
   modelBasePrice: number;
   modelCompareAtPrice: number | null;
   shoePriceOverride: number | null;
@@ -69,49 +85,45 @@ type Row = {
 const resolvedPriceSql = sql<number>`COALESCE(${shoeInventory.priceOverride}, ${shoes.priceOverride}, ${shoeModels.basePrice})`;
 
 /**
- * A product is "live" when a buyer could actually put it in a basket: it is
- * priced and at least one size is in stock.
+ * The half of Listed (lib/catalog/listing.ts) the database can answer row by
+ * row: the Model is On website, neither it nor the colour is Archived, and the
+ * size is in stock. `baseSelect()` already inner-joins `shoeModels`, so one
+ * predicate covers both archive levels.
  *
- * Curated surfaces (Collections, and the admin picker that badges picks) all
- * ask this same question, so it is defined once here rather than re-inlined
- * per caller — the two copies that preceded this had already begun to drift.
+ * Priced and photographed need the grouped rows and the gallery, so every
+ * Listed read finishes in `keepListed` — through the same `unlistedReasons`
+ * the admin badges with. This predicate only narrows what is fetched; it never
+ * decides on its own.
+ *
+ * Unlisted is a discoverability state, never a stock or URL one: an unlisted
+ * Product leaves every surface a buyer *browses* (catalog, search, the Model
+ * filter, Collections, sitemap, llms.txt) and keeps its stock, its history and
+ * a working, orderable `/product/[shoeId]` page.
  */
-export function isLive(product: StorefrontProduct): boolean {
-  return product.minPrice > 0 && product.sizes.some((s) => s.quantity > 0);
-}
-
-/**
- * Archive is a discoverability flag, not a stock flag: it removes a product
- * from every surface a buyer *browses* (catalog, Collections, sitemap,
- * model filter) while leaving its stock, its history and its direct
- * `/product/[shoeId]` URL untouched. An archived model retires its colours
- * with it — `baseSelect()` already inner-joins `shoeModels`, so one predicate
- * covers both levels.
- */
-function notArchived(): SQL {
-  return and(eq(shoes.archived, false), eq(shoeModels.archived, false))!;
+function listedCandidate(): SQL {
+  return and(
+    eq(shoeModels.websiteVisibility, "on-website"),
+    eq(shoes.archived, false),
+    eq(shoeModels.archived, false),
+    gt(shoeInventory.quantity, 0),
+  )!;
 }
 
 function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
-/** shoeIds with a row matching one of `sizes` — existence, not aggregation. */
-function sizeQualifyingShoeIds(e: typeof db, sizes: string[], includeOutOfStock: boolean) {
+/** shoeIds with an in-stock row matching one of `sizes` — existence, not aggregation. */
+function sizeQualifyingShoeIds(e: typeof db, sizes: string[]) {
   return e
     .select({ shoeId: shoes.id })
     .from(shoes)
     .innerJoin(shoeInventory, eq(shoes.id, shoeInventory.shoeId))
-    .where(
-      and(
-        includeOutOfStock ? undefined : gt(shoeInventory.quantity, 0),
-        inArray(shoeInventory.size, sizes),
-      ),
-    );
+    .where(and(gt(shoeInventory.quantity, 0), inArray(shoeInventory.size, sizes)));
 }
 
 /**
- * shoeIds whose minimum resolved price across ALL qualifying sizes falls in
+ * shoeIds whose minimum resolved price across ALL in-stock sizes falls in
  * range. Must aggregate over every size, not just ones matching other
  * filters, so this stays a separate qualifying set rather than folding into
  * a single row-level WHERE.
@@ -120,14 +132,13 @@ function priceQualifyingShoeIds(
   e: typeof db,
   minPrice: number | undefined,
   maxPrice: number | undefined,
-  includeOutOfStock: boolean,
 ) {
   return e
     .select({ shoeId: shoes.id })
     .from(shoes)
     .innerJoin(shoeInventory, eq(shoes.id, shoeInventory.shoeId))
     .innerJoin(shoeModels, eq(shoes.modelId, shoeModels.id))
-    .where(includeOutOfStock ? undefined : gt(shoeInventory.quantity, 0))
+    .where(gt(shoeInventory.quantity, 0))
     .groupBy(shoes.id)
     .having(
       and(
@@ -140,9 +151,8 @@ function priceQualifyingShoeIds(
 /**
  * Row-level conditions (search, model) apply directly since modelName/color
  * are constant per shoe; size/price need the qualifying-set subqueries above
- * since they aggregate across a shoe's sizes. `includeOutOfStock` is threaded
- * through so these subqueries stay consistent with the main query's own
- * quantity condition.
+ * since they aggregate across a shoe's sizes. Both count in-stock sizes only,
+ * matching the Listed read's own quantity condition.
  *
  * NOTE: nothing in production passes `filters` any more — every caller below
  * reaches this with an empty set. The one caller that populated it was
@@ -152,11 +162,7 @@ function priceQualifyingShoeIds(
  * Storefront Filtering Tool's semantics server-side will give it a real caller
  * again. Do not delete it as dead code.
  */
-function buildFilterConditions(
-  e: typeof db,
-  filters: StorefrontProductFilters,
-  includeOutOfStock: boolean,
-) {
+function buildFilterConditions(e: typeof db, filters: StorefrontProductFilters) {
   const conditions: (SQL | undefined)[] = [];
 
   if (filters.search) {
@@ -167,13 +173,13 @@ function buildFilterConditions(
     conditions.push(inArray(shoes.modelId, filters.modelIds));
   }
   if (filters.sizes && filters.sizes.length > 0) {
-    conditions.push(inArray(shoes.id, sizeQualifyingShoeIds(e, filters.sizes, includeOutOfStock)));
+    conditions.push(inArray(shoes.id, sizeQualifyingShoeIds(e, filters.sizes)));
   }
   if (filters.minPrice != null || filters.maxPrice != null) {
     conditions.push(
       inArray(
         shoes.id,
-        priceQualifyingShoeIds(e, filters.minPrice, filters.maxPrice, includeOutOfStock),
+        priceQualifyingShoeIds(e, filters.minPrice, filters.maxPrice),
       ),
     );
   }
@@ -188,6 +194,9 @@ function baseSelect(e: typeof db = db) {
       shoeId: shoes.id,
       modelId: shoes.modelId,
       color: shoes.color,
+      websiteVisibility: shoeModels.websiteVisibility,
+      modelArchived: shoeModels.archived,
+      shoeArchived: shoes.archived,
       modelBasePrice: shoeModels.basePrice,
       modelCompareAtPrice: shoeModels.compareAtPrice,
       shoePriceOverride: shoes.priceOverride,
@@ -234,6 +243,22 @@ async function fetchImagesByShoeId(shoeIds: string[], e: typeof db = db): Promis
     map.set(img.shoeId, list);
   }
   return map;
+}
+
+/** The owner's switches, per shoeId — the facts of Listed the rows carry as-is. */
+type OwnerFlags = Pick<ListingFacts, "websiteVisibility" | "modelArchived" | "archived">;
+
+function ownerFlags(rows: Row[]): Map<string, OwnerFlags> {
+  return new Map(
+    rows.map((row) => [
+      row.shoeId,
+      {
+        websiteVisibility: row.websiteVisibility,
+        modelArchived: row.modelArchived,
+        archived: row.shoeArchived,
+      },
+    ]),
+  );
 }
 
 function groupRows(rows: Row[]): Map<string, StorefrontProduct> {
@@ -298,56 +323,108 @@ function applyPrimaryImages(grouped: Map<string, StorefrontProduct>, imageMap: I
 }
 
 /**
- * The catalog read path. In stock (quantity > 0) and priced by default;
- * `includeOutOfStock` / `includeUnpriced` are for the admin only (searching
- * the whole catalog to badge picks that wouldn't actually show up live).
+ * Why a grouped Product is not Listed. Its facts come from the rows it was
+ * grouped from and from the gallery already attached to it, so this must run
+ * after `applyPrimaryImages`.
+ */
+function reasonsFor(product: StorefrontProduct, flags: OwnerFlags): UnlistedReason[] {
+  return unlistedReasons({
+    ...flags,
+    ...pricedAndInStock(
+      product.sizes.map((s) => ({ quantity: s.quantity, price: s.resolvedPrice })),
+      product.price,
+    ),
+    photographed: product.primaryImageUrl !== null,
+  });
+}
+
+/** The end of every Listed read: drops what `listedCandidate()` could not judge. */
+function keepListed(
+  grouped: Map<string, StorefrontProduct>,
+  flags: Map<string, OwnerFlags>,
+): void {
+  for (const [shoeId, product] of grouped) {
+    if (reasonsFor(product, flags.get(shoeId)!).length > 0) grouped.delete(shoeId);
+  }
+}
+
+/** Newest arrival first ("Nouveautés"), shoeId breaking ties so the order is stable. */
+function byNewest(a: StorefrontProduct, b: StorefrontProduct): number {
+  const cmp = b.newestAt.localeCompare(a.newestAt);
+  return cmp !== 0 ? cmp : a.shoeId.localeCompare(b.shoeId);
+}
+
+/**
+ * The catalog read path: Listed Products only, with their in-stock sizes only.
+ * The catalog, its search, the Model filter and the sitemap all read this.
  */
 export async function getStorefrontProducts(opts?: {
-  includeUnpriced?: boolean;
-  includeOutOfStock?: boolean;
   filters?: StorefrontProductFilters;
   exec?: Executor;
 }): Promise<StorefrontProduct[]> {
-  const includeOutOfStock = opts?.includeOutOfStock ?? false;
-  const includeUnpriced = opts?.includeUnpriced ?? false;
   const e = (opts?.exec ?? db) as typeof db;
 
-  const rows = await baseSelect(e)
-    .where(
-      and(
-        notArchived(),
-        includeOutOfStock ? undefined : gt(shoeInventory.quantity, 0),
-        ...buildFilterConditions(e, opts?.filters ?? {}, includeOutOfStock),
-      ),
-    )
-    .orderBy(asc(shoes.id), asc(shoeInventory.size));
+  const rows = (await baseSelect(e)
+    .where(and(listedCandidate(), ...buildFilterConditions(e, opts?.filters ?? {})))
+    .orderBy(asc(shoes.id), asc(shoeInventory.size))) as Row[];
 
-  const grouped = groupRows(rows as Row[]);
+  const grouped = groupRows(rows);
   // The one image read still left behind an `await`, and correctly so: unlike
   // the two reads below it is keyed by the shoeIds the row query *returned*,
   // which nothing knew beforehand. A real dependency, not a construction
   // artefact (issue #20).
   applyPrimaryImages(grouped, await fetchImagesByShoeId([...grouped.keys()], e));
+  keepListed(grouped, ownerFlags(rows));
 
-  let products = Array.from(grouped.values());
-  if (!includeUnpriced) products = products.filter((p) => p.minPrice > 0);
-
-  products.sort((a, b) => {
-    const cmp = b.newestAt.localeCompare(a.newestAt);
-    return cmp !== 0 ? cmp : a.shoeId.localeCompare(b.shoeId);
-  });
-
-  return products;
+  return Array.from(grouped.values()).sort(byNewest);
 }
 
 /**
- * Fetches a specific set of products, preserving the order of `shoeIds`.
+ * Every Product, Listed or not — archived, Store only, unpriced, sold out and
+ * photoless included, every size included — each with the reasons it is not
+ * Listed. Admin only: the Collection editor badges picks with it. It lives
+ * beside the storefront reads because it is their row read and grouping
+ * without the Listed filter — moving it would mean exporting those, or a copy.
+ */
+export async function getAdminCatalog(exec: Executor = db): Promise<AdminCatalogProduct[]> {
+  const e = exec as typeof db;
+
+  const rows = (await baseSelect(e).orderBy(asc(shoes.id), asc(shoeInventory.size))) as Row[];
+  const grouped = groupRows(rows);
+  applyPrimaryImages(grouped, await fetchImagesByShoeId([...grouped.keys()], e));
+  const flags = ownerFlags(rows);
+
+  return Array.from(grouped.values())
+    .sort(byNewest)
+    .map((product) => ({
+      ...product,
+      unlistedReasons: reasonsFor(product, flags.get(product.shoeId)!),
+    }));
+}
+
+/**
+ * The Models a list of Listed Products belongs to, once each, by name — what
+ * the catalog's Model filter and llms.txt name. A Model whose every colour is
+ * unlisted (Store only, sold out, photoless) would only filter to nothing.
+ */
+export function modelsOf(products: StorefrontProduct[]): { id: string; modelName: string }[] {
+  const byId = new Map<string, string>();
+  for (const product of products) byId.set(product.modelId, product.modelName);
+  return Array.from(byId, ([id, modelName]) => ({ id, modelName })).sort((a, b) =>
+    a.modelName.localeCompare(b.modelName),
+  );
+}
+
+/**
+ * The Listed ones among a specific set of products, in the order of `shoeIds`
+ * — a Collection's picks. A pick that is not Listed is simply absent, and
+ * comes back by itself once its Product is Listed again.
  *
  * The image read is keyed by the `shoeIds` *argument*, not by what the row
  * query returns, so the two are issued together rather than chained — one
  * fewer round-trip on every Collection page and on the homepage grid
  * (issue #20). The cost is a deliberate, bounded overread: images are fetched
- * for ids the row query drops (an archived Product) or that don't exist at
+ * for ids the row query drops (an unlisted Product) or that don't exist at
  * all, and those entries are discarded when the map is applied. Do not "fix"
  * that by keying the fetch off `grouped` — that is exactly the chain this
  * removes.
@@ -359,15 +436,17 @@ export async function getStorefrontProductsByIds(
   if (shoeIds.length === 0) return [];
   const e = exec as typeof db;
 
-  const [rows, imageMap] = await Promise.all([
+  const [selected, imageMap] = await Promise.all([
     baseSelect(e)
-      .where(and(notArchived(), inArray(shoes.id, shoeIds)))
+      .where(and(listedCandidate(), inArray(shoes.id, shoeIds)))
       .orderBy(asc(shoes.id), asc(shoeInventory.size)),
     fetchImagesByShoeId(shoeIds, e),
   ]);
+  const rows = selected as Row[];
 
-  const grouped = groupRows(rows as Row[]);
+  const grouped = groupRows(rows);
   applyPrimaryImages(grouped, imageMap);
+  keepListed(grouped, ownerFlags(rows));
 
   return shoeIds
     .map((id) => grouped.get(id))
@@ -429,8 +508,9 @@ async function readProductDetail(
 const cachedProductDetail = cache((shoeId: string) => readProductDetail(shoeId, db));
 
 /**
- * Deliberately does NOT filter archived: retiring a product removes it from
- * discovery, but anyone holding the link keeps a working, orderable page.
+ * Deliberately does NOT apply the Listed rule: an unlisted Product — Store
+ * only, archived, photoless, sold out, unpriced — leaves discovery, but anyone
+ * holding the link keeps a working, orderable page (#25).
  *
  * A product page calls this twice — once for `generateMetadata`, once for the
  * body — and the second call is free.
@@ -444,10 +524,13 @@ export function getStorefrontProductDetail(
     : readProductDetail(shoeId, exec as typeof db);
 }
 
-export async function getStorefrontModels(): Promise<{ id: string; modelName: string }[]> {
-  return db
-    .select({ id: shoeModels.id, modelName: shoeModels.modelName })
-    .from(shoeModels)
-    .where(eq(shoeModels.archived, false))
-    .orderBy(asc(shoeModels.modelName));
+/**
+ * `modelsOf` the Listed catalog, for a caller that has not read it already
+ * (llms.txt). The catalog page has, so it derives its Model filter from its
+ * own read instead of reading twice.
+ */
+export async function getStorefrontModels(
+  exec: Executor = db,
+): Promise<{ id: string; modelName: string }[]> {
+  return modelsOf(await getStorefrontProducts({ exec }));
 }

@@ -8,7 +8,11 @@ import AdminPage from "@/components/admin/AdminPage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { KindSelect, SizeScaleSelect } from "@/components/admin/KindScaleSelect";
+import {
+  KindSelect,
+  SizeScaleSelect,
+  WebsiteVisibilityToggle,
+} from "@/components/admin/KindScaleSelect";
 import {
   Edit2,
   Save,
@@ -19,6 +23,8 @@ import {
   ArchiveRestore,
   ChevronDown,
   ChevronRight,
+  Globe,
+  Store,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -28,11 +34,19 @@ import {
   type Kind,
   type SizeScale,
 } from "@/lib/catalog/kinds";
+import {
+  DEFAULT_WEBSITE_VISIBILITY,
+  UNLISTED_REASON_LABELS,
+  WEBSITE_VISIBILITY_LABELS,
+  type UnlistedReason,
+  type WebsiteVisibility,
+} from "@/lib/catalog/listing";
 import { useDebouncedSearchParam, useUrlParams } from "@/lib/hooks/useUrlParams";
 import ProductsFilterBar from "./ProductsFilterBar";
 import {
-  DEFAULT_FILTERS,
   clearedFilters,
+  colourBadges,
+  countInScope,
   countVariants,
   filterModels,
   inKind,
@@ -58,12 +72,14 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
     compareAtPrice: string;
     kind: Kind;
     sizeScale: SizeScale;
+    websiteVisibility: WebsiteVisibility;
   }>({
     modelName: "",
     basePrice: "",
     compareAtPrice: "",
     kind: "shoes",
     sizeScale: "shoe-eu",
+    websiteVisibility: "on-website",
   });
   const [saving, setSaving] = useState(false);
 
@@ -121,7 +137,7 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
    * to reset stock as well — otherwise the banner says 8 and the list shows 3.
    */
   const applyBanner = (patch: Partial<ProductFilters>) =>
-    applyFilters({ ...patch, stock: "all", archived: "active", q: "" });
+    applyFilters({ ...patch, stock: "all", archived: "active", website: "all", q: "" });
 
   // Every count and list below is of the open tab's Kind only — never a mix.
   const tabModels = useMemo(() => inKind(modelList, kindTab), [modelList, kindTab]);
@@ -134,19 +150,9 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
     [tabModels, filters],
   );
   const visibleCount = countVariants(visibleModels);
-  // The denominator is everything the current archived scope admits, so
-  // "12 of 84" always compares like with like.
-  const totalCount = useMemo(
-    () =>
-      countVariants(
-        filterModels(tabModels, {
-          ...DEFAULT_FILTERS,
-          stock: "all",
-          archived: filters.archived,
-        }),
-      ),
-    [tabModels, filters.archived],
-  );
+  // The denominator is everything the current scope admits, so "12 of 84"
+  // always compares like with like.
+  const totalCount = useMemo(() => countInScope(tabModels, filters), [tabModels, filters]);
 
   // Cards are collapsed until something is filtered, when every match opens.
   // A manual toggle overrides that, and the overrides reset when the
@@ -168,6 +174,7 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
       compareAtPrice: model.compareAtPrice != null ? String(model.compareAtPrice) : "",
       kind: model.kind,
       sizeScale: model.sizeScale,
+      websiteVisibility: model.websiteVisibility,
     });
   };
 
@@ -198,11 +205,24 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
       const kind = editForm.kind !== before?.kind ? editForm.kind : undefined;
       const sizeScale =
         editForm.sizeScale !== before?.sizeScale ? editForm.sizeScale : undefined;
+      // Whatever the form shows — re-flipped by a Kind change or set back by
+      // the owner — is what saving applies.
+      const websiteVisibility =
+        editForm.websiteVisibility !== before?.websiteVisibility
+          ? editForm.websiteVisibility
+          : undefined;
 
       const res = await fetch(`/api/admin/models/${modelId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ modelName, basePrice, compareAtPrice, kind, sizeScale }),
+        body: JSON.stringify({
+          modelName,
+          basePrice,
+          compareAtPrice,
+          kind,
+          sizeScale,
+          websiteVisibility,
+        }),
       });
 
       if (!res.ok) {
@@ -211,6 +231,7 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
         return;
       }
 
+      const priceChanged = basePrice !== before?.basePrice;
       setModelList((prev) =>
         prev.map((m) =>
           m.modelId === modelId
@@ -221,11 +242,17 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
                 compareAtPrice,
                 kind: kind ?? m.kind,
                 sizeScale: sizeScale ?? m.sizeScale,
-                variants: m.variants.map((v) => ({
-                  ...v,
-                  effectivePrice: v.priceOverride ?? basePrice,
-                  hasPrice: (v.priceOverride ?? basePrice) > 0,
-                })),
+                websiteVisibility: websiteVisibility ?? m.websiteVisibility,
+                // Only a new base price moves a colour's price. The optimistic
+                // hasPrice ignores size overrides, so the refresh below swaps
+                // in the server's (priced the storefront's way).
+                variants: priceChanged
+                  ? m.variants.map((v) => ({
+                      ...v,
+                      effectivePrice: v.priceOverride ?? basePrice,
+                      hasPrice: (v.priceOverride ?? basePrice) > 0,
+                    }))
+                  : m.variants,
               }
             : m,
         ),
@@ -233,27 +260,43 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
       // A new Kind moves the Model to another tab, out of sight: say where.
       toast.success(kind ? `Model saved — now under ${KIND_LABELS[kind]}` : "Model saved");
       setEditingModelId(null);
+      if (priceChanged) router.refresh();
     } finally {
       setSaving(false);
     }
   };
 
-  const setModelArchived = async (modelId: string, archived: boolean) => {
+  /** Flips one Model flag on the server, then here. False when it failed. */
+  const patchModel = async (
+    modelId: string,
+    patch: Pick<ModelRow, "archived"> | Pick<ModelRow, "websiteVisibility">,
+  ): Promise<boolean> => {
     const res = await fetch(`/api/admin/models/${modelId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ archived }),
+      body: JSON.stringify(patch),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       toast.error(err?.error || "Failed to update model");
-      return;
+      return false;
     }
     setModelList((prev) =>
-      prev.map((m) => (m.modelId === modelId ? { ...m, archived } : m)),
+      prev.map((m) => (m.modelId === modelId ? { ...m, ...patch } : m)),
     );
+    return true;
+  };
+
+  const setModelArchived = async (modelId: string, archived: boolean) => {
+    if (!(await patchModel(modelId, { archived }))) return;
     toast.success(archived ? "Model archived" : "Model restored");
     router.refresh();
+  };
+
+  /** One Model at a time, by design — bulk select was declined (#25). */
+  const setModelVisibility = async (modelId: string, websiteVisibility: WebsiteVisibility) => {
+    if (!(await patchModel(modelId, { websiteVisibility }))) return;
+    toast.success(VISIBILITY_COPY[websiteVisibility].saved);
   };
 
   const setVariantArchived = async (shoeId: string, archived: boolean) => {
@@ -414,11 +457,12 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
                         <ChevronRight className="text-muted-foreground h-4 w-4 shrink-0" />
                       )}
                       {model.modelName}
-                      {model.archived && (
-                        <Badge variant="outline" className="text-muted-foreground">
-                          archivé
-                        </Badge>
+                      {/* The Model's own reasons, once here rather than on
+                          every colour beneath it. */}
+                      {model.websiteVisibility === "store-only" && (
+                        <ReasonBadge reason="store-only" />
                       )}
+                      {model.archived && <ReasonBadge reason="archived" />}
                       {/* Only while collapsed: expanded, it would just restate
                           the rows immediately beneath it. */}
                       {!expanded && (
@@ -431,12 +475,12 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
                               variant="outline"
                               className="border-amber-500/40 text-amber-600"
                             >
-                              {unpriced} sans prix
+                              {unpriced} unpriced
                             </Badge>
                           )}
                           {unphotographed > 0 && (
                             <Badge variant="outline" className="text-muted-foreground">
-                              {unphotographed} sans image
+                              {unphotographed} no photo
                             </Badge>
                           )}
                         </span>
@@ -450,11 +494,30 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
                         <span className="text-xs text-muted-foreground">Kind</span>
                         <KindSelect
                           value={editForm.kind}
-                          onChange={(kind) => setEditForm({ ...editForm, kind })}
+                          onChange={(kind) =>
+                            // A new Kind visibly re-flips the website switch
+                            // to that Kind's default; the owner can set it
+                            // back before saving (#25).
+                            setEditForm({
+                              ...editForm,
+                              kind,
+                              websiteVisibility:
+                                kind === editForm.kind
+                                  ? editForm.websiteVisibility
+                                  : DEFAULT_WEBSITE_VISIBILITY[kind],
+                            })
+                          }
                           size="sm"
                           className="h-8 w-32"
                         />
                       </div>
+                      <WebsiteVisibilityToggle
+                        value={editForm.websiteVisibility}
+                        onChange={(websiteVisibility) =>
+                          setEditForm({ ...editForm, websiteVisibility })
+                        }
+                        className="h-8"
+                      />
                       <div
                         className="flex items-center gap-1"
                         title={
@@ -523,12 +586,16 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
                           </span>
                         )}
                       </span>
+                      <VisibilityButton
+                        value={model.websiteVisibility}
+                        onChange={(next) => setModelVisibility(model.modelId, next)}
+                      />
                       <Button
                         size="sm"
                         variant="ghost"
                         className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
                         onClick={() => startEdit(model)}
-                        title="Rename / edit Kind, sizes and price"
+                        title="Rename / edit Kind, website, sizes and price"
                       >
                         <Edit2 className="h-4 w-4" />
                       </Button>
@@ -583,22 +650,12 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
                           <span className="text-muted-foreground">
                             {v.imageCount} image{v.imageCount === 1 ? "" : "s"}
                           </span>
-                          <div className="ml-auto flex gap-2">
-                            {v.archived && (
-                              <Badge variant="outline" className="text-muted-foreground">
-                                archivé
-                              </Badge>
-                            )}
-                            {!v.hasPrice && (
-                              <Badge variant="outline" className="border-amber-500/40 text-amber-600">
-                                sans prix
-                              </Badge>
-                            )}
-                            {v.imageCount === 0 && (
-                              <Badge variant="outline" className="text-muted-foreground">
-                                sans image
-                              </Badge>
-                            )}
+                          {/* Why this colour is not on the website, by the
+                              storefront's own rule; nothing when it is. */}
+                          <div className="ml-auto flex flex-wrap gap-2">
+                            {colourBadges(model, v).map((reason) => (
+                              <ReasonBadge key={reason} reason={reason} />
+                            ))}
                           </div>
                         </Link>
                         <Button
@@ -624,5 +681,68 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
         </div>
       </div>
     </AdminPage>
+  );
+}
+
+/** Unpriced is the one to fix first, so it keeps the amber the old badge had. */
+function ReasonBadge({ reason }: { reason: UnlistedReason }) {
+  return (
+    <Badge
+      variant="outline"
+      className={
+        reason === "unpriced"
+          ? "border-amber-500/40 text-amber-600"
+          : "text-muted-foreground"
+      }
+    >
+      {UNLISTED_REASON_LABELS[reason]}
+    </Badge>
+  );
+}
+
+/** Everything the per-Model switch shows and does, per state. */
+const VISIBILITY_COPY: Record<
+  WebsiteVisibility,
+  { Icon: typeof Globe; title: string; saved: string; flipTo: WebsiteVisibility; muted: boolean }
+> = {
+  "on-website": {
+    Icon: Globe,
+    title: "On website — click to keep it in the shop only",
+    saved: "On website — its colours show once priced, in stock and photographed",
+    flipTo: "store-only",
+    muted: false,
+  },
+  "store-only": {
+    Icon: Store,
+    title: "Store only — click to put it on the website",
+    saved: "Store only — off the website, still sold in the shop",
+    flipTo: "on-website",
+    muted: true,
+  },
+};
+
+/**
+ * The per-Model On website / Store only switch, shown as the state it is in;
+ * one click flips it. Never derived from the Kind outside the edit form.
+ */
+function VisibilityButton({
+  value,
+  onChange,
+}: {
+  value: WebsiteVisibility;
+  onChange: (next: WebsiteVisibility) => void;
+}) {
+  const { Icon, title, flipTo, muted } = VISIBILITY_COPY[value];
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className={cn("h-8 gap-1.5 px-2 text-xs", muted && "text-muted-foreground")}
+      onClick={() => onChange(flipTo)}
+      title={title}
+    >
+      <Icon className="h-3.5 w-3.5" />
+      {WEBSITE_VISIBILITY_LABELS[value]}
+    </Button>
   );
 }

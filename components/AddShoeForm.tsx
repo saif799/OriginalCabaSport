@@ -31,7 +31,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { KindSelect, SizeScaleSelect } from "@/components/admin/KindScaleSelect";
+import {
+  KindSelect,
+  SizeScaleSelect,
+  WebsiteVisibilityToggle,
+} from "@/components/admin/KindScaleSelect";
 import { cleanColorName, colorKey } from "@/lib/arrivals/colorKey";
 import {
   gridSizes,
@@ -50,6 +54,10 @@ import {
   type Kind,
   type SizeScale,
 } from "@/lib/catalog/kinds";
+import {
+  DEFAULT_WEBSITE_VISIBILITY,
+  type WebsiteVisibility,
+} from "@/lib/catalog/listing";
 import { formatDA } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import AddedShoeCard from "./addedShoeCard";
@@ -62,6 +70,7 @@ type Model = {
   archived: boolean;
   kind: Kind;
   sizeScale: SizeScale;
+  websiteVisibility: WebsiteVisibility;
 };
 
 // Whether a colour is new or existing is a fact the form derives from what was
@@ -123,19 +132,22 @@ export default function AddShoeForm() {
   const [colourOpen, setColourOpen] = useState(false);
   const [colourSearch, setColourSearch] = useState("");
   const [showNewModel, setShowNewModel] = useState(false);
-  // Kind is asked only here, and pre-selects the Size Scale (ADR-0012).
+  // Kind is asked only here, and pre-selects the Size Scale (ADR-0012) and
+  // the Website Visibility (#25).
   const [newModel, setNewModel] = useState<{
     name: string;
     basePrice: string;
     compareAtPrice: string;
     kind: Kind;
     sizeScale: SizeScale;
+    websiteVisibility: WebsiteVisibility;
   }>({
     name: "",
     basePrice: "",
     compareAtPrice: "",
     kind: "shoes",
     sizeScale: DEFAULT_SCALE.shoes,
+    websiteVisibility: DEFAULT_WEBSITE_VISIBILITY.shoes,
   });
   const [addingModel, setAddingModel] = useState(false);
 
@@ -366,6 +378,7 @@ export default function AddShoeForm() {
           modelName: name,
           kind: newModel.kind,
           sizeScale: newModel.sizeScale,
+          websiteVisibility: newModel.websiteVisibility,
           ...(basePrice ? { basePrice: Number(basePrice) } : {}),
           ...(Number(compareAtPrice) > 0
             ? { compareAtPrice: Number(compareAtPrice) }
@@ -388,6 +401,7 @@ export default function AddShoeForm() {
         compareAtPrice: "",
         kind: "shoes",
         sizeScale: DEFAULT_SCALE.shoes,
+        websiteVisibility: DEFAULT_WEBSITE_VISIBILITY.shoes,
       });
       setShowNewModel(false);
       selectModel(data);
@@ -686,6 +700,8 @@ export default function AddShoeForm() {
                 ) : (
                   "No price yet — hidden from the storefront until priced in Products."
                 )}
+                {model.websiteVisibility === "store-only" &&
+                  " · Store only: not on the website."}
                 {model.archived &&
                   " · Archived: saving this arrivage brings it back."}
               </p>
@@ -726,12 +742,13 @@ export default function AddShoeForm() {
                       className="w-full"
                       value={newModel.kind}
                       onChange={(kind) =>
-                        // The Kind pre-selects the scale; the owner can still
-                        // pick another beside it.
+                        // The Kind pre-selects the scale and the website
+                        // switch; the owner can still change either below.
                         setNewModel({
                           ...newModel,
                           kind,
                           sizeScale: DEFAULT_SCALE[kind],
+                          websiteVisibility: DEFAULT_WEBSITE_VISIBILITY[kind],
                         })
                       }
                     />
@@ -747,6 +764,22 @@ export default function AddShoeForm() {
                       }
                     />
                   </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label id="new-model-website-label">Website</Label>
+                  <WebsiteVisibilityToggle
+                    labelledBy="new-model-website-label"
+                    value={newModel.websiteVisibility}
+                    onChange={(websiteVisibility) =>
+                      setNewModel({ ...newModel, websiteVisibility })
+                    }
+                  />
+                  {newModel.websiteVisibility === "store-only" && (
+                    <p className="text-xs text-muted-foreground">
+                      Sold in the shop and in orders you enter; not listed on
+                      the website.
+                    </p>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">

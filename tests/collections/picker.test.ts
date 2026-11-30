@@ -19,7 +19,7 @@ function entry(overrides: Partial<CatalogEntry> & { shoeId: string }): CatalogEn
     modelName: "Air Force 1",
     color: "white",
     primaryImageUrl: null,
-    isLive: true,
+    unlistedReasons: [],
     ...overrides,
   };
 }
@@ -33,7 +33,7 @@ describe("buildGroups", () => {
       entry({ shoeId: "a-black", modelId: "m1", modelName: "Air Force 1", color: "black" }),
     ];
 
-    const groups = buildGroups(catalog, { query: "", hideOffline: false });
+    const groups = buildGroups(catalog, { query: "", hideUnlisted: false });
 
     expect(groups.map((g) => g.modelName)).toEqual(["Air Force 1", "Blazer"]);
     expect(groups[0].colours.map((c) => c.shoeId)).toEqual(["a-black", "a-white"]);
@@ -44,37 +44,39 @@ describe("buildGroups", () => {
 describe("buildGroups filtering", () => {
   const catalog = [
     entry({ shoeId: "af-white", color: "white" }),
-    entry({ shoeId: "af-black", color: "black", isLive: false }),
+    entry({ shoeId: "af-black", color: "black", unlistedReasons: ["store-only"] }),
     entry({ shoeId: "bl-white", modelId: "m2", modelName: "Blazer", color: "white" }),
     entry({ shoeId: "sd-crème", modelId: "m3", modelName: "Sandale", color: "crème" }),
   ];
 
   it("matches every search token across model and colour, ignoring case and accents", () => {
-    const groups = buildGroups(catalog, { query: "AIR whi", hideOffline: false });
+    const groups = buildGroups(catalog, { query: "AIR whi", hideUnlisted: false });
 
     expect(groups).toHaveLength(1);
     expect(groups[0].colours.map((c) => c.shoeId)).toEqual(["af-white"]);
   });
 
   it("ignores accents on both sides of the match", () => {
-    const groups = buildGroups(catalog, { query: "creme", hideOffline: false });
+    const groups = buildGroups(catalog, { query: "creme", hideUnlisted: false });
 
     expect(groups.map((g) => g.modelName)).toEqual(["Sandale"]);
   });
 
-  it("drops offline colours when hideOffline is on, and groups left empty with them", () => {
-    const offlineOnly = [entry({ shoeId: "x", modelId: "m9", modelName: "Zoom", isLive: false })];
-    const groups = buildGroups([...catalog, ...offlineOnly], {
+  it("drops unlisted colours when hideUnlisted is on, and groups left empty with them", () => {
+    const unlistedOnly = [
+      entry({ shoeId: "x", modelId: "m9", modelName: "Zoom", unlistedReasons: ["store-only"] }),
+    ];
+    const groups = buildGroups([...catalog, ...unlistedOnly], {
       query: "",
-      hideOffline: true,
+      hideUnlisted: true,
     });
 
     expect(groups.map((g) => g.modelName)).toEqual(["Air Force 1", "Blazer", "Sandale"]);
     expect(groups[0].colours.map((c) => c.shoeId)).toEqual(["af-white"]);
   });
 
-  it("keeps offline colours when hideOffline is off", () => {
-    const groups = buildGroups(catalog, { query: "", hideOffline: false });
+  it("keeps unlisted colours when hideUnlisted is off", () => {
+    const groups = buildGroups(catalog, { query: "", hideUnlisted: false });
 
     expect(groups[0].colours.map((c) => c.shoeId)).toEqual(["af-black", "af-white"]);
   });
@@ -86,7 +88,7 @@ describe("groupSelection", () => {
       entry({ shoeId: "af-white", color: "white" }),
       entry({ shoeId: "af-black", color: "black" }),
     ],
-    { query: "", hideOffline: false },
+    { query: "", hideUnlisted: false },
   )[0];
 
   it("is none when no displayed colour is picked", () => {
@@ -110,7 +112,7 @@ describe("groupSelection", () => {
         entry({ shoeId: "af-white", color: "white" }),
         entry({ shoeId: "af-black", color: "black" }),
       ],
-      { query: "white", hideOffline: false },
+      { query: "white", hideUnlisted: false },
     )[0];
 
     expect(groupSelection(narrowed, new Set(["af-white"]))).toBe("all");
@@ -121,9 +123,9 @@ describe("toggleGroup", () => {
   const catalog = [
     entry({ shoeId: "af-white", color: "white" }),
     entry({ shoeId: "af-black", color: "black" }),
-    entry({ shoeId: "af-red", color: "red", isLive: false }),
+    entry({ shoeId: "af-red", color: "red", unlistedReasons: ["store-only"] }),
   ];
-  const group = buildGroups(catalog, { query: "", hideOffline: false })[0];
+  const group = buildGroups(catalog, { query: "", hideUnlisted: false })[0];
 
   it("appends every displayed colour at the end in display order", () => {
     const existing = [entry({ shoeId: "bl-blue", modelId: "m2", modelName: "Blazer" })];
@@ -152,7 +154,7 @@ describe("toggleGroup", () => {
   // The click must do exactly what the row's count says, so a filtered-out
   // colour is neither added nor removed by the group box.
   it("leaves colours hidden by the filter untouched on both add and remove", () => {
-    const online = buildGroups(catalog, { query: "", hideOffline: true })[0];
+    const online = buildGroups(catalog, { query: "", hideUnlisted: true })[0];
 
     expect(toggleGroup([], online, new Set()).map((i) => i.shoeId)).toEqual([
       "af-black",
@@ -258,8 +260,8 @@ describe("itemsDirty", () => {
 });
 
 describe("storefrontStatus", () => {
-  const live = [entry({ shoeId: "a", isLive: true })];
-  const offline = [entry({ shoeId: "a", isLive: false })];
+  const live = [entry({ shoeId: "a", unlistedReasons: [] })];
+  const unlisted = [entry({ shoeId: "a", unlistedReasons: ["store-only"] })];
   const saved = { imageUrl: "https://cdn/x.jpg", isVisible: true };
 
   it("is live when it has an image, is switched on and holds a live pick", () => {
@@ -269,17 +271,17 @@ describe("storefrontStatus", () => {
   // ADR-0006's three not-showing states, in precedence order: the missing image
   // is reported first because the card *is* the image.
   it("reports Incomplete ahead of Hidden and Empty", () => {
-    expect(storefrontStatus({ imageUrl: null, isVisible: false, items: offline })).toBe(
+    expect(storefrontStatus({ imageUrl: null, isVisible: false, items: unlisted })).toBe(
       "incomplete",
     );
   });
 
   it("reports Hidden ahead of Empty", () => {
-    expect(storefrontStatus({ ...saved, isVisible: false, items: offline })).toBe("hidden");
+    expect(storefrontStatus({ ...saved, isVisible: false, items: unlisted })).toBe("hidden");
   });
 
-  it("reports Empty when every pick is offline", () => {
-    expect(storefrontStatus({ ...saved, items: offline })).toBe("empty");
+  it("reports Empty when no pick is Listed", () => {
+    expect(storefrontStatus({ ...saved, items: unlisted })).toBe("empty");
   });
 
   it("reports Empty when there are no picks at all", () => {
@@ -289,6 +291,6 @@ describe("storefrontStatus", () => {
   // Reads current local picks, not saved ones, so the banner reacts as you tick
   // rather than lying until the save lands.
   it("leaves Empty as soon as one live pick is in the local list", () => {
-    expect(storefrontStatus({ ...saved, items: [...offline, ...live] })).toBe("live");
+    expect(storefrontStatus({ ...saved, items: [...unlisted, ...live] })).toBe("live");
   });
 });

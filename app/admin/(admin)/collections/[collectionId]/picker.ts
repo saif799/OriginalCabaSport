@@ -34,14 +34,14 @@ export type ModelGroup = {
  */
 export function buildGroups(
   catalog: CatalogEntry[],
-  { query, hideOffline }: { query: string; hideOffline: boolean },
+  { query, hideUnlisted }: { query: string; hideUnlisted: boolean },
 ): ModelGroup[] {
   const tokens = normalize(query).split(/\s+/).filter(Boolean);
   const byModel = new Map<string, ModelGroup>();
 
   for (const entry of catalog) {
     if (entry.modelId === null) continue;
-    if (hideOffline && !entry.isLive) continue;
+    if (hideUnlisted && entry.unlistedReasons.length > 0) continue;
     // Every token has to match, so "air white" finds "Air Force 1 — White".
     if (tokens.length > 0) {
       const haystack = normalize(`${entry.modelName} ${entry.color}`);
@@ -82,7 +82,7 @@ export function groupSelection(group: ModelGroup, pickedIds: Set<string>): Group
  * The model checkbox: take the whole group, or drop it.
  *
  * It acts on `group.colours` — the colours currently *displayed*, already
- * narrowed by the search and the offline filter — and never on the model's full
+ * narrowed by the search and the unlisted filter — and never on the model's full
  * colour set. That is what lets the row label promise a count the click honours
  * the owner must never click a row saying 4 and receive 26.
  *
@@ -190,8 +190,8 @@ export function itemsDirty(items: CatalogEntry[], baselineShoeIds: string[]): bo
  * (CONTEXT.md) and are deliberately not merged into one flag.
  *
  * `imageUrl` and `isVisible` come from saved state; neither is editable here.
- * The live-pick count comes from the *current local* picks, so the banner moves
- * as you tick rather than reporting last save's answer.
+ * Whether any pick is Listed comes from the *current local* picks, so the
+ * banner moves as you tick rather than reporting last save's answer.
  */
 export type StorefrontStatus = "incomplete" | "hidden" | "empty" | "live";
 
@@ -208,6 +208,6 @@ export function storefrontStatus({
   // first thing to fix and reporting anything else first would misdirect.
   if (!imageUrl) return "incomplete";
   if (!isVisible) return "hidden";
-  if (!items.some((i) => i.isLive)) return "empty";
+  if (!items.some((i) => i.unlistedReasons.length === 0)) return "empty";
   return "live";
 }

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { storefrontCollections, storefrontCollectionItems } from "@/lib/schema";
-import { getStorefrontProducts, isLive } from "@/lib/storefront/products";
+import { getAdminCatalog } from "@/lib/storefront/products";
 import CollectionEditorClient from "./CollectionEditorClient";
 import type { CatalogEntry, CollectionWithItems } from "../types";
 
@@ -32,9 +32,9 @@ export default async function CollectionEditPage({
       .from(storefrontCollectionItems)
       .where(eq(storefrontCollectionItems.collectionId, collectionId))
       .orderBy(asc(storefrontCollectionItems.sortOrder)),
-    // The whole catalog, unpriced and sold-out included: the picker has to be
-    // able to show a variant in order to badge it as one that would not render.
-    getStorefrontProducts({ includeUnpriced: true, includeOutOfStock: true }),
+    // The whole catalog, every unlisted Product included: the editor has to be
+    // able to show a variant in order to badge why it would not render.
+    getAdminCatalog(),
   ]);
 
   const catalogById = new Map(catalog.map((p) => [p.shoeId, p]));
@@ -57,19 +57,25 @@ export default async function CollectionEditPage({
         modelName: product?.modelName ?? "Product not found",
         color: product?.color ?? "",
         primaryImageUrl: product?.primaryImageUrl ?? null,
-        isLive: !!product && isLive(product),
+        // The listing reads every colour that has a size row, so a pick it does
+        // not return has no sizes at all — out of stock, truthfully.
+        unlistedReasons: product?.unlistedReasons ?? ["out-of-stock"],
       };
     }),
   };
 
-  const catalogForPicker: CatalogEntry[] = catalog.map((product) => ({
-    shoeId: product.shoeId,
-    modelId: product.modelId,
-    modelName: product.modelName,
-    color: product.color,
-    primaryImageUrl: product.primaryImageUrl,
-    isLive: isLive(product),
-  }));
+  // Archived Products drop out of the admin pickers; one already picked still
+  // shows in the selection above, badged Archived.
+  const catalogForPicker: CatalogEntry[] = catalog
+    .filter((product) => !product.unlistedReasons.includes("archived"))
+    .map((product) => ({
+      shoeId: product.shoeId,
+      modelId: product.modelId,
+      modelName: product.modelName,
+      color: product.color,
+      primaryImageUrl: product.primaryImageUrl,
+      unlistedReasons: product.unlistedReasons,
+    }));
 
   return <CollectionEditorClient collection={collection} catalog={catalogForPicker} />;
 }

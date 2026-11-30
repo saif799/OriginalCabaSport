@@ -6,11 +6,13 @@
  *   ?q=<text>  ?price=priced|unpriced  ?images=with|without
  *   ?stock=all|out      (absent => "in", the default)
  *   ?archived=1         (absent => the active scope)
+ *   ?website=on|off     (absent => either; off = not Listed, for any reason)
  *   ?kind=clothes|accessories   (absent => the Shoes tab)
  */
 
 import { parseKind, type Kind } from "@/lib/catalog/kinds";
-import type { ModelRow } from "./types";
+import { unlistedReasons, type UnlistedReason } from "@/lib/catalog/listing";
+import type { ModelRow, VariantRow } from "./types";
 
 /** Three-state controls. "all" is the default for price and images. */
 export type PriceFilter = "all" | "priced" | "unpriced";
@@ -31,12 +33,22 @@ export type StockFilter = "all" | "in" | "out";
  */
 export type ArchivedScope = "active" | "archived";
 
+/**
+ * Listed (CONTEXT.md) or not, by the storefront's own rule — the owner's
+ * "Website filter". ANDed with price, images and stock like any filter; the
+ * filter bar widens stock to any when "off" is picked, since sold out is a
+ * reason too. "off" alone also reaches past the Active scope to archived rows
+ * (see `filterModels`): it lists everything not Listed, for any reason.
+ */
+export type WebsiteFilter = "all" | "on" | "off";
+
 export type ProductFilters = {
   q: string;
   price: PriceFilter;
   images: ImagesFilter;
   stock: StockFilter;
   archived: ArchivedScope;
+  website: WebsiteFilter;
 };
 
 export const DEFAULT_FILTERS: ProductFilters = {
@@ -45,6 +57,7 @@ export const DEFAULT_FILTERS: ProductFilters = {
   images: "all",
   stock: "in",
   archived: "active",
+  website: "all",
 };
 
 export function parsePrice(raw: string | null | undefined): PriceFilter {
@@ -63,6 +76,10 @@ export function parseArchived(raw: string | null | undefined): ArchivedScope {
   return raw === "1" ? "archived" : "active";
 }
 
+export function parseWebsite(raw: string | null | undefined): WebsiteFilter {
+  return raw === "on" || raw === "off" ? raw : "all";
+}
+
 export function parseFilters(params: URLSearchParams): ProductFilters {
   return {
     q: params.get("q") ?? "",
@@ -70,11 +87,12 @@ export function parseFilters(params: URLSearchParams): ProductFilters {
     images: parseImages(params.get("images")),
     stock: parseStock(params.get("stock")),
     archived: parseArchived(params.get("archived")),
+    website: parseWebsite(params.get("website")),
   };
 }
 
 /** Every param this page owns — the set `clearFilters` has to wipe. */
-export const FILTER_KEYS = ["q", "price", "images", "stock", "archived"] as const;
+export const FILTER_KEYS = ["q", "price", "images", "stock", "archived", "website"] as const;
 
 /**
  * The write half of the contract, kept next to the parsers so the encoding and
@@ -116,8 +134,37 @@ export function isFiltered(filters: ProductFilters): boolean {
     filters.price !== DEFAULT_FILTERS.price ||
     filters.images !== DEFAULT_FILTERS.images ||
     filters.stock !== DEFAULT_FILTERS.stock ||
-    filters.archived !== DEFAULT_FILTERS.archived
+    filters.archived !== DEFAULT_FILTERS.archived ||
+    filters.website !== DEFAULT_FILTERS.website
   );
+}
+
+/**
+ * Why a colour row's Product is not Listed — empty when it is. The storefront
+ * reads with this same rule (lib/catalog/listing.ts), from the same facts.
+ */
+export function rowUnlistedReasons(model: ModelRow, variant: VariantRow): UnlistedReason[] {
+  return unlistedReasons({
+    websiteVisibility: model.websiteVisibility,
+    modelArchived: model.archived,
+    archived: variant.archived,
+    priced: variant.hasPrice,
+    inStock: variant.totalStock > 0,
+    photographed: variant.imageCount > 0,
+  });
+}
+
+/**
+ * The reason badges a colour row wears: its own. The Model's — Store only, an
+ * archived Model — are badged once on the Model's header, not on every colour.
+ */
+export function colourBadges(model: ModelRow, variant: VariantRow): UnlistedReason[] {
+  return rowUnlistedReasons(model, variant).filter((reason) => {
+    if (reason === "store-only") return false;
+    // "archived" is the colour's own only when the colour itself is archived.
+    if (reason === "archived") return variant.archived;
+    return true;
+  });
 }
 
 /**
@@ -133,12 +180,15 @@ export function filterModels(models: ModelRow[], filters: ProductFilters): Model
   const needle = filters.q.trim().toLowerCase();
 
   const out: ModelRow[] = [];
+  const everyRow = reachesPastActiveScope(filters);
+
   for (const model of models) {
     // Archived rows are retired on purpose — they should stop nagging, so the
     // scope is applied before anything else.
-    if (filters.archived === "active" && model.archived) continue;
-    const inScope =
-      filters.archived === "active"
+    if (filters.archived === "active" && model.archived && !everyRow) continue;
+    const inScope = everyRow
+      ? model.variants
+      : filters.archived === "active"
         ? model.variants.filter((v) => !v.archived)
         : // An archived model is shown whole; a live one contributes only the
           // variants that were archived individually.
@@ -155,6 +205,10 @@ export function filterModels(models: ModelRow[], filters: ProductFilters): Model
       if (filters.images === "without" && v.imageCount > 0) return false;
       if (filters.stock === "in" && v.totalStock <= 0) return false;
       if (filters.stock === "out" && v.totalStock > 0) return false;
+      if (filters.website !== "all") {
+        const listed = rowUnlistedReasons(model, v).length === 0;
+        if (listed !== (filters.website === "on")) return false;
+      }
       return true;
     });
 
@@ -164,9 +218,29 @@ export function filterModels(models: ModelRow[], filters: ProductFilters): Model
   return out;
 }
 
+/**
+ * "Not listed" asks for every reason, Archived included (#25), so from the
+ * Active scope it is the one filter that also admits archived rows; the
+ * Archived scope still narrows it to archived rows only.
+ */
+function reachesPastActiveScope(filters: ProductFilters): boolean {
+  return filters.archived === "active" && filters.website === "off";
+}
+
 /** The row count both the "N of M" label and its denominator are built from. */
 export function countVariants(models: ModelRow[]): number {
   return models.reduce((sum, m) => sum + m.variants.length, 0);
+}
+
+/**
+ * The "M" of "N of M": every row the current scope admits, whatever the other
+ * filters say, so the label always compares like with like.
+ */
+export function countInScope(models: ModelRow[], filters: ProductFilters): number {
+  if (reachesPastActiveScope(filters)) return countVariants(models);
+  return countVariants(
+    filterModels(models, { ...DEFAULT_FILTERS, stock: "all", archived: filters.archived }),
+  );
 }
 
 /**

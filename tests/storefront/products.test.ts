@@ -2,34 +2,55 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { shoeImages, shoeInventory, shoeModels, shoes } from "@/lib/schema";
 import {
+  getAdminCatalog,
+  getStorefrontModels,
   getStorefrontProductDetail,
   getStorefrontProducts,
   getStorefrontProductsByIds,
 } from "@/lib/storefront/products";
+import type { WebsiteVisibility } from "@/lib/catalog/listing";
 import { createTestDb, type TestDb } from "../testDb";
 import { recordingExec } from "./recordingExec";
 import type { Executor } from "@/lib/db";
 
 let db: TestDb;
 
-async function seedModel(modelName: string, basePrice: number, archived = false) {
+async function seedModel(
+  modelName: string,
+  basePrice: number,
+  archived = false,
+  websiteVisibility: WebsiteVisibility = "on-website",
+) {
   const [model] = await db
     .insert(shoeModels)
-    .values({ modelName, basePrice, archived })
+    .values({ modelName, basePrice, archived, websiteVisibility })
     .returning();
   return model;
 }
 
+/**
+ * Photographed by default: a colour with no photograph is not Listed (#25), so
+ * every catalog test would otherwise have to seed one. Pass `photographed =
+ * false` to seed the gallery yourself, or to test the photo rule.
+ */
 async function seedShoe(
   modelId: string,
   color: string,
   priceOverride?: number,
   archived = false,
+  photographed = true,
 ) {
   const [shoe] = await db
     .insert(shoes)
     .values({ id: `shoe-${crypto.randomUUID()}`, modelId, color, priceOverride, archived })
     .returning();
+  if (photographed) {
+    await db.insert(shoeImages).values({
+      shoeId: shoe.id,
+      cloudflareImageId: `products/shoes/${shoe.id}/seed.webp`,
+      url: `${shoe.id}.webp`,
+    });
+  }
   return shoe;
 }
 
@@ -277,7 +298,7 @@ describe("storefront reads issue their independent queries concurrently", () => 
 
   it("getStorefrontProductDetail starts the image read without waiting for the rows", async () => {
     const model = await seedModel("Air Force 1", 5000);
-    const shoe = await seedShoe(model.id, "White");
+    const shoe = await seedShoe(model.id, "White", undefined, false, false);
     await seedInventory(shoe.id, "42", 3);
     await seedImage(shoe.id, "white.webp", true);
 
@@ -334,7 +355,7 @@ describe("the widened image read does not change what the reads return", () => {
 describe("image order survives the widened read", () => {
   it("gives the product detail its images primary-first, then by sortOrder", async () => {
     const model = await seedModel("Air Force 1", 5000);
-    const shoe = await seedShoe(model.id, "White");
+    const shoe = await seedShoe(model.id, "White", undefined, false, false);
     await seedInventory(shoe.id, "42", 3);
 
     // Seeded in an order that matches neither sortOrder nor primary-first.
@@ -371,5 +392,160 @@ describe("image order survives the widened read", () => {
       [black.id, "black-primary.webp"],
       [white.id, "white-primary.webp"],
     ]);
+  });
+});
+
+/**
+ * Issue #25: only Listed Products are offered to browsing — Model On website,
+ * not archived at either level, priced, in stock, photographed. Every other
+ * Product keeps a working, orderable page.
+ */
+describe("the Listed rule", () => {
+  it("keeps every colour of a Store only Model out of the catalog and search", async () => {
+    const hoodie = await seedModel("Tech Fleece Hoodie", 9000, false, "store-only");
+    const grey = await seedShoe(hoodie.id, "Grey");
+    await seedInventory(grey.id, "M", 4);
+    const black = await seedShoe(hoodie.id, "Black");
+    await seedInventory(black.id, "L", 2);
+
+    const shoe = await seedModel("Air Force 1", 5000);
+    const white = await seedShoe(shoe.id, "White");
+    await seedInventory(white.id, "42", 2);
+
+    expect(await ids({})).toEqual([white.id]);
+    expect(await ids({ filters: { search: "hoodie" } })).toEqual([]);
+  });
+
+  it("keeps a colour with no photograph out of the catalog", async () => {
+    const model = await seedModel("Air Force 1", 5000);
+    const photographed = await seedShoe(model.id, "White");
+    await seedInventory(photographed.id, "42", 2);
+    const photoless = await seedShoe(model.id, "Black", undefined, false, false);
+    await seedInventory(photoless.id, "43", 2);
+
+    expect(await ids({})).toEqual([photographed.id]);
+  });
+
+  it("keeps the page of every unlisted Product working, whatever the reason", async () => {
+    const hoodie = await seedModel("Tech Fleece Hoodie", 9000, false, "store-only");
+    const storeOnly = await seedShoe(hoodie.id, "Grey");
+    await seedInventory(storeOnly.id, "M", 4);
+
+    const shoe = await seedModel("Air Force 1", 5000);
+    const photoless = await seedShoe(shoe.id, "Black", undefined, false, false);
+    await seedInventory(photoless.id, "43", 2);
+
+    const exec = db as unknown as Executor;
+    expect((await getStorefrontProductDetail(storeOnly.id, exec))?.sizes.map((s) => s.size)).toEqual(
+      ["M"],
+    );
+    expect((await getStorefrontProductDetail(photoless.id, exec))?.images).toEqual([]);
+  });
+
+  it("resolves only Listed picks by id, in the order asked", async () => {
+    const shoe = await seedModel("Air Force 1", 5000);
+    const listed = await seedShoe(shoe.id, "White");
+    await seedInventory(listed.id, "42", 2);
+    const soldOut = await seedShoe(shoe.id, "Red");
+    await seedInventory(soldOut.id, "42", 0);
+    const photoless = await seedShoe(shoe.id, "Black", undefined, false, false);
+    await seedInventory(photoless.id, "43", 2);
+    const unpriced = await seedShoe(shoe.id, "Blue", 0);
+    await seedInventory(unpriced.id, "44", 2);
+    const hoodie = await seedModel("Tech Fleece Hoodie", 9000, false, "store-only");
+    const storeOnly = await seedShoe(hoodie.id, "Grey");
+    await seedInventory(storeOnly.id, "M", 4);
+    const listedToo = await seedShoe(shoe.id, "Green");
+    await seedInventory(listedToo.id, "41", 1);
+
+    const products = await getStorefrontProductsByIds(
+      [storeOnly.id, listedToo.id, soldOut.id, photoless.id, unpriced.id, listed.id],
+      db as unknown as Executor,
+    );
+    expect(products.map((p) => p.shoeId)).toEqual([listedToo.id, listed.id]);
+  });
+
+  it("lists in the Model filter only Models with a Listed Product, once each, by name", async () => {
+    const jordan = await seedModel("Jordan 1", 7000);
+    const jordanBlue = await seedShoe(jordan.id, "Blue");
+    await seedInventory(jordanBlue.id, "42", 1);
+    const jordanRed = await seedShoe(jordan.id, "Red");
+    await seedInventory(jordanRed.id, "43", 1);
+
+    const airForce = await seedModel("Air Force 1", 5000);
+    const white = await seedShoe(airForce.id, "White");
+    await seedInventory(white.id, "42", 2);
+
+    const soldOut = await seedModel("Air Max", 8000);
+    const red = await seedShoe(soldOut.id, "Red");
+    await seedInventory(red.id, "42", 0);
+
+    const hoodie = await seedModel("Tech Fleece Hoodie", 9000, false, "store-only");
+    const grey = await seedShoe(hoodie.id, "Grey");
+    await seedInventory(grey.id, "M", 4);
+
+    expect(await getStorefrontModels(db as unknown as Executor)).toEqual([
+      { id: airForce.id, modelName: "Air Force 1" },
+      { id: jordan.id, modelName: "Jordan 1" },
+    ]);
+  });
+});
+
+describe("getAdminCatalog", () => {
+  it("returns every Product, unlisted ones included, each with why it is not Listed", async () => {
+    const shoe = await seedModel("Air Force 1", 5000);
+    const listed = await seedShoe(shoe.id, "White");
+    await seedInventory(listed.id, "42", 2);
+    const soldOut = await seedShoe(shoe.id, "Red");
+    await seedInventory(soldOut.id, "42", 0);
+    const photoless = await seedShoe(shoe.id, "Black", undefined, false, false);
+    await seedInventory(photoless.id, "43", 2);
+    const unpriced = await seedShoe(shoe.id, "Blue", 0);
+    await seedInventory(unpriced.id, "44", 2);
+    const archived = await seedShoe(shoe.id, "Pink", undefined, true);
+    await seedInventory(archived.id, "40", 1);
+
+    const hoodie = await seedModel("Tech Fleece Hoodie", 9000, false, "store-only");
+    const storeOnly = await seedShoe(hoodie.id, "Grey", undefined, false, false);
+    await seedInventory(storeOnly.id, "M", 0);
+
+    const retired = await seedModel("Retired", 5000, true);
+    const retiredColour = await seedShoe(retired.id, "White");
+    await seedInventory(retiredColour.id, "42", 1);
+
+    const catalog = await getAdminCatalog(db as unknown as Executor);
+    const reasons = Object.fromEntries(catalog.map((p) => [p.shoeId, p.unlistedReasons]));
+
+    expect(reasons).toEqual({
+      [listed.id]: [],
+      [soldOut.id]: ["out-of-stock"],
+      [photoless.id]: ["no-photo"],
+      [unpriced.id]: ["unpriced"],
+      [archived.id]: ["archived"],
+      [storeOnly.id]: ["store-only", "out-of-stock", "no-photo"],
+      [retiredColour.id]: ["archived"],
+    });
+  });
+
+  it("agrees with the catalog on what is Listed", async () => {
+    const shoe = await seedModel("Air Force 1", 5000);
+    const a = await seedShoe(shoe.id, "White");
+    await seedInventory(a.id, "42", 2);
+    // Priced on its stocked size only: listed in both.
+    const b = await seedShoe(shoe.id, "Black");
+    await seedInventory(b.id, "42", 1);
+    await seedInventory(b.id, "43", 0, 0);
+    // A stocked size at 0 DA: unlisted in both.
+    const c = await seedShoe(shoe.id, "Red");
+    await seedInventory(c.id, "42", 1, 0);
+    await seedInventory(c.id, "43", 1);
+
+    const catalog = await getAdminCatalog(db as unknown as Executor);
+    const listedInAdmin = catalog
+      .filter((p) => p.unlistedReasons.length === 0)
+      .map((p) => p.shoeId)
+      .sort();
+    expect(listedInAdmin).toEqual(await ids({}));
+    expect(listedInAdmin).toEqual([a.id, b.id].sort());
   });
 });

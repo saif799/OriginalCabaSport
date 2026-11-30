@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { shoeModels } from "@/lib/schema";
 import { parseKind, parseSizeScale } from "@/lib/catalog/kinds";
+import { parseWebsiteVisibility } from "@/lib/catalog/listing";
 import { reclassificationBlocker } from "@/lib/catalog/models";
 import { and, eq, ilike, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -12,9 +13,12 @@ type Params = { params: Promise<{ modelId: string }> };
 /**
  * PATCH /api/admin/models/[modelId]
  * Updates the model's name, its archived flag, its Kind and Size Scale (under
- * the rules in lib/catalog/models.ts, ADR-0012), and the model-level base
- * price and compare-at price — the root of the 3-level price resolution chain
- * (model -> colour override -> size override).
+ * the rules in lib/catalog/models.ts, ADR-0012), its Website Visibility, and
+ * the model-level base price and compare-at price — the root of the 3-level
+ * price resolution chain (model -> colour override -> size override).
+ *
+ * Website Visibility is never derived here: a Kind change pre-selects it in
+ * the form, and the form sends what the owner left it on (#25).
  *
  * Renames are retroactive: nothing denormalises the model name, so correcting
  * a typo rewrites how every past order and arrival reads. That is the point.
@@ -34,9 +38,21 @@ export async function PATCH(request: Request, { params }: Params) {
       modelName === undefined &&
       archived === undefined &&
       body.kind === undefined &&
-      body.sizeScale === undefined
+      body.sizeScale === undefined &&
+      body.websiteVisibility === undefined
     ) {
       return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
+    }
+
+    const websiteVisibility =
+      body.websiteVisibility === undefined
+        ? undefined
+        : parseWebsiteVisibility(body.websiteVisibility);
+    if (websiteVisibility === null) {
+      return NextResponse.json(
+        { error: `Unknown Website Visibility: ${body.websiteVisibility}` },
+        { status: 400 },
+      );
     }
 
     const kind = body.kind === undefined ? undefined : parseKind(body.kind);
@@ -95,6 +111,7 @@ export async function PATCH(request: Request, { params }: Params) {
         ...(archived !== undefined ? { archived: Boolean(archived) } : {}),
         ...(kind !== undefined ? { kind } : {}),
         ...(sizeScale !== undefined ? { sizeScale } : {}),
+        ...(websiteVisibility !== undefined ? { websiteVisibility } : {}),
       })
       .where(eq(shoeModels.id, modelId))
       .returning();

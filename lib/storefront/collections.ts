@@ -2,7 +2,7 @@ import { cache } from "react";
 import { db, type Executor } from "@/lib/db";
 import { storefrontCollections, storefrontCollectionItems } from "@/lib/schema";
 import { asc, eq, inArray } from "drizzle-orm";
-import { getStorefrontProductsByIds, isLive, type StorefrontProduct } from "./products";
+import { getStorefrontProductsByIds, type StorefrontProduct } from "./products";
 import { collectionSlug, uniqueCollectionSlug } from "./slug";
 
 // Re-exported so `@/lib/storefront/collections` stays the one import for
@@ -11,7 +11,7 @@ export { collectionSlug, uniqueCollectionSlug };
 
 /**
  * A Collection as the storefront renders it: the curated row plus its picks
- * resolved to live products, in curated order. `imageUrl` is null on an
+ * resolved to Listed products, in curated order. `imageUrl` is null on an
  * *Incomplete* Collection — one saved before its photo was uploaded.
  */
 export type CollectionWithProducts = {
@@ -31,7 +31,11 @@ export async function nextCollectionSlug(title: string, exec: Executor = db): Pr
   return uniqueCollectionSlug(collectionSlug(title), rows.map((r) => r.slug));
 }
 
-/** The picks of `collectionIds`, resolved to live products, keyed by collection. */
+/**
+ * The picks of `collectionIds`, resolved to Listed products, keyed by
+ * collection. An unlisted pick stays in the Collection and is skipped here
+ * (ADR-0006's note on #25).
+ */
 async function resolvePicks(
   collectionIds: string[],
   exec: Executor,
@@ -54,7 +58,7 @@ async function resolvePicks(
 
   for (const item of items) {
     const product = productByShoeId.get(item.shoeId);
-    if (product && isLive(product)) byCollection.get(item.collectionId)!.push(product);
+    if (product) byCollection.get(item.collectionId)!.push(product);
   }
 
   return byCollection;
@@ -65,7 +69,7 @@ async function resolvePicks(
  * order.
  *
  * The picks still have to be resolved to build it — an *Empty* Collection (one
- * whose every pick went unpriced or out of stock) is dropped from the grid, and
+ * none of whose picks is Listed) is dropped from the grid, and
  * there is no way to know a Collection is empty without asking. The grid is
  * cheaper to render than the rails it replaced, not cheaper to build (ADR-0006).
  */

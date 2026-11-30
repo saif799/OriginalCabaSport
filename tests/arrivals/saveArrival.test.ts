@@ -291,6 +291,24 @@ describe("saveArrival: archived colours and models", () => {
     expect(await archivedFlags(model.id)).toEqual({ model: false, colours: { Red: false } });
   });
 
+  // Issue #25: Archived and Website Visibility are independent. Reusing
+  // Archive was rejected precisely because a restock would put a Store only
+  // item back online.
+  it("never changes Website Visibility, even while it un-archives", async () => {
+    const model = await seedModel("Tech Fleece Hoodie", {
+      kind: "clothes",
+      sizeScale: "letters",
+      archived: true,
+      websiteVisibility: "store-only",
+    });
+    const grey = await seedColour(model.id, "Grey", {}, { archived: true });
+
+    await save([{ mode: "existing", shoeId: grey.id, sizes: [{ size: "M", quantity: 3 }] }]);
+
+    const [after] = await db.select().from(shoeModels).where(eq(shoeModels.id, model.id));
+    expect(after).toMatchObject({ archived: false, websiteVisibility: "store-only" });
+  });
+
   it("restocks the archived colour rather than creating a second one of the same name", async () => {
     const model = await seedModel("Air Force 1");
     const red = await seedColour(model.id, "Red", { "42": 1 }, { archived: true });

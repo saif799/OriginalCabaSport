@@ -1,4 +1,5 @@
 import type { Kind, SizeScale } from "@/lib/catalog/kinds";
+import type { WebsiteVisibility } from "@/lib/catalog/listing";
 
 /**
  * The shape the server component hands the client list. Lives apart from the
@@ -14,6 +15,10 @@ export type VariantRow = {
   effectivePrice: number;
   imageCount: number;
   totalStock: number;
+  /**
+   * Priced the storefront's way (`pricedAndInStock` in lib/catalog/listing.ts):
+   * judged on the stocked sizes' resolved prices, so a size override counts.
+   */
   hasPrice: boolean;
   archived: boolean;
 };
@@ -26,5 +31,6 @@ export type ModelRow = {
   archived: boolean;
   kind: Kind;
   sizeScale: SizeScale;
+  websiteVisibility: WebsiteVisibility;
   variants: VariantRow[];
 };

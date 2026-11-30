@@ -53,8 +53,8 @@ export async function generateMetadata({ params }: Props) {
     alternates: localeAlternates(lng, path),
     // The shoe's own photographs, first. socialMeta appends the brand card
     // behind them, so a shared product link is never a bare grey rectangle —
-    // whether the variant has no gallery row at all (rare but reachable:
-    // nothing requires an image before a product goes live) or the scraper
+    // whether the variant has no gallery row at all (rare but reachable: a
+    // photoless Product is not Listed, but its page still answers, #25) or the scraper
     // cannot decode the webp.
     ...socialMeta({
       lng,

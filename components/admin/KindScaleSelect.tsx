@@ -15,6 +15,51 @@ import {
   type Kind,
   type SizeScale,
 } from "@/lib/catalog/kinds";
+import {
+  WEBSITE_VISIBILITIES,
+  WEBSITE_VISIBILITY_LABELS,
+  type WebsiteVisibility,
+} from "@/lib/catalog/listing";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+
+/**
+ * A Model's Website Visibility — On website / Store only — as a two-way
+ * switch. The new-Model form and the Products editor pre-select it from the
+ * Kind; the owner flips it here.
+ */
+export function WebsiteVisibilityToggle({
+  value,
+  onChange,
+  labelledBy,
+  className,
+}: {
+  value: WebsiteVisibility;
+  onChange: (value: WebsiteVisibility) => void;
+  /** The id of a visible label; without one the group names itself. */
+  labelledBy?: string;
+  className?: string;
+}) {
+  return (
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      size="sm"
+      value={value}
+      // Radix sends "" when the pressed item is clicked again; a Model always
+      // has one of the two, so that click is ignored.
+      onValueChange={(next) => next && onChange(next as WebsiteVisibility)}
+      className={className}
+      aria-labelledby={labelledBy}
+      aria-label={labelledBy ? undefined : "Website Visibility"}
+    >
+      {WEBSITE_VISIBILITIES.map((visibility) => (
+        <ToggleGroupItem key={visibility} value={visibility} className="px-3">
+          {WEBSITE_VISIBILITY_LABELS[visibility]}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
 
 type Props<T> = {
   value: T;

@@ -5,7 +5,7 @@ Canonical terminology and concepts for the OCS Inventory & Storefront project.
 ## Storefront & Product Concepts
 
 ### Product (Storefront)
-A public-facing item available for browsing and purchasing. Corresponds to a specific color variant of a model (a `shoes` record in the database, e.g., "Air Force 1 - Black"). A Product features its own Cloudflare R2 image gallery, pricing, and size availability.
+A public-facing item available for browsing and purchasing. Corresponds to a specific color variant of a model (a `shoes` record in the database, e.g., "Air Force 1 - Black"). A Product features its own Cloudflare R2 image gallery, pricing, and size availability. It can be browsed to only while it is Listed; its own page answers either way.
 
 ### Model
 A style the shop sells, of any Kind (e.g., "Air Force 1", "Tech Fleece Hoodie", "Jordan Cap"). Groups one or more colour variants (`shoes`), each of which holds one row per size. Shoes, clothes and accessories all have exactly these three levels — Model → colour → size — so an item without a size has a single size, One Size, and an item without a colour still has one colour variant whose colour the owner names in a word ("Standard", "Multicolor"); there is no "no colour". On the storefront, switching colors navigates between products sharing the same Model. See ADR-0012.
@@ -31,6 +31,18 @@ _Avoid_: pair (the pre-clothes word, still in older ADRs and in code), unit, art
 ### One Size
 The only size of a Model whose Size Scale is One Size: a cap, a bag, socks. It is a real size row holding the stock, never an absence of one.
 _Avoid_: no size, TU, unique
+
+### Website Visibility
+Whether the storefront offers a Model: **On website** or **Store only**. Set by the owner on the Model alone — every colour follows it, none has its own. A new Model's Kind pre-selects it (Shoes → On website; Clothes and Accessories → Store only), and changing a Model's Kind pre-selects it again. A Store only Model is stocked, sold at the counter, sent in courier orders the owner enters, and lent like any other; only the storefront stops listing it, and a link to one of its Products that is already out there still opens and still takes an order. Receiving stock never changes it.
+_Avoid_: hidden (a Hidden Collection's link stops working; a Store only Product's does not), offline, unpublished, archived
+
+### Archived
+A Model or colour the shop no longer carries. It leaves the storefront's listings and the admin's default views, but keeps its stock, its history and a working product page; receiving stock for it un-archives it. Archived is about whether an item is still carried, Website Visibility about where a carried item is sold — the two are independent.
+_Avoid_: deleted, retired, Store only
+
+### Listed
+A Product the storefront offers to browsing: its Model is On website, neither it nor its Model is Archived, and it is priced, in stock and has at least one photograph. Only Listed Products appear in the catalog, search, the Model filter, a Collection, the sitemap and what the site tells AI assistants. Being unlisted removes discovery, never the page: an unlisted Product's own link still opens and still takes an order, and nothing asks search engines to forget it. The automatic reasons (unpriced, out of stock, no photograph) lift themselves when the thing is fixed; the owner's (Store only, Archived) only when the owner changes them.
+_Avoid_: live (the older, narrower check — priced and in stock; a Collection that reaches the homepage is still "live" in the editor), visible, published
 
 ### Shoe Image Gallery (`shoe_images`)
 The ordered set of photographs belonging to a specific color variant (`shoeId`). One row is one photograph and, since ADR-0008, one R2 object; the sizes a customer is served are derived from it on read.
@@ -73,7 +85,7 @@ A Collection with no image. It cannot be rendered — the homepage card *is* the
 A Collection whose visibility has been switched off by the owner. It is absent from the homepage grid **and** its Slug stops resolving. Hidden means hidden — an intentionally parked Collection is not something to keep serving.
 
 ### Empty Collection
-A Collection whose every pick is currently unpriced or out of stock, so nothing live remains to show. Distinct from Hidden: nobody switched it off, the stock ran out. Its card drops out of the homepage grid, but **its Slug keeps resolving**, showing an empty state and a route back to the catalog — a link shared to a story outlives the stock it pointed at.
+A Collection none of whose picks is currently Listed — unpriced, out of stock, photoless, archived or Store only — so nothing remains to show. The picks themselves stay in it and return the moment their Product is Listed again. Distinct from Hidden: nobody switched the Collection off, its contents stopped qualifying. Its card drops out of the homepage grid, but **its Slug keeps resolving**, showing an empty state and a route back to the catalog — a link shared to a story outlives the stock it pointed at.
 
 ### Storefront Filtering Tool
 Catalog filtering mechanism adapting the admin `FilterTool` pattern:

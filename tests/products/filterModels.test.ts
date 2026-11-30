@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_FILTERS,
   clearedFilters,
+  countInScope,
   countVariants,
   filterModels,
   inKind,
@@ -15,11 +16,15 @@ import {
   parseImages,
   parsePrice,
   parseStock,
+  parseWebsite,
+  colourBadges,
+  rowUnlistedReasons,
   serializeFilters,
   type ProductFilters,
 } from "@/app/admin/(admin)/products/params";
 import type { ModelRow, VariantRow } from "@/app/admin/(admin)/products/types";
 import { DEFAULT_SCALE } from "@/lib/catalog/kinds";
+import type { WebsiteVisibility } from "@/lib/catalog/listing";
 
 function variant(overrides: Partial<VariantRow> = {}): VariantRow {
   return {
@@ -41,6 +46,7 @@ function model(
   variants: VariantRow[],
   archived = false,
   kind: ModelRow["kind"] = "shoes",
+  websiteVisibility: WebsiteVisibility = "on-website",
 ): ModelRow {
   return {
     modelId: name,
@@ -50,6 +56,7 @@ function model(
     archived,
     kind,
     sizeScale: DEFAULT_SCALE[kind],
+    websiteVisibility,
     variants,
   };
 }
@@ -68,16 +75,23 @@ describe("parsing the URL contract", () => {
     // stock is the one control whose default is not "all".
     expect(parseStock(null)).toBe("in");
     expect(parseStock("in")).toBe("in");
+    expect(parseWebsite(null)).toBe("all");
+    expect(parseWebsite("maybe")).toBe("all");
+    expect(parseWebsite("on")).toBe("on");
+    expect(parseWebsite("off")).toBe("off");
   });
 
   it("reads the whole state off search params", () => {
-    const state = parseFilters(new URLSearchParams("q=air&price=unpriced&stock=all&archived=1"));
+    const state = parseFilters(
+      new URLSearchParams("q=air&price=unpriced&stock=all&archived=1&website=off"),
+    );
     expect(state).toEqual({
       q: "air",
       price: "unpriced",
       images: "all",
       stock: "all",
       archived: "archived",
+      website: "off",
     });
   });
 
@@ -87,6 +101,7 @@ describe("parsing the URL contract", () => {
     expect(isFiltered(filters({ q: "air" }))).toBe(true);
     expect(isFiltered(filters({ stock: "all" }))).toBe(true);
     expect(isFiltered(filters({ archived: "archived" }))).toBe(true);
+    expect(isFiltered(filters({ website: "on" }))).toBe(true);
   });
 });
 
@@ -100,6 +115,8 @@ describe("serializing back to the URL", () => {
     // "in" is stock's default, so it is never written.
     expect(serializeFilters({ stock: "in" })).toEqual({ stock: null });
     expect(serializeFilters({ q: "" })).toEqual({ q: null });
+    expect(serializeFilters({ website: "off" })).toEqual({ website: "off" });
+    expect(serializeFilters({ website: "all" })).toEqual({ website: null });
   });
 
   it("encodes the archived scope as ?archived=1, absent when active", () => {
@@ -108,7 +125,13 @@ describe("serializing back to the URL", () => {
   });
 
   it("round-trips through parseFilters", () => {
-    const state = filters({ q: "air", price: "unpriced", stock: "out", archived: "archived" });
+    const state = filters({
+      q: "air",
+      price: "unpriced",
+      stock: "out",
+      archived: "archived",
+      website: "on",
+    });
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(serializeFilters(state))) {
       if (value !== null) params.set(key, value);
@@ -123,6 +146,7 @@ describe("serializing back to the URL", () => {
       images: null,
       stock: null,
       archived: null,
+      website: null,
     });
   });
 });
@@ -270,3 +294,127 @@ describe("the Kind tabs", () => {
   });
 });
 
+
+/**
+ * Issue #25: the row's reasons come from the same rule the storefront reads
+ * with (lib/catalog/listing.ts), so a badge can never disagree with the site.
+ */
+describe("why a row is not Listed", () => {
+  it("is nothing for a Listed colour", () => {
+    const m = model("Air Force 1", [variant()]);
+    expect(rowUnlistedReasons(m, m.variants[0])).toEqual([]);
+  });
+
+  it("names the Model's reasons and the colour's own", () => {
+    const m = model(
+      "Hoodie",
+      [variant({ hasPrice: false, totalStock: 0, imageCount: 0, archived: true })],
+      false,
+      "clothes",
+      "store-only",
+    );
+    expect(rowUnlistedReasons(m, m.variants[0])).toEqual([
+      "store-only",
+      "archived",
+      "unpriced",
+      "out-of-stock",
+      "no-photo",
+    ]);
+  });
+
+  it("badges a colour with its own reasons only — the Model's sit on its header", () => {
+    const storeOnly = model("Hoodie", [variant({ imageCount: 0 })], false, "clothes", "store-only");
+    expect(colourBadges(storeOnly, storeOnly.variants[0])).toEqual(["no-photo"]);
+
+    const archivedModel = model("Retired", [variant()], true);
+    expect(colourBadges(archivedModel, archivedModel.variants[0])).toEqual([]);
+
+    const archivedColour = model("Air Force 1", [variant({ archived: true, totalStock: 0 })]);
+    expect(colourBadges(archivedColour, archivedColour.variants[0])).toEqual([
+      "archived",
+      "out-of-stock",
+    ]);
+  });
+});
+
+describe("the Website filter", () => {
+  const models = [
+    model("Air Force 1", [
+      variant({ color: "listed" }),
+      variant({ color: "photoless", imageCount: 0 }),
+      variant({ color: "sold-out", totalStock: 0 }),
+    ]),
+    model("Hoodie", [variant({ color: "grey" })], false, "clothes", "store-only"),
+  ];
+  const colours = (result: ModelRow[]) => result.flatMap((m) => m.variants.map((v) => v.color));
+
+  it("shows every row when unset", () => {
+    expect(colours(filterModels(models, filters({ stock: "all" })))).toEqual([
+      "listed",
+      "photoless",
+      "sold-out",
+      "grey",
+    ]);
+  });
+
+  it("on: only Listed rows", () => {
+    expect(colours(filterModels(models, filters({ website: "on", stock: "all" })))).toEqual([
+      "listed",
+    ]);
+  });
+
+  it("off: every row not Listed, for any reason", () => {
+    expect(colours(filterModels(models, filters({ website: "off", stock: "all" })))).toEqual([
+      "photoless",
+      "sold-out",
+      "grey",
+    ]);
+  });
+
+  it("composes with the other filters like any filter", () => {
+    expect(colours(filterModels(models, filters({ website: "off" })))).toEqual([
+      "photoless",
+      "grey",
+    ]);
+  });
+
+  // Archived is a reason too, so "off" lists archived rows even from the
+  // Active scope; the Archived scope still narrows to archived rows only.
+  describe("and Archived rows", () => {
+    const withArchived = [
+      model("Air Force 1", [
+        variant({ color: "listed" }),
+        variant({ color: "retired-colour", archived: true }),
+      ]),
+      model("Retired", [variant({ color: "retired-model" })], true),
+    ];
+
+    it("off lists them from the Active scope too", () => {
+      expect(colours(filterModels(withArchived, filters({ website: "off" })))).toEqual([
+        "retired-colour",
+        "retired-model",
+      ]);
+    });
+
+    it("off within the Archived scope lists only them", () => {
+      expect(
+        colours(filterModels(withArchived, filters({ website: "off", archived: "archived" }))),
+      ).toEqual(["retired-colour", "retired-model"]);
+    });
+
+    it("on never lists them — an archived row is never Listed", () => {
+      expect(colours(filterModels(withArchived, filters({ website: "on" })))).toEqual(["listed"]);
+    });
+
+    it("stay hidden from the Active scope without the Website filter", () => {
+      expect(colours(filterModels(withArchived, filters()))).toEqual(["listed"]);
+    });
+
+    it("count in the denominator exactly when off admits them", () => {
+      expect(countInScope(withArchived, filters())).toBe(1);
+      expect(countInScope(withArchived, filters({ website: "off" }))).toBe(3);
+      expect(countInScope(withArchived, filters({ archived: "archived" }))).toBe(2);
+      expect(countInScope(withArchived, filters({ website: "off", archived: "archived" }))).toBe(2);
+    });
+  });
+});

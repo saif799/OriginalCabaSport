@@ -12,6 +12,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import type { Kind, SizeScale } from "@/lib/catalog/kinds";
+import type { WebsiteVisibility } from "@/lib/catalog/listing";
 
 export const shoeModels = pgTable("shoe_models", {
   id: uuid().primaryKey().defaultRandom(),
@@ -29,6 +30,16 @@ export const shoeModels = pgTable("shoe_models", {
   // and lib/catalog/models.ts; existing rows read as Shoes / Shoe EU.
   kind: varchar("kind").$type<Kind>().notNull().default("shoes"),
   sizeScale: varchar("size_scale").$type<SizeScale>().notNull().default("shoe-eu"),
+  // Whether the storefront offers the Model: On website / Store only. Every
+  // colour follows it. Independent of `archived` — an arrivage un-archives,
+  // never changes this — and storefront-only: a Store only Model is still
+  // stocked, sold at the counter, ordered from admin and lent. Its Products
+  // stop being Listed (lib/catalog/listing.ts); their own pages keep working.
+  // Existing rows read as On website; a new Model's Kind pre-selects it.
+  websiteVisibility: varchar("website_visibility")
+    .$type<WebsiteVisibility>()
+    .notNull()
+    .default("on-website"),
 });
 
 export const shoes = pgTable(

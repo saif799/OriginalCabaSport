@@ -2,6 +2,12 @@
 // sold in (ADR-0012, CONTEXT.md). No db imports: the Add Stock form and the
 // Products page bundle this file.
 
+import {
+  DEFAULT_WEBSITE_VISIBILITY,
+  parseWebsiteVisibility,
+  type WebsiteVisibility,
+} from "./listing";
+
 /** What sort of thing a Model is. Fixed list, one per Model. */
 export const KINDS = ["shoes", "clothes", "accessories"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -117,17 +123,28 @@ export function sortSizes(sizes: Iterable<string>): string[] {
 }
 
 /**
- * A new Model's Kind and Size Scale from what the new-Model form sent: Shoes
- * when no Kind is given, and the Kind's own scale when none is picked. A value
- * that is given but not on its list is refused rather than defaulted.
+ * A new Model's Kind, Size Scale and Website Visibility from what the
+ * new-Model form sent: Shoes when no Kind is given, and the Kind's own scale
+ * and visibility when none is picked. A value that is given but not on its
+ * list is refused rather than defaulted.
  */
 export function classifyNewModel(raw: {
   kind?: unknown;
   sizeScale?: unknown;
-}): { kind: Kind; sizeScale: SizeScale } | { error: string } {
+  websiteVisibility?: unknown;
+}):
+  | { kind: Kind; sizeScale: SizeScale; websiteVisibility: WebsiteVisibility }
+  | { error: string } {
   const kind = raw.kind == null ? "shoes" : parseKind(raw.kind);
   if (!kind) return { error: `Unknown Kind: ${String(raw.kind)}` };
   const sizeScale = raw.sizeScale == null ? DEFAULT_SCALE[kind] : parseSizeScale(raw.sizeScale);
   if (!sizeScale) return { error: `Unknown Size Scale: ${String(raw.sizeScale)}` };
-  return { kind, sizeScale };
+  const websiteVisibility =
+    raw.websiteVisibility == null
+      ? DEFAULT_WEBSITE_VISIBILITY[kind]
+      : parseWebsiteVisibility(raw.websiteVisibility);
+  if (!websiteVisibility) {
+    return { error: `Unknown Website Visibility: ${String(raw.websiteVisibility)}` };
+  }
+  return { kind, sizeScale, websiteVisibility };
 }

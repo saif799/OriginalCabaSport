@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { getStorefrontProducts, getStorefrontModels } from "@/lib/storefront/products";
+import { getStorefrontProducts, modelsOf } from "@/lib/storefront/products";
 import ProductsBrowser from "@/components/storefront/ProductsBrowser";
 import JsonLd from "@/components/storefront/JsonLd";
 import {
@@ -40,10 +40,9 @@ export default async function ProductsPage({ params }: Props) {
   if (!isLocale(lng)) notFound();
 
   const { t } = await getT(lng, ["catalog", "common"]);
-  const [products, models] = await Promise.all([
-    getStorefrontProducts(),
-    getStorefrontModels(),
-  ]);
+  const products = await getStorefrontProducts();
+  // Only Models with a Listed Product — from this read, not a second one.
+  const models = modelsOf(products);
 
   // Derived from the actual catalog, not a hardcoded size range — sizes are
   // free-text varchar, so guard against anything non-numeric.

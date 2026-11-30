@@ -17,11 +17,11 @@ import {
   type PriceFilter,
   type ProductFilters,
   type StockFilter,
+  type WebsiteFilter,
 } from "./params";
 
-// Admin renders lang="en" (see proxy.ts), and the rest of this page's controls
-// are English. The French `sans prix` / `archivé` badges in the rows are
-// pre-existing and left alone.
+// Admin renders lang="en" (see proxy.ts), and so do this page's controls and
+// its row badges.
 const PRICE_LABELS: Record<PriceFilter, string> = {
   all: "Price: any",
   priced: "Priced",
@@ -32,6 +32,14 @@ const IMAGES_LABELS: Record<ImagesFilter, string> = {
   all: "Images: any",
   with: "With images",
   without: "Without images",
+};
+
+// "Listed", not "On website": that is a Website Visibility value, and a Model
+// that is On website can still have colours that are not Listed (CONTEXT.md).
+const WEBSITE_LABELS: Record<WebsiteFilter, string> = {
+  all: "Website: any",
+  on: "Listed",
+  off: "Not listed",
 };
 
 export default function ProductsFilterBar({
@@ -112,6 +120,29 @@ export default function ProductsFilterBar({
             <SelectItem value="all">Images: any</SelectItem>
             <SelectItem value="with">With images</SelectItem>
             <SelectItem value="without">Without images</SelectItem>
+          </SelectContent>
+        </Select>
+
+        {/* Listed by the storefront's own rule. "Not listed" also widens
+            stock to any, visibly: sold out is a reason too, and the in-stock
+            default would otherwise hide every one of them. */}
+        <Select
+          value={filters.website}
+          onValueChange={(value) =>
+            onChange(
+              value === "off"
+                ? { website: "off", stock: "all" }
+                : { website: value as WebsiteFilter },
+            )
+          }
+        >
+          <SelectTrigger className="w-[160px]" size="sm">
+            <SelectValue>{WEBSITE_LABELS[filters.website]}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Website: any</SelectItem>
+            <SelectItem value="on">Listed</SelectItem>
+            <SelectItem value="off">Not listed</SelectItem>
           </SelectContent>
         </Select>
 

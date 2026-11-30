@@ -72,18 +72,28 @@ const blocker = async (modelId: string, patch: Parameters<typeof reclassificatio
 
 describe("a new Model's Kind and Size Scale", () => {
   it("defaults to Shoes on Shoe EU", () => {
-    expect(classifyNewModel({})).toEqual({ kind: "shoes", sizeScale: "shoe-eu" });
+    expect(classifyNewModel({})).toEqual({
+      kind: "shoes",
+      sizeScale: "shoe-eu",
+      websiteVisibility: "on-website",
+    });
   });
 
   it("takes the scale its Kind pre-selects unless one is picked", () => {
-    expect(classifyNewModel({ kind: "clothes" })).toEqual({ kind: "clothes", sizeScale: "letters" });
+    expect(classifyNewModel({ kind: "clothes" })).toEqual({
+      kind: "clothes",
+      sizeScale: "letters",
+      websiteVisibility: "store-only",
+    });
     expect(classifyNewModel({ kind: "accessories" })).toEqual({
       kind: "accessories",
       sizeScale: "one-size",
+      websiteVisibility: "store-only",
     });
     expect(classifyNewModel({ kind: "clothes", sizeScale: "clothing-numbers" })).toEqual({
       kind: "clothes",
       sizeScale: "clothing-numbers",
+      websiteVisibility: "store-only",
     });
   });
 

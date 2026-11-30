@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   if (denied) return denied;
 
   try {
-    const { modelName, basePrice, compareAtPrice, kind, sizeScale } =
+    const { modelName, basePrice, compareAtPrice, kind, sizeScale, websiteVisibility } =
       await request.json();
     const name = typeof modelName === "string" ? modelName.trim() : "";
 
@@ -54,8 +54,8 @@ export async function POST(request: Request) {
     }
 
     // Kind is asked only here, in the new-Model form, and pre-selects the
-    // Size Scale (ADR-0012).
-    const classification = classifyNewModel({ kind, sizeScale });
+    // Size Scale (ADR-0012) and the Website Visibility (#25).
+    const classification = classifyNewModel({ kind, sizeScale, websiteVisibility });
     if ("error" in classification) {
       return Response.json({ error: classification.error }, { status: 400 });
     }
@@ -88,6 +88,7 @@ export async function POST(request: Request) {
         modelName: name,
         kind: classification.kind,
         sizeScale: classification.sizeScale,
+        websiteVisibility: classification.websiteVisibility,
         ...(basePrice != null ? { basePrice } : {}),
         compareAtPrice: compareAtPrice ?? null,
       })

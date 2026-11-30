@@ -5,6 +5,8 @@
  * other.
  */
 
+import type { UnlistedReason } from "@/lib/catalog/listing";
+
 /** One colour variant, as the picker and the pick list show it. */
 export type CatalogEntry = {
   shoeId: string;
@@ -18,7 +20,11 @@ export type CatalogEntry = {
   modelName: string;
   color: string;
   primaryImageUrl: string | null;
-  isLive: boolean;
+  /**
+   * Why the storefront would skip this pick — empty when its Product is
+   * Listed. Badged in the editor; a pick with reasons stays in the Collection.
+   */
+  unlistedReasons: UnlistedReason[];
 };
 
 /** A Collection with its resolved picks — what the editor page works on. */
