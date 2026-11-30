@@ -24,12 +24,14 @@ The set of sizes a Model is sold in, picked per Model — the Model's Kind only 
 
 Every size a Model is stocked in belongs to its Size Scale, which is what orders and filters them. A Model's Kind can change at any time; its Size Scale only while none of its sizes holds a piece (correct the stock to zero first).
 
+The same number can mean two sizes: a Shoe EU 42 and a Clothing Numbers 42 are different sizes, so a size is only ever compared within its own scale. On the French storefront a Shoe EU size is a *pointure* and any other a *taille*; Arabic says *المقاس* for all.
+
 ### Piece
 One unit of stock of one size, whatever the Kind: a pair of shoes, one hoodie, one cap. Stock, sales, returns and the Movement Ledger all count in Pieces.
 _Avoid_: pair (the pre-clothes word, still in older ADRs and in code), unit, article
 
 ### One Size
-The only size of a Model whose Size Scale is One Size: a cap, a bag, socks. It is a real size row holding the stock, never an absence of one.
+The only size of a Model whose Size Scale is One Size: a cap, a bag, socks. It is a real size row holding the stock, never an absence of one. A customer never picks it: the storefront chooses it for them and offers no size step, no size chips and no size filter for it.
 _Avoid_: no size, TU, unique
 
 ### Website Visibility
@@ -41,7 +43,7 @@ A Model or colour the shop no longer carries. It leaves the storefront's listing
 _Avoid_: deleted, retired, Store only
 
 ### Listed
-A Product the storefront offers to browsing: its Model is On website, neither it nor its Model is Archived, and it is priced, in stock and has at least one photograph. Only Listed Products appear in the catalog, search, the Model filter, a Collection, the sitemap and what the site tells AI assistants. Being unlisted removes discovery, never the page: an unlisted Product's own link still opens and still takes an order, and nothing asks search engines to forget it. The automatic reasons (unpriced, out of stock, no photograph) lift themselves when the thing is fixed; the owner's (Store only, Archived) only when the owner changes them.
+A Product the storefront offers to browsing: its Model is On website, neither it nor its Model is Archived, and it is priced, in stock and has at least one photograph. Only Listed Products appear in their Kind's Catalog, search, the Model filter, a Collection, the sitemap and what the site tells AI assistants. Being unlisted removes discovery, never the page: an unlisted Product's own link still opens and still takes an order, and nothing asks search engines to forget it. The automatic reasons (unpriced, out of stock, no photograph) lift themselves when the thing is fixed; the owner's (Store only, Archived) only when the owner changes them.
 _Avoid_: live (the older, narrower check — priced and in stock; a Collection that reaches the homepage is still "live" in the editor), visible, published
 
 ### Shoe Image Gallery (`shoe_images`)
@@ -87,12 +89,16 @@ A Collection whose visibility has been switched off by the owner. It is absent f
 ### Empty Collection
 A Collection none of whose picks is currently Listed — unpriced, out of stock, photoless, archived or Store only — so nothing remains to show. The picks themselves stay in it and return the moment their Product is Listed again. Distinct from Hidden: nobody switched the Collection off, its contents stopped qualifying. Its card drops out of the homepage grid, but **its Slug keeps resolving**, showing an empty state and a route back to the catalog — a link shared to a story outlives the stock it pointed at.
 
+### Catalog
+The storefront's browsable list of one Kind's Listed Products, on a page of its own: the **Shoes** Catalog at `/products`, the **Clothes** Catalog at `/clothes`, the **Accessories** Catalog at `/accessories`. Kinds never share a Catalog — a Collection is the only place they can sit side by side, because a Collection is curation. A Catalog with nothing Listed still opens, showing an empty state and a route to the Shoes Catalog, but its link leaves the navigation and the sitemap until something is Listed again. A Product's own page does not belong to a Catalog's URL, so it keeps its link when its Model changes Kind. See ADR-0013.
+_Avoid_: category page, shop, "all products" (no page lists every Kind)
+
 ### Storefront Filtering Tool
-Catalog filtering mechanism adapting the admin `FilterTool` pattern:
-- **Model Filter**: Filter catalog listings by one or more selected Models.
-- **Size Filter**: Filter catalog listings by available numerical sizes (35.5 - 51.5).
-- **Price Filter**: Filter catalog by minimum and maximum resolved price range (DZD).
-- **Product Search**: Instant text search matching model and color names.
+How a Catalog is narrowed; every part works inside the one Catalog it sits on:
+- **Model Filter**: by one or more of that Catalog's Models.
+- **Size Filter**: by size, in one section per Size Scale the Catalog's Listed Products use (*Pointure* for Shoe EU, *Taille* for Letters, *Taille numéro* for Clothing Numbers). A size matches only within its own scale; One Size is never offered, so a Catalog of One Size items has no Size Filter. The quick size bar above the grid offers the same sections.
+- **Price Filter**: by minimum and maximum resolved price (DZD).
+- **Product Search**: instant text search over the Catalog's model and colour names. When another Kind's Catalog also has matches, the results say so and link there.
 
 ### Storefront Checkout
 The public direct-purchase workflow allowing a customer to select an available size, enter contact and delivery details, and place an order. Restricted strictly to the DHD delivery provider with automated DHD wilaya/commune fee calculation.
