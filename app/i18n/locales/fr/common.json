@@ -1,7 +1,11 @@
 {
   "nav": {
     "home": "Accueil",
-    "products": "Produits",
+    "kinds": {
+      "shoes": "Chaussures",
+      "clothes": "Vêtements",
+      "accessories": "Accessoires"
+    },
     "breadcrumbLabel": "Fil d'Ariane"
   },
   "search": {

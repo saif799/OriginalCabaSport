@@ -1,7 +1,11 @@
 {
   "nav": {
     "home": "الرئيسية",
-    "products": "المنتجات",
+    "kinds": {
+      "shoes": "أحذية",
+      "clothes": "ملابس",
+      "accessories": "إكسسوارات"
+    },
     "breadcrumbLabel": "مسار التصفح"
   },
   "search": {

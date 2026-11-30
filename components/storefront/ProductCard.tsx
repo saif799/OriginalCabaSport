@@ -10,6 +10,12 @@ import type { StorefrontProduct } from "@/lib/storefront/products";
 import { useLocalePath, useT } from "@/app/i18n/client";
 import Ltr from "@/components/storefront/Ltr";
 import { getEffectiveProductPrice } from "@/lib/helpers";
+import { compareSizes } from "@/lib/catalog/kinds";
+import {
+  parseSizeTokens,
+  selectedSizesOn,
+  sizeWordContext,
+} from "@/lib/storefront/catalogs";
 
 /** Cards are narrow (2 columns on mobile), so the run of sizes is capped and
  *  the remainder collapses into a "+N" — never a second wrapped line. */
@@ -22,7 +28,8 @@ const MAX_VISIBLE_SIZES = 5;
  *   1. variant — text-sm, muted, ALWAYS UPPERCASE
  *   2. title   — font-medium, steps up once at md:
  *   3. price   — font-medium, accent Pine, suffixed " DA"
- *   4. sizes   — in-stock pointures as muted, non-interactive chips
+ *   4. sizes   — in-stock sizes as muted, non-interactive chips; none for One
+ *                Size, which nobody picks
  *
  * The size line borrows the `.sf-chip` geometry (4px radius, 1px token
  * hairline) at a smaller scale rather than the recipe itself: these are
@@ -38,21 +45,23 @@ export default function ProductCard({
   product: StorefrontProduct;
   className?: string;
   priority?: boolean;
+  /** Size Filter tokens (see `sizeToken`); read from the URL when omitted. */
   selectedSizes?: (number | string)[];
 }) {
   const { t } = useT("catalog");
   const localeHref = useLocalePath();
   const searchParams = useSearchParams();
 
-  const activeSizes = useMemo(() => {
-    if (selectedSizes !== undefined) return selectedSizes;
-    const fromQuery = searchParams.get("sizes");
-    if (!fromQuery) return [];
-    return fromQuery
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }, [selectedSizes, searchParams]);
+  // Only the selected sizes on this Product's own scale can price it: a
+  // Collection mixes Kinds, and `?sizes=42` means a shoe.
+  const activeSizes = useMemo(
+    () =>
+      selectedSizesOn(
+        product.sizeScale,
+        selectedSizes?.map(String) ?? parseSizeTokens(searchParams.get("sizes")),
+      ),
+    [product.sizeScale, selectedSizes, searchParams],
+  );
 
   const displayPrice = useMemo(
     () => getEffectiveProductPrice(product, activeSizes),
@@ -61,7 +70,7 @@ export default function ProductCard({
 
   const inStockSizes = product.sizes
     .filter((s) => s.quantity > 0)
-    .sort((a, b) => Number(a.size) - Number(b.size));
+    .sort((a, b) => compareSizes(a.size, b.size));
   const visibleSizes = inStockSizes.slice(0, MAX_VISIBLE_SIZES);
   const hiddenSizeCount = inStockSizes.length - visibleSizes.length;
 
@@ -77,6 +86,7 @@ export default function ProductCard({
           // Falls back to a descriptive phrase, not just the name: alt text
           // is the only textual signal an image search has to go on.
           t("card.altFallback", {
+            context: product.kind,
             model: product.modelName,
             color: product.color,
           })
@@ -99,10 +109,15 @@ export default function ProductCard({
           size="sm"
         />
 
-        {inStockSizes.length > 0 ? (
+        {inStockSizes.length === 0 ? (
+          <p className="sf-body text-[11px] font-normal uppercase tracking-[0.12em] text-(--sf-muted)">
+            {t("card.soldOut")}
+          </p>
+        ) : product.sizeScale === "one-size" ? null : (
           <ul
             className="flex flex-nowrap items-center gap-1 overflow-hidden"
             aria-label={t("card.sizesLabel", {
+              context: sizeWordContext(product.sizeScale),
               sizes: inStockSizes.map((s) => s.size).join(", "),
             })}
           >
@@ -124,10 +139,6 @@ export default function ProductCard({
               </li>
             )}
           </ul>
-        ) : (
-          <p className="sf-body text-[11px] font-normal uppercase tracking-[0.12em] text-(--sf-muted)">
-            {t("card.soldOut")}
-          </p>
         )}
       </div>
     </Link>

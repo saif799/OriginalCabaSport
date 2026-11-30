@@ -1,5 +1,7 @@
-import { getStorefrontModels } from "@/lib/storefront/products";
+import { getListedKinds, getStorefrontModels } from "@/lib/storefront/products";
 import { BRAND, SITE_URL, absoluteUrl } from "@/lib/storefront/seo";
+import { CATALOG_PATHS } from "@/lib/storefront/catalogs";
+import { KIND_LABELS, type Kind } from "@/lib/catalog/kinds";
 
 /**
  * /llms.txt — the emerging convention for handing an AI assistant a compact,
@@ -13,11 +15,26 @@ export const revalidate = 3600;
 
 export async function GET() {
   let models: string[] = [];
+  let kinds: Kind[] = [];
   try {
-    models = (await getStorefrontModels()).map((m) => m.modelName);
+    const [listedModels, listedKinds] = await Promise.all([
+      getStorefrontModels(),
+      getListedKinds(),
+    ]);
+    models = listedModels.map((m) => m.modelName);
+    kinds = listedKinds;
   } catch {
     // The brief is still useful without the model list.
   }
+  const otherCatalogs = kinds
+    .flatMap((kind) =>
+      kind === "shoes"
+        ? []
+        : [
+            `- [${KIND_LABELS[kind]}](${absoluteUrl(CATALOG_PATHS[kind])}): every item in stock, filterable by model, size and price\n`,
+          ],
+    )
+    .join("");
 
   const body = `# ${BRAND.full}
 
@@ -47,8 +64,8 @@ buy from a catalog that is verified for authenticity rather than resold blind.
 ## Pages
 
 - [Home](${SITE_URL}/): brand, featured models, FAQ
-- [Catalog](${absoluteUrl("/products")}): every model in stock, filterable by model, size and price
-- [Sitemap](${SITE_URL}/sitemap.xml): every indexable product URL
+- [Catalog](${absoluteUrl("/products")}): every shoe model in stock, filterable by model, size and price
+${otherCatalogs}- [Sitemap](${SITE_URL}/sitemap.xml): every indexable product URL
 ${models.length > 0 ? `\n## Models currently in stock\n\n${models.map((m) => `- ${m}`).join("\n")}\n` : ""}
 ## Notes
 

@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import ProductMedia from "./ProductMedia";
 import { cn } from "@/lib/utils";
 import { useT } from "@/app/i18n/client";
+import type { Kind } from "@/lib/catalog/kinds";
 
 type ImageRow = { url: string; altText: string | null };
 
@@ -25,9 +26,12 @@ type ImageRow = { url: string; altText: string | null };
 export default function ImageCarousel({
   images,
   productName,
+  kind,
 }: {
   images: ImageRow[];
   productName: string;
+  /** Words the fallback alt text. */
+  kind: Kind;
 }) {
   const { t } = useT("product");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -83,7 +87,7 @@ export default function ImageCarousel({
       >
         <Image
           src={active.url}
-          alt={active.altText ?? t("carousel.altFallback", { name: productName })}
+          alt={active.altText ?? t("carousel.altFallback", { context: kind, name: productName })}
           fill
           className="object-contain"
           sizes="(max-width: 768px) 100vw, 50vw"

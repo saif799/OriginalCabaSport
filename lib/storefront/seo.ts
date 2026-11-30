@@ -22,6 +22,8 @@ import {
   localePath,
   type Locale,
 } from "@/i18n.config";
+import type { Kind, SizeScale } from "@/lib/catalog/kinds";
+import { sizeWordContext } from "@/lib/storefront/catalogs";
 
 export const BRAND = {
   /** Legal / searchable name. The header keeps the short "OCS" wordmark. */
@@ -317,11 +319,20 @@ function shippingDetailsJsonLd(): JsonLd {
   };
 }
 
+/** schema.org `category` per Kind: the item's own Kind, no sport but for shoes. */
+const PRODUCT_CATEGORY: Record<Kind, string> = {
+  shoes: "Chaussures de basketball",
+  clothes: "Vêtements",
+  accessories: "Accessoires",
+};
+
 export type ProductJsonLdInput = {
   lng: Locale;
   shoeId: string;
   modelName: string;
   color: string;
+  kind: Kind;
+  sizeScale: SizeScale;
   /**
    * The prose an assistant quotes, already translated by the caller from
    * `product:prose`. It is passed in rather than built here because Google
@@ -350,17 +361,18 @@ export function productJsonLd(product: ProductJsonLdInput): JsonLd {
     // manufacturer-part identifier a shopping crawler looks for.
     mpn: product.shoeId,
     color: product.color,
-    category: "Chaussures de basketball",
+    category: PRODUCT_CATEGORY[product.kind],
     image: product.images,
     url,
     inLanguage: LOCALE_TAGS[product.lng],
     brand: { "@type": "Brand", name: product.modelName },
-    ...(product.sizes.length > 0
+    // One Size is not a size a buyer picks, so none is stated.
+    ...(product.sizeScale !== "one-size" && product.sizes.length > 0
       ? {
           size: product.sizes,
           additionalProperty: product.sizes.map((size) => ({
             "@type": "PropertyValue",
-            name: "Pointure",
+            name: sizeWordContext(product.sizeScale) ? "Taille" : "Pointure",
             value: size,
           })),
         }

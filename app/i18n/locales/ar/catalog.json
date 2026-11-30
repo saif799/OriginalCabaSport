@@ -3,13 +3,31 @@
   "metaDescription": "تصفح كتالوج {{brand}}: أحذية باسكيت أصلية 100%، بكل المقاسات. توصيل سريع خلال 24 إلى 48 ساعة إلى كامل الجزائر، في 58 ولاية، مع الدفع عند الاستلام.",
   "ogTitle": "أحذية باسكيت أصلية — {{brand}}",
   "heading": "أحذية باسكيت أصلية",
+  "byKind": {
+    "clothes": {
+      "metaTitle": "ملابس أصلية 100%",
+      "metaDescription": "تصفح ملابس {{brand}} الأصلية 100%. توصيل سريع خلال 24 إلى 48 ساعة إلى كامل الجزائر، في 58 ولاية، مع الدفع عند الاستلام.",
+      "ogTitle": "ملابس أصلية 100% — {{brand}}",
+      "heading": "ملابس أصلية 100%"
+    },
+    "accessories": {
+      "metaTitle": "إكسسوارات أصلية 100%",
+      "metaDescription": "تصفح إكسسوارات {{brand}} الأصلية 100%. توصيل سريع خلال 24 إلى 48 ساعة إلى كامل الجزائر، في 58 ولاية، مع الدفع عند الاستلام.",
+      "ogTitle": "إكسسوارات أصلية 100% — {{brand}}",
+      "heading": "إكسسوارات أصلية 100%"
+    }
+  },
   "search": {
     "placeholder": "ابحث عن موديل أو لون…",
     "label": "ابحث عن موديل أو لون"
   },
   "quickSize": {
-    "label": "المقاس",
     "all": "الكل"
+  },
+  "sizeSection": {
+    "shoe-eu": "المقاس",
+    "letters": "المقاس",
+    "clothing-numbers": "المقاس بالأرقام"
   },
   "count_zero": "المنتجات (0)",
   "count_one": "المنتجات (1)",
@@ -26,7 +44,6 @@
   "filters": {
     "title": "التصفية",
     "model": "الموديل",
-    "size": "المقاس",
     "bounds": "السعر",
     "minPlaceholder": "أقل سعر",
     "maxPlaceholder": "أعلى سعر",
@@ -40,10 +57,25 @@
     "apply_other": "عرض {{count}} نتيجة"
   },
   "empty": "لا يوجد أي منتج يطابق هذه التصفية.",
+  "emptyCatalog": {
+    "shoes": "لا توجد أحذية متوفرة حالياً.",
+    "clothes": "لا توجد ملابس متوفرة حالياً.",
+    "accessories": "لا توجد إكسسوارات متوفرة حالياً.",
+    "toShoes": "تصفح الأحذية"
+  },
+  "otherMatches_zero": "لا توجد نتائج في قسم {{catalog}}",
+  "otherMatches_one": "نتيجة واحدة في قسم {{catalog}}",
+  "otherMatches_two": "نتيجتان في قسم {{catalog}}",
+  "otherMatches_few": "{{count}} نتائج في قسم {{catalog}}",
+  "otherMatches_many": "{{count}} نتيجة في قسم {{catalog}}",
+  "otherMatches_other": "{{count}} نتيجة في قسم {{catalog}}",
   "card": {
     "sizesLabel": "المقاسات المتوفرة: {{sizes}}",
+    "sizesLabel_taille": "المقاسات المتوفرة: {{sizes}}",
     "soldOut": "نفدت الكمية",
-    "altFallback": "{{model}} {{color}} — حذاء باسكيت أصلي"
+    "altFallback": "{{model}} {{color}} — حذاء باسكيت أصلي",
+    "altFallback_clothes": "{{model}} {{color}} — قطعة ملابس أصلية 100%",
+    "altFallback_accessories": "{{model}} {{color}} — إكسسوار أصلي 100%"
   },
   "collection": {
     "metaDescription": "اكتشف مجموعة {{title}} لدى {{brand}}: أحذية باسكيت أصلية 100%، مع توصيل سريع خلال 24 إلى 48 ساعة إلى كامل الجزائر.",

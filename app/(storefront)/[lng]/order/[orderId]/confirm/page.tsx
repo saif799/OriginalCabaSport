@@ -10,6 +10,7 @@ import { getPurchaseContents } from "@/lib/storefront/purchaseContents";
 import Ltr from "@/components/storefront/Ltr";
 import { getT } from "@/app/i18n/server";
 import { isLocale, localePath } from "@/i18n.config";
+import { sizeWordContext } from "@/lib/storefront/catalogs";
 
 type Props = { params: Promise<{ lng: string; orderId: string }> };
 
@@ -41,6 +42,7 @@ export default async function OrderConfirmPage({ params }: Props) {
     .select({
       inventoryId: shoeInventory.id,
       size: shoeInventory.size,
+      sizeScale: shoeModels.sizeScale,
       color: shoes.color,
       modelName: shoeModels.modelName,
     })
@@ -112,11 +114,15 @@ export default async function OrderConfirmPage({ params }: Props) {
               <Ltr>
                 {item.modelName} — {item.color}
               </Ltr>
-              {/* Both locales put the label before the number, so this needs
-                  no <Trans> reordering — only the value needs isolating. */}
-              <span className="text-(--sf-text)">
-                {t("confirm.size")} <Ltr>{item.size}</Ltr>
-              </span>
+              {/* No size line for One Size: the customer never picked one.
+                  Both locales put the label before the size, so this needs no
+                  <Trans> reordering — only the value needs isolating. */}
+              {item.sizeScale !== "one-size" && (
+                <span className="text-(--sf-text)">
+                  {t("confirm.size", { context: sizeWordContext(item.sizeScale) })}{" "}
+                  <Ltr>{item.size}</Ltr>
+                </span>
+              )}
             </div>
           ))}
         </div>

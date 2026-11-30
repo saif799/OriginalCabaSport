@@ -19,6 +19,18 @@ import type { StorefrontProduct } from "@/lib/storefront/products";
 import { getEffectiveProductPrice } from "@/lib/helpers";
 import { useT } from "@/app/i18n/client";
 import QuickSizeBar from "./QuickSizeBar";
+import OtherCatalogMatches, { type OtherCatalog } from "./OtherCatalogMatches";
+import EmptyCatalog from "./EmptyCatalog";
+import type { Kind, SizeScale } from "@/lib/catalog/kinds";
+import {
+  bareSize,
+  matchesSearch,
+  matchesSizes,
+  parseSizeTokens,
+  selectedSizesOn,
+  sizeSections,
+  sizeTokenScale,
+} from "@/lib/storefront/catalogs";
 import {
   changedFilters,
   trackFilterApply,
@@ -36,95 +48,83 @@ const FILTER_TRACK_DEBOUNCE_MS = 800;
 const RENDER_SLICE = 24;
 
 
+/** A Product's price under the Size Filter: only its own scale's sizes count. */
+function filteredPrice(product: StorefrontProduct, sizes: string[]): number {
+  return getEffectiveProductPrice(product, selectedSizesOn(product.sizeScale, sizes));
+}
+
 /**
+ * One Catalog: one Kind's Listed Products (ADR-0013).
+ *
  * Design system §3.3 — a filter rail plus a 2/3-column product grid that
  * collapses to a bottom drawer on mobile, under a sticky sub-header that sits
  * below the fixed nav.
  */
 export default function ProductsBrowser({
+  kind,
   initialProducts,
   models,
-  sizes,
+  otherCatalogs,
 }: {
+  kind: Kind;
   initialProducts: StorefrontProduct[];
   models: string[];
-  sizes: number[];
+  /** The other Kinds' Products, for search to say where else it matches. */
+  otherCatalogs: OtherCatalog[];
 }) {
   const { t } = useT("catalog");
   const searchParams = useSearchParams();
   const pathname = usePathname();
 
-  const [filterParams, setFilterParams] = useState<FilterParams>({
+  // The Size Filter's choices: only sizes some Product here has in stock, so
+  // no chip leads straight to the empty state.
+  const sections = useMemo(() => sizeSections(initialProducts), [initialProducts]);
+
+  const [filterParams, setFilterParams] = useState<FilterParams<string>>(() => ({
     models: searchParams.get("models")?.split(",").filter(Boolean) ?? [],
-    sizes:
-      searchParams
-        .get("sizes")
-        ?.split(",")
-        .map((size) => parseFloat(size))
-        .filter((n) => Number.isFinite(n)) ?? [],
+    // With no Size Filter on screen, a size in the URL could not be removed.
+    sizes: sections.length > 0 ? parseSizeTokens(searchParams.get("sizes")) : [],
     minPrice: searchParams.get("minPrice"),
     maxPrice: searchParams.get("maxPrice"),
     ProductName: searchParams.get("ProductName") ?? "",
-  });
+  }));
   const [sort, setSort] = useState<SortOption>(
     (searchParams.get("sort") as SortOption) || "nouveautes",
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const productsWithSearch = useMemo(
-    () =>
-      initialProducts.map((p) => ({
-        ...p,
-        lowerModelColor: `${p.modelName} ${p.color}`.toLowerCase(),
-        sizesNum: p.sizes.map((s) => ({ ...s, sizeNum: Number(s.size) })),
-      })),
-    [initialProducts],
-  );
-
   const filtered = useMemo(() => {
-    return productsWithSearch.filter((p) => {
+    return initialProducts.filter((p) => {
       if (filterParams.models.length > 0 && !filterParams.models.includes(p.modelName)) {
         return false;
       }
 
-      if (
-        filterParams.ProductName &&
-        !p.lowerModelColor.includes(filterParams.ProductName.toLowerCase())
-      ) {
+      if (filterParams.ProductName && !matchesSearch(p, filterParams.ProductName)) {
         return false;
       }
 
-      if (
-        filterParams.sizes.length > 0 &&
-        !p.sizesNum.some((s) => filterParams.sizes.includes(s.sizeNum) && s.quantity > 0)
-      ) {
-        return false;
-      }
+      if (!matchesSizes(p, filterParams.sizes)) return false;
 
       if (filterParams.minPrice || filterParams.maxPrice) {
         const min = filterParams.minPrice ? Number(filterParams.minPrice) : 0;
         const max = filterParams.maxPrice ? Number(filterParams.maxPrice) : Infinity;
-        const effectivePrice = getEffectiveProductPrice(p, filterParams.sizes);
+        const effectivePrice = filteredPrice(p, filterParams.sizes);
         if (!(effectivePrice >= min && effectivePrice <= max)) return false;
       }
 
       return true;
     });
-  }, [productsWithSearch, filterParams]);
+  }, [initialProducts, filterParams]);
 
   const sorted = useMemo(() => {
     const copy = [...filtered];
     if (sort === "prix-asc") {
       copy.sort(
-        (a, b) =>
-          getEffectiveProductPrice(a, filterParams.sizes) -
-          getEffectiveProductPrice(b, filterParams.sizes),
+        (a, b) => filteredPrice(a, filterParams.sizes) - filteredPrice(b, filterParams.sizes),
       );
     } else if (sort === "prix-desc") {
       copy.sort(
-        (a, b) =>
-          getEffectiveProductPrice(b, filterParams.sizes) -
-          getEffectiveProductPrice(a, filterParams.sizes),
+        (a, b) => filteredPrice(b, filterParams.sizes) - filteredPrice(a, filterParams.sizes),
       );
     }
     // "nouveautes": keep the server order (already newestAt DESC).
@@ -157,18 +157,6 @@ export default function ProductsBrowser({
     observer.observe(el);
     return () => observer.disconnect();
   }, [hasMore, visibleCount]);
-
-  // Only sizes some product still has a pair of — the size filter matches on
-  // `quantity > 0`, so any other chip would lead straight to the empty state.
-  const inStockSizes = useMemo(() => {
-    const set = new Set<number>();
-    for (const p of productsWithSearch) {
-      for (const s of p.sizesNum) {
-        if (s.quantity > 0 && Number.isFinite(s.sizeNum)) set.add(s.sizeNum);
-      }
-    }
-    return [...set].sort((a, b) => a - b);
-  }, [productsWithSearch]);
 
   // Whatever changed the filters, report the settled result. The baseline is
   // the state the page loaded with, so filters arriving from the URL are not
@@ -204,7 +192,7 @@ export default function ProductsBrowser({
     setUrlParam("sort", value !== "nouveautes" ? value : null);
   };
 
-  const setSizes = (sizes: number[], source: FilterSource) => {
+  const setSizes = (sizes: string[], source: FilterSource) => {
     filterSourceRef.current = source;
     setFilterParams((prev) => ({ ...prev, sizes }));
     setUrlParam("sizes", sizes.length > 0 ? sizes.join(",") : null);
@@ -212,7 +200,7 @@ export default function ProductsBrowser({
 
   // Toggles like the filter panel's own size chips, so a selection made in
   // the panel survives a tap on the bar.
-  const toggleQuickSize = (size: number) => {
+  const toggleQuickSize = (size: string) => {
     setSizes(
       filterParams.sizes.includes(size)
         ? filterParams.sizes.filter((s) => s !== size)
@@ -233,7 +221,6 @@ export default function ProductsBrowser({
   const filterLabels = {
     filters: t("filters.title"),
     model: t("filters.model"),
-    size: t("filters.size"),
     bounds: t("filters.bounds"),
     minPlaceholder: t("filters.minPlaceholder"),
     maxPlaceholder: t("filters.maxPlaceholder"),
@@ -246,6 +233,28 @@ export default function ProductsBrowser({
     filterParams.sizes.length +
     (filterParams.minPrice || filterParams.maxPrice ? 1 : 0);
   const hasActiveFilters = activeFilterCount > 0;
+
+  const sectionTitle = (scale: SizeScale) => t(`sizeSection.${scale}`);
+  const filterSizeSections = sections.map((section) => ({
+    title: sectionTitle(section.scale),
+    options: section.options.map((o) => ({ value: o.token, label: o.size })),
+  }));
+  /** "Pointure 42" — also for a selected size nothing here has in stock. */
+  const describeSize = (token: string) =>
+    `${sectionTitle(sizeTokenScale(token))} ${bareSize(token)}`;
+
+  const otherMatches = (
+    <OtherCatalogMatches catalogs={otherCatalogs} query={filterParams.ProductName ?? ""} />
+  );
+
+  if (initialProducts.length === 0) {
+    return (
+      <>
+        {otherMatches}
+        <EmptyCatalog kind={kind} />
+      </>
+    );
+  }
 
   return (
     <div className="w-full">
@@ -262,12 +271,14 @@ export default function ProductsBrowser({
           onChange={(e) => updateSearch(e.target.value)}
         />
       </div>
+      {otherMatches}
 
       <div className="lg:grid lg:grid-cols-[240px_1fr] lg:gap-14">
         <div className="hidden lg:sticky lg:block lg:self-start" style={{ top: "calc(var(--sf-nav-offset) + 0.5rem)" }}>
           <FilterTool
             models={models}
-            sizes={sizes}
+            sizeSections={filterSizeSections}
+            describeSize={describeSize}
             filterTool={filterParams}
             setfilterTool={setFilterParams}
             boundsMode="price"
@@ -348,7 +359,8 @@ export default function ProductsBrowser({
                   <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
                     <FilterTool
                       models={models}
-                      sizes={sizes}
+                      sizeSections={filterSizeSections}
+                      describeSize={describeSize}
                       filterTool={filterParams}
                       setfilterTool={setFilterParams}
                       boundsMode="price"
@@ -378,7 +390,7 @@ export default function ProductsBrowser({
           {/* Mobile only: on desktop the filter rail's size section is
               already on screen beside the grid. */}
           <QuickSizeBar
-            sizes={inStockSizes}
+            sections={sections}
             selectedSizes={filterParams.sizes}
             onToggleSize={toggleQuickSize}
             onClearSizes={() => setSizes([], "quick_bar")}

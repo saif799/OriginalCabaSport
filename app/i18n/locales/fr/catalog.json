@@ -3,13 +3,31 @@
   "metaDescription": "Parcourez le catalogue {{brand}} : chaussures de basketball 100% authentiques, toutes pointures. Livraison rapide en 24 à 48h partout en Algérie, dans les 58 wilayas, avec paiement à la livraison.",
   "ogTitle": "Chaussures de basketball authentiques — {{brand}}",
   "heading": "Chaussures de basketball authentiques",
+  "byKind": {
+    "clothes": {
+      "metaTitle": "Vêtements 100% authentiques",
+      "metaDescription": "Parcourez les vêtements 100% authentiques de {{brand}}. Livraison rapide en 24 à 48h partout en Algérie, dans les 58 wilayas, avec paiement à la livraison.",
+      "ogTitle": "Vêtements 100% authentiques — {{brand}}",
+      "heading": "Vêtements 100% authentiques"
+    },
+    "accessories": {
+      "metaTitle": "Accessoires 100% authentiques",
+      "metaDescription": "Parcourez les accessoires 100% authentiques de {{brand}}. Livraison rapide en 24 à 48h partout en Algérie, dans les 58 wilayas, avec paiement à la livraison.",
+      "ogTitle": "Accessoires 100% authentiques — {{brand}}",
+      "heading": "Accessoires 100% authentiques"
+    }
+  },
   "search": {
     "placeholder": "Rechercher un modèle ou une couleur…",
     "label": "Rechercher un modèle ou une couleur"
   },
   "quickSize": {
-    "label": "Pointure",
     "all": "Toutes"
+  },
+  "sizeSection": {
+    "shoe-eu": "Pointure",
+    "letters": "Taille",
+    "clothing-numbers": "Taille numéro"
   },
   "count_one": "Produits ({{count}})",
   "count_other": "Produits ({{count}})",
@@ -22,7 +40,6 @@
   "filters": {
     "title": "Filtres",
     "model": "Modèle",
-    "size": "Pointure",
     "bounds": "Prix",
     "minPlaceholder": "prix min",
     "maxPlaceholder": "prix max",
@@ -32,10 +49,21 @@
     "apply_other": "Voir les {{count}} résultats"
   },
   "empty": "Aucun produit ne correspond à ces filtres.",
+  "emptyCatalog": {
+    "shoes": "Aucune chaussure disponible pour le moment.",
+    "clothes": "Aucun vêtement disponible pour le moment.",
+    "accessories": "Aucun accessoire disponible pour le moment.",
+    "toShoes": "Voir les chaussures"
+  },
+  "otherMatches_one": "{{count}} résultat dans {{catalog}}",
+  "otherMatches_other": "{{count}} résultats dans {{catalog}}",
   "card": {
     "sizesLabel": "Pointures disponibles : {{sizes}}",
+    "sizesLabel_taille": "Tailles disponibles : {{sizes}}",
     "soldOut": "Épuisé",
-    "altFallback": "{{model}} {{color}} — chaussure de basketball authentique"
+    "altFallback": "{{model}} {{color}} — chaussure de basketball authentique",
+    "altFallback_clothes": "{{model}} {{color}} — vêtement 100% authentique",
+    "altFallback_accessories": "{{model}} {{color}} — accessoire 100% authentique"
   },
   "collection": {
     "metaDescription": "Retrouvez la sélection {{title}} chez {{brand}} : chaussures de basketball 100% authentiques, livraison rapide en 24 à 48h partout en Algérie.",

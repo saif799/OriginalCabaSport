@@ -18,6 +18,8 @@ import { useDeliveryCoverage } from "@/lib/delivery/useDeliveryCoverage";
 import type { OrderDraft } from "@/lib/orders/placeOrder";
 import { BRAND } from "@/lib/storefront/seo";
 import { trackBeginCheckout } from "@/lib/storefront/analytics";
+import { sizeWordContext } from "@/lib/storefront/catalogs";
+import type { SizeScale } from "@/lib/catalog/kinds";
 import Ltr from "@/components/storefront/Ltr";
 import { Trans, useLocalePath, useT } from "@/app/i18n/client";
 
@@ -34,15 +36,16 @@ const PHONE_REGEX = /^0[5-7]\d{8}$/;
  * Design system §8.2. Fields are 56px tall (`h-14`) and identified by their
  * placeholder rather than a visible label — the labels are kept as sr-only
  * text so the form stays accessible without breaking the look. This is "step
- * 2": it dims until SizeSelector's step 1 is satisfied, and the submit CTA
- * carries the running total so the price is never a surprise on tap. A
- * sticky mobile bar mirrors the same total + CTA once the form scrolls out
- * of view.
+ * 2": it dims until SizeSelector's step 1 is satisfied (a One Size Product has
+ * no step 1, so no step number either), and the submit CTA carries the running
+ * total so the price is never a surprise on tap. A sticky mobile bar mirrors
+ * the same total + CTA once the form scrolls out of view.
  */
 export default function OrderForm({
   shoeId,
   modelName,
   color,
+  sizeScale,
   selectedSize,
   onMissingSize,
 }: {
@@ -50,6 +53,8 @@ export default function OrderForm({
   shoeId: string;
   modelName: string;
   color: string;
+  sizeScale: SizeScale;
+  /** Already the one size for a One Size Product. */
   selectedSize: SizeOption | null;
   /** Called instead of blocking submit when no size is picked yet — scrolls
    *  the customer back up to SizeSelector rather than disabling the CTA. */
@@ -94,6 +99,14 @@ export default function OrderForm({
     if (!deskAvailable && stopDesk === 1) setStopDesk(0);
   }, [deskAvailable, stopDesk]);
 
+  // A One Size customer picked no size, so none is named back to them.
+  const oneSize = sizeScale === "one-size";
+  const sizeContext = sizeWordContext(sizeScale);
+  // Only a preselected One Size can be selected and sold out: a sold-out chip
+  // cannot be picked.
+  const soldOut = selectedSize?.quantity === 0;
+  const ready = selectedSize != null && !soldOut;
+
   const productPrice = selectedSize?.resolvedPrice ?? 0;
   const total = productPrice + fee;
   const deliveryLabel =
@@ -104,8 +117,9 @@ export default function OrderForm({
   // language the customer checked out in.
   const productLabel = `${modelName} ${color}`;
   const whatsappMessage = encodeURIComponent(
-    selectedSize
+    selectedSize && !oneSize
       ? t("whatsappMessage.withSize", {
+          context: sizeContext,
           product: productLabel,
           size: selectedSize.size,
           total: formatDZD(total),
@@ -133,7 +147,7 @@ export default function OrderForm({
       return;
     }
     if (selectedSize.quantity === 0) {
-      setError(t("errors.sizeOutOfStock"));
+      setError(t("errors.sizeOutOfStock", { context: sizeContext }));
       return;
     }
     if (!nomClient.trim()) {
@@ -212,12 +226,14 @@ export default function OrderForm({
   return (
     <form ref={formRef} onSubmit={handleSubmit} className="sf-body space-y-3">
       <div className="flex items-baseline gap-3 pb-1">
-        <span
-          className="flex h-[22px] min-w-[22px] translate-y-[3px] items-center justify-center border border-(--sf-text) text-xs font-medium text-(--sf-text)"
-          style={{ borderRadius: "var(--sf-radius-sm)" }}
-        >
-          2
-        </span>
+        {!oneSize && (
+          <span
+            className="flex h-[22px] min-w-[22px] translate-y-[3px] items-center justify-center border border-(--sf-text) text-xs font-medium text-(--sf-text)"
+            style={{ borderRadius: "var(--sf-radius-sm)" }}
+          >
+            2
+          </span>
+        )}
         <h2 className={cn("text-sm font-medium md:text-xl")}>
           {t("form.heading")}
         </h2>
@@ -408,10 +424,10 @@ export default function OrderForm({
 
         <button
           type="submit"
-          disabled={loading || (!!selectedSize && selectedSize.quantity === 0)}
+          disabled={loading || soldOut}
           className={cn(
             "flex w-full items-center justify-center gap-2 py-4 text-sm font-medium transition-opacity hover:opacity-90 disabled:pointer-events-none md:text-lg",
-            selectedSize
+            ready
               ? "bg-(--sf-highlight) text-(--sf-highlight-fg)"
               : "bg-(--sf-line) text-(--sf-muted)",
           )}
@@ -419,7 +435,9 @@ export default function OrderForm({
         >
           {loading ? (
             t("cta.loading")
-          ) : selectedSize ? (
+          ) : soldOut ? (
+            t("cta.soldOut")
+          ) : ready ? (
             <>
               {/* One flex item, so the button's gap-2 separates the label from
                   the arrow — not the price from the label. */}
@@ -438,7 +456,7 @@ export default function OrderForm({
               />
             </>
           ) : (
-            t("cta.chooseSize")
+            t("cta.chooseSize", { context: sizeContext })
           )}
         </button>
 
@@ -477,26 +495,32 @@ export default function OrderForm({
             {total > 0 ? formatDZD(total) : t("summary.empty")}
           </Ltr>
           <span className="truncate text-[11px] text-(--sf-muted)">
-            {selectedSize ? (
-              <Trans
-                t={t}
-                i18nKey="sticky.size"
-                values={{ size: selectedSize.size }}
-                components={[<Ltr key="size" />]}
-              />
-            ) : (
-              t("sticky.noSize")
-            )}{" "}
-            · {deliveryLabel}
+            {!oneSize && (
+              <>
+                {selectedSize ? (
+                  <Trans
+                    t={t}
+                    i18nKey="sticky.size"
+                    context={sizeContext}
+                    values={{ size: selectedSize.size }}
+                    components={[<Ltr key="size" />]}
+                  />
+                ) : (
+                  t("sticky.noSize", { context: sizeContext })
+                )}{" "}
+                ·{" "}
+              </>
+            )}
+            {deliveryLabel}
           </span>
         </div>
         <button
           type="button"
-          disabled={loading || (!!selectedSize && selectedSize.quantity === 0)}
+          disabled={loading || soldOut}
           onClick={() => formRef.current?.requestSubmit()}
           className={cn(
             "shrink-0 px-5 py-3.5 text-sm font-medium disabled:pointer-events-none",
-            selectedSize
+            ready
               ? "bg-(--sf-highlight) text-(--sf-highlight-fg)"
               : "bg-(--sf-line) text-(--sf-muted)",
           )}
@@ -504,9 +528,11 @@ export default function OrderForm({
         >
           {loading
             ? "…"
-            : selectedSize
-              ? t("cta.orderShort")
-              : t("cta.chooseSizeShort")}
+            : soldOut
+              ? t("cta.soldOut")
+              : ready
+                ? t("cta.orderShort")
+                : t("cta.chooseSizeShort", { context: sizeContext })}
         </button>
       </div>
     </form>

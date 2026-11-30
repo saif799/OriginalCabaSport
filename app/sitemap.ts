@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
 import { getStorefrontProducts } from "@/lib/storefront/products";
 import { localeUrl } from "@/lib/storefront/seo";
+import { CATALOG_PATHS, catalogKinds } from "@/lib/storefront/catalogs";
+import type { Kind } from "@/lib/catalog/kinds";
 import { DEFAULT_LOCALE, LOCALES, LOCALE_TAGS, type Locale } from "@/i18n.config";
 
 // The catalog changes whenever stock does, so the sitemap is rebuilt hourly
@@ -27,33 +29,36 @@ function withAlternates(path: string, lng: Locale) {
   };
 }
 
+/** The homepage and the given Catalogs, once per locale. */
+function pageEntries(kinds: Kind[]): MetadataRoute.Sitemap {
+  return LOCALES.flatMap((lng) => [
+    { ...withAlternates("/", lng), changeFrequency: "daily" as const, priority: 1 },
+    ...kinds.map((kind) => ({
+      ...withAlternates(CATALOG_PATHS[kind], lng),
+      changeFrequency: "daily" as const,
+      priority: 0.9,
+    })),
+  ]);
+}
+
 /**
- * Static pages plus every Listed product (`getStorefrontProducts()` returns
- * nothing else). Leaving the sitemap is the whole of what being unlisted does
+ * The homepage, each Catalog that has a Listed product, and every Listed
+ * product (`getStorefrontProducts()` returns nothing else). Leaving the sitemap is the whole of what being unlisted does
  * for search engines: an unlisted Product's page is never `noindex`ed and
  * keeps answering (#25).
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const staticEntries: MetadataRoute.Sitemap = LOCALES.flatMap((lng) => [
-    { ...withAlternates("/", lng), changeFrequency: "daily" as const, priority: 1 },
-    {
-      ...withAlternates("/products", lng),
-      changeFrequency: "daily" as const,
-      priority: 0.9,
-    },
-  ]);
-
   let products: Awaited<ReturnType<typeof getStorefrontProducts>> = [];
   try {
     products = await getStorefrontProducts();
   } catch {
     // A DB blip should degrade the sitemap to the static pages, not 500 it —
     // a failing sitemap.xml is worse for crawling than a short one.
-    return staticEntries;
+    return pageEntries(["shoes"]);
   }
 
   return [
-    ...staticEntries,
+    ...pageEntries(catalogKinds(products)),
     ...products.flatMap((product) =>
       LOCALES.map((lng) => ({
         ...withAlternates(

@@ -12,7 +12,10 @@ vi.mock("next/navigation", () => ({
 
 // Mock i18n
 vi.mock("@/app/i18n/client", () => ({
-  useT: () => ({ t: (key: string, opts?: any) => key }),
+  // A translation renders as its key, with the context that picked the wording.
+  useT: () => ({
+    t: (key: string, opts?: any) => (opts?.context ? `${key}_${opts.context}` : key),
+  }),
   useLocalePath: () => (path: string) => `/fr${path}`,
 }));
 
@@ -21,12 +24,13 @@ afterEach(() => {
   mockSearchParams = new URLSearchParams();
 });
 
-describe("ProductCard display price resolution", () => {
-  const product: StorefrontProduct = {
+const product: StorefrontProduct = {
     shoeId: "shoe-1",
     modelId: "model-1",
     modelName: "Air Max",
     color: "Black",
+    kind: "shoes",
+    sizeScale: "shoe-eu",
     price: 20000,
     compareAtPrice: null,
     minPrice: 17000,
@@ -40,7 +44,9 @@ describe("ProductCard display price resolution", () => {
       { inventoryId: "inv-44", size: "44", quantity: 4, resolvedPrice: 20000 },
     ],
     newestAt: "2026-01-01",
-  };
+};
+
+describe("ProductCard display price resolution", () => {
 
   it("shows the default price (20 000 DA) when no size filter is selected", () => {
     render(<ProductCard product={product} selectedSizes={[]} />);
@@ -76,5 +82,73 @@ describe("ProductCard display price resolution", () => {
     mockSearchParams = new URLSearchParams("sizes=40,41");
     render(<ProductCard product={product} />);
     expect(screen.getByText("20 000 DA")).toBeDefined();
+  });
+});
+
+describe("ProductCard by Kind and Size Scale", () => {
+  const sized = (size: string, resolvedPrice = 20000) => ({
+    inventoryId: `inv-${size}`,
+    size,
+    quantity: 1,
+    resolvedPrice,
+  });
+
+  it("lists Letters in their own order, as tailles", () => {
+    render(
+      <ProductCard
+        product={{
+          ...product,
+          kind: "clothes",
+          sizeScale: "letters",
+          sizes: [sized("XL"), sized("S"), sized("M")],
+        }}
+      />,
+    );
+
+    const list = screen.getByRole("list", { name: "card.sizesLabel_taille" });
+    expect(list.textContent).toBe("SMXL");
+  });
+
+  it("shows no size chips for One Size", () => {
+    render(
+      <ProductCard
+        product={{
+          ...product,
+          kind: "accessories",
+          sizeScale: "one-size",
+          sizes: [sized("One Size")],
+        }}
+      />,
+    );
+
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.queryByText("One Size")).toBeNull();
+    expect(screen.queryByText("card.soldOut")).toBeNull();
+  });
+
+  it("does not price a Clothing Numbers 40 by a ?sizes=40 shoe filter", () => {
+    mockSearchParams = new URLSearchParams("sizes=40");
+    render(
+      <ProductCard
+        product={{
+          ...product,
+          kind: "clothes",
+          sizeScale: "clothing-numbers",
+          sizes: [sized("40", 17000), sized("42")],
+        }}
+      />,
+    );
+
+    expect(screen.getByText("20 000 DA")).toBeDefined();
+  });
+
+  it("words the image's fallback text by Kind", () => {
+    render(
+      <ProductCard
+        product={{ ...product, kind: "clothes", sizeScale: "letters", primaryImageAlt: null }}
+      />,
+    );
+
+    expect(screen.getByAltText("card.altFallback_clothes")).toBeDefined();
   });
 });

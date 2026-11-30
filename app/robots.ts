@@ -1,13 +1,14 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/storefront/seo";
 import { LOCALES } from "@/i18n.config";
+import { CATALOG_PATHS } from "@/lib/storefront/catalogs";
 
 /**
  * Search crawlers and AI assistant crawlers are both welcome on the
  * storefront — being quotable by an assistant is the point. What stays out is
  * the unauthenticated admin dashboard, the API surface, and the parameterised
  * catalog URLs (every filter combination is the same page and would otherwise
- * burn crawl budget on duplicates; /products itself is still indexed).
+ * burn crawl budget on duplicates; each Catalog itself is still indexed).
  *
  * Storefront paths are locale-prefixed, so the receipt and filter rules have to
  * be emitted once per locale — a bare "/order/" would match nothing now that
@@ -24,7 +25,9 @@ export default function robots(): MetadataRoute.Robots {
     "/print-demo",
     "/test-upload",
   ];
-  const filteredCatalog = localised("/products?*");
+  const filteredCatalog = Object.values(CATALOG_PATHS).flatMap((path) =>
+    localised(`${path}?*`),
+  );
 
   return {
     rules: [

@@ -187,21 +187,30 @@ describe("storefront analytics", () => {
 
     it("reports each changed type with its whole selection, sorted", () => {
       expect(
-        changedFilters(none, { ...none, sizes: [43, 41], models: ["Dunk"] }),
+        changedFilters(none, { ...none, sizes: ["43", "41"], models: ["Dunk"] }),
       ).toEqual([
         { filterType: "size", value: "41,43" },
         { filterType: "model", value: "Dunk" },
       ]);
     });
 
+    it("reports sizes without their Size Scale, so no Kind is sent", () => {
+      expect(
+        changedFilters(none, {
+          ...none,
+          sizes: ["letters:M", "clothing-numbers:40"],
+        }),
+      ).toEqual([{ filterType: "size", value: "40,M" }]);
+    });
+
     it("ignores a reordering of the same selection", () => {
       expect(
-        changedFilters({ ...none, sizes: [41, 43] }, { ...none, sizes: [43, 41] }),
+        changedFilters({ ...none, sizes: ["41", "43"] }, { ...none, sizes: ["43", "41"] }),
       ).toEqual([]);
     });
 
     it("treats clearing a filter as no apply", () => {
-      expect(changedFilters({ ...none, sizes: [42] }, none)).toEqual([]);
+      expect(changedFilters({ ...none, sizes: ["42"] }, none)).toEqual([]);
     });
 
     it("folds both price bounds into one value", () => {

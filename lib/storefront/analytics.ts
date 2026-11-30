@@ -9,6 +9,8 @@ import {
   track as trackMeta,
   type PixelContent,
 } from "@/lib/storefront/pixel";
+import { compareSizes } from "@/lib/catalog/kinds";
+import { bareSize } from "@/lib/storefront/catalogs";
 import { trackGtag } from "@/lib/storefront/gtag";
 
 export { CURRENCY, initWithPhone, type PixelContent };
@@ -151,7 +153,8 @@ export type FilterSource = "quick_bar" | "filters";
 
 type FilterState = {
   models: string[];
-  sizes: number[];
+  /** Size Filter tokens (see `sizeToken`). */
+  sizes: string[];
   minPrice?: string | null;
   maxPrice?: string | null;
 };
@@ -166,7 +169,8 @@ export function changedFilters(
   prev: FilterState,
   next: FilterState,
 ): { filterType: FilterType; value: string }[] {
-  const sizes = (f: FilterState) => [...f.sizes].sort((a, b) => a - b).join(",");
+  // Reported without their Size Scale: the events carry no Kind (ADR-0013).
+  const sizes = (f: FilterState) => f.sizes.map(bareSize).sort(compareSizes).join(",");
   const models = (f: FilterState) => [...f.models].sort().join(",");
   const price = (f: FilterState) =>
     f.minPrice || f.maxPrice ? `${f.minPrice || 0}-${f.maxPrice || "max"}` : "";

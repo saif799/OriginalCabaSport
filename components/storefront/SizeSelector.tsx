@@ -4,6 +4,8 @@ import { CheckCircle2 } from "lucide-react";
 import ProductPrice from "@/components/storefront/ProductPrice";
 import Ltr from "@/components/storefront/Ltr";
 import { Trans, useT } from "@/app/i18n/client";
+import { sizeWordContext } from "@/lib/storefront/catalogs";
+import type { SizeScale } from "@/lib/catalog/kinds";
 
 type SizeOption = {
   inventoryId: string;
@@ -29,12 +31,15 @@ type SizeOption = {
  * order into the component.
  */
 export default function SizeSelector({
+  sizeScale,
   sizes,
   selectedInventoryId,
   onSelect,
   headlinePrice,
   compareAtPrice = null,
 }: {
+  /** Picks the word for a size: *pointure* or *taille*. */
+  sizeScale: SizeScale;
   sizes: SizeOption[];
   selectedInventoryId: string | null;
   onSelect: (size: SizeOption) => void;
@@ -44,6 +49,7 @@ export default function SizeSelector({
   compareAtPrice?: number | null;
 }) {
   const { t } = useT("product");
+  const context = sizeWordContext(sizeScale);
   const selected = sizes.find((s) => s.inventoryId === selectedInventoryId);
 
   // Per-size price overrides are rare (see the 3-level resolution in
@@ -70,12 +76,13 @@ export default function SizeSelector({
           1
         </span>
         <h2 className="text-sm font-medium text-(--sf-text) md:text-xl">
-          {t("size.heading")}
+          {t("size.heading", { context })}
         </h2>
       </div>
 
-      {/* Sizes are catalog data and numeric: the whole run stays LTR so the
-          chips read left-to-right (39, 40, 41…) in both locales. */}
+      {/* Sizes are catalog data in Latin script: the whole run stays LTR so
+          the chips read left-to-right (39, 40, 41… or S, M, L…) in both
+          locales. */}
       <div className="flex flex-wrap gap-2 py-1" dir="ltr">
         {sizes.map((s) => {
           const outOfStock = s.quantity === 0;
@@ -88,7 +95,8 @@ export default function SizeSelector({
               aria-pressed={isActive}
               data-active={isActive}
               onClick={() => !outOfStock && onSelect(s)}
-              className="sf-chip size-[3.2rem] text-base font-medium md:size-14 md:text-xl"
+              // min-w, not a fixed square: "XXXL" is wider than "42".
+              className="sf-chip h-[3.2rem] min-w-[3.2rem] px-1.5 text-base font-medium md:h-14 md:min-w-14 md:text-xl"
             >
               {s.size}
             </button>
@@ -104,13 +112,14 @@ export default function SizeSelector({
         />
         <span className="text-sm font-medium" style={{ color: statusColor }}>
           {!selected ? (
-            t("size.prompt")
+            t("size.prompt", { context })
           ) : selected.quantity <= 3 ? (
             // `count` drives i18next's plural selection, which delegates to
             // Intl.PluralRules — Arabic gets all six CLDR categories for free.
             <Trans
               t={t}
               i18nKey="size.low"
+              context={context}
               count={selected.quantity}
               values={{ size: selected.size, count: selected.quantity }}
               components={[<Ltr key="size" />]}
@@ -119,6 +128,7 @@ export default function SizeSelector({
             <Trans
               t={t}
               i18nKey="size.selected"
+              context={context}
               values={{ size: selected.size }}
               components={[<Ltr key="size" />]}
             />
@@ -132,6 +142,7 @@ export default function SizeSelector({
             <Trans
               t={t}
               i18nKey="size.priceFor"
+              context={context}
               values={{ size: selected!.size }}
               components={[<Ltr key="size" />]}
             />

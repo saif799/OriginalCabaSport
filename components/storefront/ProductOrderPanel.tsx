@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import SizeSelector from "@/components/storefront/SizeSelector";
 import OrderForm from "@/components/storefront/OrderForm";
+import { oneSizeOf } from "@/lib/storefront/catalogs";
+import type { SizeScale } from "@/lib/catalog/kinds";
 
 type SizeOption = {
   inventoryId: string;
@@ -15,6 +17,7 @@ export default function ProductOrderPanel({
   shoeId,
   modelName,
   color,
+  sizeScale,
   sizes,
   price,
   compareAtPrice,
@@ -22,11 +25,15 @@ export default function ProductOrderPanel({
   shoeId: string;
   modelName: string;
   color: string;
+  sizeScale: SizeScale;
   sizes: SizeOption[];
   price: number;
   compareAtPrice: number | null;
 }) {
-  const [selectedSize, setSelectedSize] = useState<SizeOption | null>(null);
+  const [pickedSize, setPickedSize] = useState<SizeOption | null>(null);
+  // One Size has no size step: the storefront picks it for the customer.
+  const oneSize = sizeScale === "one-size";
+  const selectedSize = oneSize ? (oneSizeOf(sizes) ?? null) : pickedSize;
   const sizeSelectorRef = useRef<HTMLDivElement>(null);
 
   const scrollToSizeSelector = () => {
@@ -35,21 +42,25 @@ export default function ProductOrderPanel({
 
   return (
     <div className="flex flex-col gap-5">
-      <div ref={sizeSelectorRef}>
-        <SizeSelector
-          sizes={sizes}
-          selectedInventoryId={selectedSize?.inventoryId ?? null}
-          onSelect={setSelectedSize}
-          headlinePrice={price}
-          compareAtPrice={compareAtPrice}
-        />
-      </div>
+      {!oneSize && (
+        <div ref={sizeSelectorRef}>
+          <SizeSelector
+            sizeScale={sizeScale}
+            sizes={sizes}
+            selectedInventoryId={selectedSize?.inventoryId ?? null}
+            onSelect={setPickedSize}
+            headlinePrice={price}
+            compareAtPrice={compareAtPrice}
+          />
+        </div>
+      )}
 
       <div className="border-t border-(--sf-line) pt-5">
         <OrderForm
           shoeId={shoeId}
           modelName={modelName}
           color={color}
+          sizeScale={sizeScale}
           selectedSize={selectedSize}
           onMissingSize={scrollToSizeSelector}
         />

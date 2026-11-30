@@ -2,8 +2,14 @@
   "authenticBadge": "100% authentique",
   "notFound": "Produit introuvable",
   "metaTitle": "{{name}} — Basketball authentique",
+  "metaTitle_clothes": "{{name}} — Vêtement 100% authentique",
+  "metaTitle_accessories": "{{name}} — Accessoire 100% authentique",
   "metaDescription": "{{name}} au prix de {{price}}. Chaussure de basketball 100% authentique chez {{brand}}. Livraison rapide en 24 à 48h partout en Algérie, dans les 58 wilayas, avec paiement à la livraison.",
+  "metaDescription_clothes": "{{name}} au prix de {{price}}. Vêtement 100% authentique chez {{brand}}. Livraison rapide en 24 à 48h partout en Algérie, dans les 58 wilayas, avec paiement à la livraison.",
+  "metaDescription_accessories": "{{name}} au prix de {{price}}. Accessoire 100% authentique chez {{brand}}. Livraison rapide en 24 à 48h partout en Algérie, dans les 58 wilayas, avec paiement à la livraison.",
   "prose": "{{name}} — chaussure de basketball 100% authentique, vérifiée avant expédition par {{brand}}. Livraison rapide en 24 à 48h partout en Algérie, dans les 58 wilayas, avec paiement à la livraison.",
+  "prose_clothes": "{{name}} — vêtement 100% authentique, vérifié avant expédition par {{brand}}. Livraison rapide en 24 à 48h partout en Algérie, dans les 58 wilayas, avec paiement à la livraison.",
+  "prose_accessories": "{{name}} — accessoire 100% authentique, vérifié avant expédition par {{brand}}. Livraison rapide en 24 à 48h partout en Algérie, dans les 58 wilayas, avec paiement à la livraison.",
   "price": {
     "current": "Prix : {{price}}",
     "compareAt": "Ancien prix : {{price}}"
@@ -14,12 +20,20 @@
     "selected": "Pointure <0>{{size}}</0> sélectionnée",
     "low_one": "Pointure <0>{{size}}</0> — plus que {{count}} en stock",
     "low_other": "Pointure <0>{{size}}</0> — plus que {{count}} en stock",
-    "priceFor": "Prix pour la pointure <0>{{size}}</0>"
+    "priceFor": "Prix pour la pointure <0>{{size}}</0>",
+    "heading_taille": "Choisissez votre taille",
+    "prompt_taille": "Sélectionnez une taille pour continuer",
+    "selected_taille": "Taille <0>{{size}}</0> sélectionnée",
+    "low_taille_one": "Taille <0>{{size}}</0> — plus que {{count}} en stock",
+    "low_taille_other": "Taille <0>{{size}}</0> — plus que {{count}} en stock",
+    "priceFor_taille": "Prix pour la taille <0>{{size}}</0>"
   },
   "carousel": {
     "previous": "Image précédente",
     "next": "Image suivante",
     "goTo": "Voir l'image {{index}}",
-    "altFallback": "{{name}} — chaussure de basketball authentique"
+    "altFallback": "{{name}} — chaussure de basketball authentique",
+    "altFallback_clothes": "{{name}} — vêtement 100% authentique",
+    "altFallback_accessories": "{{name}} — accessoire 100% authentique"
   }
 }

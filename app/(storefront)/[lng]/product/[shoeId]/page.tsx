@@ -19,6 +19,7 @@ import {
   productJsonLd,
   socialMeta,
 } from "@/lib/storefront/seo";
+import { CATALOG_PATHS } from "@/lib/storefront/catalogs";
 import { getT } from "@/app/i18n/server";
 import { isLocale, localePath, type Locale } from "@/i18n.config";
 
@@ -41,14 +42,16 @@ export async function generateMetadata({ params }: Props) {
 
   const name = `${product.modelName} — ${product.color}`;
   const path = `/product/${encodeURIComponent(shoeId)}`;
+  // Product-level text names the item's own Kind (ADR-0013).
   const description = t("metaDescription", {
+    context: product.kind,
     name,
     price: formatDZD(product.price),
     brand: BRAND.name,
   });
 
   return {
-    title: t("metaTitle", { name }),
+    title: t("metaTitle", { context: product.kind, name }),
     description,
     alternates: localeAlternates(lng, path),
     // The shoe's own photographs, first. socialMeta appends the brand card
@@ -100,7 +103,17 @@ export default async function ProductPage({ params }: Props) {
 
   // One string, rendered as the visible paragraph below and handed to the
   // Product JSON-LD above — Google wants those to be the same text.
-  const prose = t("product:prose", { name: productName, brand: BRAND.name });
+  const prose = t("product:prose", {
+    context: product.kind,
+    name: productName,
+    brand: BRAND.name,
+  });
+  // The breadcrumb names the Catalog of the Product's Kind — unlisted pages
+  // included.
+  const catalog = {
+    name: t(`common:nav.kinds.${product.kind}`),
+    path: CATALOG_PATHS[product.kind],
+  };
 
   return (
     <main className="mx-auto max-w-6xl px-4 pt-8 pb-24 md:px-8 lg:px-16 lg:pb-8">
@@ -112,6 +125,8 @@ export default async function ProductPage({ params }: Props) {
           shoeId: product.shoeId,
           modelName: product.modelName,
           color: product.color,
+          kind: product.kind,
+          sizeScale: product.sizeScale,
           description: prose,
           price: product.price,
           compareAtPrice: product.compareAtPrice,
@@ -123,7 +138,7 @@ export default async function ProductPage({ params }: Props) {
       <JsonLd
         data={breadcrumbJsonLd(locale, [
           { name: t("common:nav.home"), path: "/" },
-          { name: t("common:nav.products"), path: "/products" },
+          catalog,
           {
             name: productName,
             path: `/product/${encodeURIComponent(product.shoeId)}`,
@@ -144,10 +159,10 @@ export default async function ProductPage({ params }: Props) {
           /
         </span>
         <Link
-          href={localePath(locale, "/products")}
+          href={localePath(locale, catalog.path)}
           className="hover:text-(--sf-text)"
         >
-          {t("common:nav.products")}
+          {catalog.name}
         </Link>
         <span className="mx-2" aria-hidden="true">
           /
@@ -183,7 +198,11 @@ export default async function ProductPage({ params }: Props) {
       />
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[60%_1fr] lg:gap-12">
-        <ImageCarousel images={product.images} productName={productName} />
+        <ImageCarousel
+          images={product.images}
+          productName={productName}
+          kind={product.kind}
+        />
 
         <div className="flex flex-col gap-5">
           <div className="hidden lg:block">
@@ -208,6 +227,7 @@ export default async function ProductPage({ params }: Props) {
             shoeId={product.shoeId}
             modelName={product.modelName}
             color={product.color}
+            sizeScale={product.sizeScale}
             sizes={product.sizes}
             price={product.price}
             compareAtPrice={product.compareAtPrice}

@@ -10,6 +10,7 @@
   },
   "errors": {
     "sizeOutOfStock": "هذا المقاس لم يعد متوفراً.",
+    "sizeOutOfStock_taille": "هذا المقاس لم يعد متوفراً.",
     "nameRequired": "الرجاء إدخال الاسم و اللقب.",
     "phoneInvalid": "رقم الهاتف غير صحيح (مثال: 05/06/07XXXXXXXX).",
     "wilayaRequired": "الرجاء اختيار الولاية.",
@@ -38,8 +39,11 @@
     "loading": "جاري إرسال الطلب…",
     "order": "اطلب الآن — {{total}}",
     "chooseSize": "اختر المقاس",
+    "chooseSize_taille": "اختر المقاس",
     "orderShort": "اطلب الآن",
+    "soldOut": "نفدت الكمية",
     "chooseSizeShort": "اختر المقاس",
+    "chooseSizeShort_taille": "اختر المقاس",
     "whatsapp": "اطلب عبر واتساب"
   },
   "reassurance": {
@@ -48,10 +52,13 @@
   },
   "sticky": {
     "size": "المقاس <0>{{size}}</0>",
-    "noSize": "المقاس —"
+    "size_taille": "المقاس <0>{{size}}</0>",
+    "noSize": "المقاس —",
+    "noSize_taille": "المقاس —"
   },
   "whatsappMessage": {
     "withSize": "السلام عليكم! مهتم بـ {{product}}، المقاس {{size}} ({{total}}).",
+    "withSize_taille": "السلام عليكم! مهتم بـ {{product}}، المقاس {{size}} ({{total}}).",
     "withoutSize": "السلام عليكم! مهتم بـ {{product}}."
   },
   "confirm": {
@@ -60,6 +67,7 @@
     "subheading": "شكراً {{name}}. لقد استلمنا طلبك بنجاح.",
     "items": "المنتجات",
     "size": "المقاس",
+    "size_taille": "المقاس",
     "delivery": "التوصيل",
     "phone": "رقم الهاتف",
     "total": "المجموع",

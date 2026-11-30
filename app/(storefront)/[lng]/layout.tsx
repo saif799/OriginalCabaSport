@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { I18nProvider } from "next-i18next/client";
-import StoreHeader from "@/components/storefront/StoreHeader";
+import StoreNav from "@/components/storefront/StoreNav";
 import StoreFooter from "@/components/storefront/StoreFooter";
 import JsonLd from "@/components/storefront/JsonLd";
 import MetaPixel from "@/components/storefront/MetaPixel";
@@ -72,7 +72,7 @@ export default async function StorefrontLayout({
         />
         {pixelId && <MetaPixel pixelId={pixelId} />}
         {gaId && <GoogleAnalytics gaId={gaId} />}
-        <StoreHeader />
+        <StoreNav />
         {/* Offsets the fixed 64px nav. */}
         <main className="flex-1 pt-(--sf-nav-h)">{children}</main>
         <StoreFooter lng={lng} />

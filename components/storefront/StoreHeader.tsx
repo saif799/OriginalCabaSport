@@ -8,12 +8,8 @@ import { Menu, X, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLocalePath, useT } from "@/app/i18n/client";
 import LanguageSwitcher from "@/components/storefront/LanguageSwitcher";
-
-/** Paths are locale-agnostic; the labels and the hrefs are resolved per render. */
-const navLinks = [
-  { path: "/", labelKey: "nav.home" },
-  { path: "/products", labelKey: "nav.products" },
-] as const;
+import { navLinks } from "@/lib/storefront/catalogs";
+import type { Kind } from "@/lib/catalog/kinds";
 
 /** Trackpads emit 1–2px deltas; ignore anything below this so the bar can't flicker. */
 const SCROLL_DELTA = 8;
@@ -120,7 +116,7 @@ function useHeaderScroll(
  * dark twin of the glass (`.sf-glass-dark`) and re-ink through ON_DARK, so the
  * bar reads as one surface whichever ground it happens to be standing on.
  */
-export default function StoreHeader() {
+export default function StoreHeader({ kinds }: { kinds: Kind[] }) {
   const pathname = usePathname();
   const router = useRouter();
   const { t } = useT("common");
@@ -131,6 +127,8 @@ export default function StoreHeader() {
   const searchToggle = useRef<HTMLButtonElement>(null);
   const barRef = useRef<HTMLElement>(null);
 
+  // Paths are locale-agnostic; labels and hrefs are resolved per render.
+  const links = navLinks(kinds);
   const panelOpen = mobileOpen || searchOpen;
   const { retracted, overHero, reveal } = useHeaderScroll(
     panelOpen,
@@ -246,7 +244,7 @@ export default function StoreHeader() {
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex">
-          {navLinks.map(({ path, labelKey }) => (
+          {links.map(({ path, labelKey }) => (
             <Link
               key={path}
               href={localeHref(path)}
@@ -349,7 +347,7 @@ export default function StoreHeader() {
         )}
       >
         <div className="flex flex-col gap-1 px-4 py-3">
-          {navLinks.map(({ path, labelKey }) => (
+          {links.map(({ path, labelKey }) => (
             <Link
               key={path}
               href={localeHref(path)}

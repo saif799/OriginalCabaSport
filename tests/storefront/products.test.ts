@@ -3,12 +3,14 @@ import { eq } from "drizzle-orm";
 import { shoeImages, shoeInventory, shoeModels, shoes } from "@/lib/schema";
 import {
   getAdminCatalog,
+  getListedKinds,
   getStorefrontModels,
   getStorefrontProductDetail,
   getStorefrontProducts,
   getStorefrontProductsByIds,
 } from "@/lib/storefront/products";
 import type { WebsiteVisibility } from "@/lib/catalog/listing";
+import type { Kind, SizeScale } from "@/lib/catalog/kinds";
 import { createTestDb, type TestDb } from "../testDb";
 import { recordingExec } from "./recordingExec";
 import type { Executor } from "@/lib/db";
@@ -547,5 +549,72 @@ describe("getAdminCatalog", () => {
       .sort();
     expect(listedInAdmin).toEqual(await ids({}));
     expect(listedInAdmin).toEqual([a.id, b.id].sort());
+  });
+});
+
+describe("Kind and Size Scale on the storefront reads", () => {
+  const exec = () => db as unknown as Executor;
+
+  async function seedKind(kind: Kind, sizeScale: SizeScale, sizes: string[], photographed = true) {
+    const [model] = await db
+      .insert(shoeModels)
+      .values({
+        modelName: `${kind} ${crypto.randomUUID()}`,
+        basePrice: 4000,
+        kind,
+        sizeScale,
+        websiteVisibility: "on-website",
+      })
+      .returning();
+    const shoe = await seedShoe(model.id, "Black", undefined, false, photographed);
+    for (const size of sizes) await seedInventory(shoe.id, size, 1);
+    return shoe;
+  }
+
+  it("says each Product's Kind and Size Scale, its sizes in the scale's order", async () => {
+    const hoodie = await seedKind("clothes", "letters", ["XL", "S", "XXL", "M"]);
+
+    const [listed] = await getStorefrontProducts({ exec: exec() });
+    const detail = await getStorefrontProductDetail(hoodie.id, exec());
+
+    for (const product of [listed, detail!]) {
+      expect(product.kind).toBe("clothes");
+      expect(product.sizeScale).toBe("letters");
+      expect(product.sizes.map((s) => s.size)).toEqual(["S", "M", "XL", "XXL"]);
+    }
+  });
+
+  it("prices a One Size Product at its one size, which nobody has to pick", async () => {
+    const [model] = await db
+      .insert(shoeModels)
+      .values({
+        modelName: "Jordan Cap",
+        basePrice: 4000,
+        kind: "accessories",
+        sizeScale: "one-size",
+        websiteVisibility: "on-website",
+      })
+      .returning();
+    const cap = await seedShoe(model.id, "Black");
+    await seedInventory(cap.id, "One Size", 2, 3500);
+
+    const [listed] = await getStorefrontProducts({ exec: exec() });
+    const detail = await getStorefrontProductDetail(cap.id, exec());
+
+    expect(listed.price).toBe(3500);
+    expect(detail?.price).toBe(3500);
+  });
+
+  it("names the Kinds that have a Listed Product, in Catalog order", async () => {
+    await seedKind("accessories", "one-size", ["One Size"]);
+    await seedKind("shoes", "shoe-eu", ["42"]);
+    // Photoless, so not Listed: Clothes has nothing to show.
+    await seedKind("clothes", "letters", ["M"], false);
+
+    expect(await getListedKinds(exec())).toEqual(["shoes", "accessories"]);
+  });
+
+  it("names no Kind when nothing is Listed", async () => {
+    expect(await getListedKinds(exec())).toEqual([]);
   });
 });

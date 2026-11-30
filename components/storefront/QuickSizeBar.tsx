@@ -2,12 +2,14 @@
 
 import { cn } from "@/lib/utils";
 import { useT } from "@/app/i18n/client";
+import type { SizeSection } from "@/lib/storefront/catalogs";
 
 export type QuickSizeBarProps = {
-  /** In-stock sizes, ascending. */
-  sizes: number[];
-  selectedSizes: number[];
-  onToggleSize: (size: number) => void;
+  /** One section per Size Scale in stock — the Size Filter's own sections. */
+  sections: SizeSection[];
+  /** Size Filter tokens. */
+  selectedSizes: string[];
+  onToggleSize: (token: string) => void;
   onClearSizes: () => void;
   className?: string;
 };
@@ -18,7 +20,7 @@ export type QuickSizeBarProps = {
  * `sizes` filter the drawer does.
  */
 export default function QuickSizeBar({
-  sizes,
+  sections,
   selectedSizes,
   onToggleSize,
   onClearSizes,
@@ -26,46 +28,68 @@ export default function QuickSizeBar({
 }: QuickSizeBarProps) {
   const { t } = useT("catalog");
 
-  if (sizes.length === 0) return null;
+  if (sections.length === 0) return null;
 
   const hasSelected = selectedSizes.length > 0;
+  const sectionLabel = (section: SizeSection) => t(`sizeSection.${section.scale}`);
+  const labelClassName =
+    "sf-heading block pb-1.5 text-start text-xs font-semibold uppercase tracking-[0.1em] text-(--sf-muted)";
+  // A lone section is labelled outside the scrolling row, so the label follows
+  // the page's direction and never scrolls away.
+  const single = sections.length === 1;
 
   return (
     <div className={cn("w-full", className)}>
-      <span className="sf-heading block pb-1.5 text-xs font-semibold uppercase tracking-[0.1em] text-(--sf-muted)">
-        {t("quickSize.label")}
-      </span>
+      {single && <span className={labelClassName}>{sectionLabel(sections[0])}</span>}
 
-      {/* Sizes are numbers, so the row reads left-to-right in /ar too. */}
-      <div
-        className="sf-scrollbar-hide flex items-center gap-1.5 overflow-x-auto py-1"
-        dir="ltr"
-        role="group"
-        aria-label={t("quickSize.label")}
-      >
-        <button
-          type="button"
-          onClick={onClearSizes}
-          data-active={!hasSelected}
-          aria-pressed={!hasSelected}
-          className="sf-chip h-9 min-w-9 shrink-0 px-3 text-xs font-medium"
-        >
-          {t("quickSize.all")}
-        </button>
-
-        {sizes.map((size) => {
-          const isActive = selectedSizes.includes(size);
+      {/* Sizes are Latin script, so the row reads left-to-right in /ar too. */}
+      <div className="sf-scrollbar-hide flex items-stretch gap-3 overflow-x-auto" dir="ltr">
+        {sections.map((section, i) => {
+          const label = sectionLabel(section);
           return (
-            <button
-              key={size}
-              type="button"
-              onClick={() => onToggleSize(size)}
-              data-active={isActive}
-              aria-pressed={isActive}
-              className="sf-chip h-9 min-w-9 shrink-0 px-2.5 text-xs font-medium"
+            <div
+              key={section.scale}
+              className={cn(
+                "flex shrink-0 flex-col",
+                i > 0 && "border-s border-(--sf-line) ps-3",
+              )}
             >
-              {size}
-            </button>
+              {!single && (
+                <span dir="auto" className={labelClassName}>
+                  {label}
+                </span>
+              )}
+              <div className="flex items-center gap-1.5 py-1" role="group" aria-label={label}>
+                {/* One "all" for the whole bar, ahead of the first section. */}
+                {i === 0 && (
+                  <button
+                    type="button"
+                    onClick={onClearSizes}
+                    data-active={!hasSelected}
+                    aria-pressed={!hasSelected}
+                    className="sf-chip h-9 min-w-9 shrink-0 px-3 text-xs font-medium"
+                  >
+                    {t("quickSize.all")}
+                  </button>
+                )}
+
+                {section.options.map(({ token, size }) => {
+                  const isActive = selectedSizes.includes(token);
+                  return (
+                    <button
+                      key={token}
+                      type="button"
+                      onClick={() => onToggleSize(token)}
+                      data-active={isActive}
+                      aria-pressed={isActive}
+                      className="sf-chip h-9 min-w-9 shrink-0 px-2.5 text-xs font-medium"
+                    >
+                      {size}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           );
         })}
       </div>

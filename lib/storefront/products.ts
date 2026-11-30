@@ -10,6 +10,8 @@ import {
   type UnlistedReason,
   type WebsiteVisibility,
 } from "@/lib/catalog/listing";
+import { compareSizes, type Kind, type SizeScale } from "@/lib/catalog/kinds";
+import { catalogKinds, oneSizeOf } from "@/lib/storefront/catalogs";
 
 export { getEffectiveProductPrice, type ProductWithPriceAndSizes };
 
@@ -34,6 +36,10 @@ export type StorefrontProduct = {
   modelId: string;
   modelName: string;
   color: string;
+  /** Which Catalog it is listed in (ADR-0013). */
+  kind: Kind;
+  sizeScale: SizeScale;
+  /** The colour's price — for a One Size Product, its one size's. */
   price: number;
   compareAtPrice: number | null;
   /** Minimum resolved price across all in-stock sizes (used on catalog cards) */
@@ -50,6 +56,8 @@ export type StorefrontProductDetail = {
   modelId: string;
   modelName: string;
   color: string;
+  kind: Kind;
+  sizeScale: SizeScale;
   price: number;
   compareAtPrice: number | null;
   images: { url: string; altText: string | null }[];
@@ -67,6 +75,8 @@ type Row = {
   shoeId: string;
   modelId: string;
   color: string;
+  kind: Kind;
+  sizeScale: SizeScale;
   websiteVisibility: WebsiteVisibility;
   modelArchived: boolean;
   shoeArchived: boolean;
@@ -187,13 +197,15 @@ function buildFilterConditions(e: typeof db, filters: StorefrontProductFilters) 
   return conditions;
 }
 
-function baseSelect(e: typeof db = db) {
+function baseSelect(e: typeof db = db, extra: Record<string, SQL> = {}) {
   return e
     .select({
       inventoryId: shoeInventory.id,
       shoeId: shoes.id,
       modelId: shoes.modelId,
       color: shoes.color,
+      kind: shoeModels.kind,
+      sizeScale: shoeModels.sizeScale,
       websiteVisibility: shoeModels.websiteVisibility,
       modelArchived: shoeModels.archived,
       shoeArchived: shoes.archived,
@@ -206,18 +218,11 @@ function baseSelect(e: typeof db = db) {
       size: shoeInventory.size,
       modelName: shoeModels.modelName,
       createdAt: shoeInventory.createdAt,
+      ...extra,
     })
     .from(shoes)
     .innerJoin(shoeInventory, eq(shoes.id, shoeInventory.shoeId))
     .innerJoin(shoeModels, eq(shoes.modelId, shoeModels.id));
-}
-
-/** `size` is a free-text varchar — sort numerically when possible, else lexically. */
-function numericSizeCompare(a: string, b: string): number {
-  const na = Number(a);
-  const nb = Number(b);
-  if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
-  return a.localeCompare(b);
 }
 
 /** A shoeId's images, already in display order: primary, then sortOrder, then createdAt. */
@@ -278,6 +283,8 @@ function groupRows(rows: Row[]): Map<string, StorefrontProduct> {
         modelId: row.modelId,
         modelName: row.modelName,
         color: row.color,
+        kind: row.kind,
+        sizeScale: row.sizeScale,
         price: resolveProductPrice(row.modelBasePrice, row.shoePriceOverride, null),
         compareAtPrice: resolveCompareAtPrice(row.modelCompareAtPrice, row.shoeCompareAtPriceOverride),
         minPrice: resolvedPrice,
@@ -300,10 +307,24 @@ function groupRows(rows: Row[]): Map<string, StorefrontProduct> {
   }
 
   for (const product of grouped.values()) {
-    product.sizes.sort((a, b) => numericSizeCompare(a.size, b.size));
+    product.sizes.sort((a, b) => compareSizes(a.size, b.size));
+    product.price = headlinePrice(product.sizeScale, product.price, product.sizes);
   }
 
   return grouped;
+}
+
+/**
+ * The price a Product shows before a size is picked. A One Size customer never
+ * picks one, so theirs is the one size's own.
+ */
+function headlinePrice(
+  sizeScale: SizeScale,
+  colourPrice: number,
+  sizes: StorefrontProductSize[],
+): number {
+  if (sizeScale !== "one-size") return colourPrice;
+  return oneSizeOf(sizes)?.resolvedPrice ?? colourPrice;
 }
 
 /**
@@ -324,17 +345,21 @@ function applyPrimaryImages(grouped: Map<string, StorefrontProduct>, imageMap: I
 
 /**
  * Why a grouped Product is not Listed. Its facts come from the rows it was
- * grouped from and from the gallery already attached to it, so this must run
- * after `applyPrimaryImages`.
+ * grouped from and, unless the caller says otherwise, from the gallery already
+ * attached to it — so this must then run after `applyPrimaryImages`.
  */
-function reasonsFor(product: StorefrontProduct, flags: OwnerFlags): UnlistedReason[] {
+function reasonsFor(
+  product: StorefrontProduct,
+  flags: OwnerFlags,
+  photographed = product.primaryImageUrl !== null,
+): UnlistedReason[] {
   return unlistedReasons({
     ...flags,
     ...pricedAndInStock(
       product.sizes.map((s) => ({ quantity: s.quantity, price: s.resolvedPrice })),
       product.price,
     ),
-    photographed: product.primaryImageUrl !== null,
+    photographed,
   });
 }
 
@@ -342,9 +367,11 @@ function reasonsFor(product: StorefrontProduct, flags: OwnerFlags): UnlistedReas
 function keepListed(
   grouped: Map<string, StorefrontProduct>,
   flags: Map<string, OwnerFlags>,
+  photographed?: Set<string>,
 ): void {
   for (const [shoeId, product] of grouped) {
-    if (reasonsFor(product, flags.get(shoeId)!).length > 0) grouped.delete(shoeId);
+    const reasons = reasonsFor(product, flags.get(shoeId)!, photographed?.has(shoeId));
+    if (reasons.length > 0) grouped.delete(shoeId);
   }
 }
 
@@ -377,6 +404,31 @@ export async function getStorefrontProducts(opts?: {
   keepListed(grouped, ownerFlags(rows));
 
   return Array.from(grouped.values()).sort(byNewest);
+}
+
+/** Whether there is a photograph at all, for a read that needs no more. */
+const photographedSql = sql<boolean>`EXISTS (SELECT 1 FROM ${shoeImages} WHERE ${shoeImages.shoeId} = ${shoes.id})`;
+
+async function readListedKinds(e: typeof db): Promise<Kind[]> {
+  const rows = (await baseSelect(e, { photographed: photographedSql }).where(
+    listedCandidate(),
+  )) as (Row & { photographed: boolean })[];
+
+  const grouped = groupRows(rows);
+  const photographed = new Set(rows.filter((r) => r.photographed).map((r) => r.shoeId));
+  keepListed(grouped, ownerFlags(rows), photographed);
+
+  return catalogKinds([...grouped.values()]);
+}
+
+const cachedListedKinds = cache(() => readListedKinds(db));
+
+/**
+ * The Kinds whose Catalog has a Listed Product — which links the header and
+ * footer show. One query, memoised per request because both ask.
+ */
+export function getListedKinds(exec: Executor = db): Promise<Kind[]> {
+  return exec === db ? cachedListedKinds() : readListedKinds(exec as typeof db);
 }
 
 /**
@@ -483,14 +535,20 @@ async function readProductDetail(
       quantity: row.quantity,
       resolvedPrice: resolveProductPrice(row.modelBasePrice, row.shoePriceOverride, row.sizePriceOverride),
     }))
-    .sort((a, b) => numericSizeCompare(a.size, b.size));
+    .sort((a, b) => compareSizes(a.size, b.size));
 
   return {
     shoeId: first.shoeId,
     modelId: first.modelId,
     modelName: first.modelName,
     color: first.color,
-    price: resolveProductPrice(first.modelBasePrice, first.shoePriceOverride, null),
+    kind: first.kind,
+    sizeScale: first.sizeScale,
+    price: headlinePrice(
+      first.sizeScale,
+      resolveProductPrice(first.modelBasePrice, first.shoePriceOverride, null),
+      sizes,
+    ),
     compareAtPrice: resolveCompareAtPrice(first.modelCompareAtPrice, first.shoeCompareAtPriceOverride),
     images,
     sizes,

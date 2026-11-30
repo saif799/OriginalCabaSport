@@ -14,9 +14,9 @@ import { Filter, Minus, Plus, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-export type FilterParams = {
+export type FilterParams<Size extends number | string = number> = {
   models: string[];
-  sizes: number[];
+  sizes: Size[];
   minPrice?: string | null;
   maxPrice?: string | null;
   ProductName?: string;
@@ -35,13 +35,22 @@ type FilterLabels = {
   empty?: string;
 };
 
+/** A group of size chips under one heading. */
+export type FilterSizeSection<Size extends number | string = number> = {
+  /** Heading; the generic size label when omitted. */
+  title?: string;
+  options: { value: Size; label: string }[];
+};
+
 /** Above this many models the list gets its own search box — scrolling a
  *  60-item checkbox column on a phone is not a filter, it's a chore. */
 const MODEL_SEARCH_THRESHOLD = 8;
 
-export default function FilterTool({
+export default function FilterTool<Size extends number | string = number>({
   models,
   sizes,
+  sizeSections,
+  describeSize,
   filterTool,
   setfilterTool,
   boundsMode = "quantity",
@@ -54,9 +63,16 @@ export default function FilterTool({
   className,
 }: {
   models: string[];
-  sizes: number[];
-  filterTool: FilterParams;
-  setfilterTool: Dispatch<SetStateAction<FilterParams>>;
+  /** One unlabelled run of sizes — ignored when `sizeSections` is given. */
+  sizes?: Size[];
+  /** Sizes in headed sections (the storefront's one per Size Scale); an empty
+   *  list means there is no size filter at all. */
+  sizeSections?: FilterSizeSection<Size>[];
+  /** Names a selected size on its summary chip, which stands outside any
+   *  section. */
+  describeSize?: (size: Size) => string;
+  filterTool: FilterParams<Size>;
+  setfilterTool: Dispatch<SetStateAction<FilterParams<Size>>>;
   /** "quantity" (admin, default) filters on stock counts; "price" (storefront) on resolved price. */
   boundsMode?: "quantity" | "price";
   labels?: FilterLabels;
@@ -92,6 +108,11 @@ export default function FilterTool({
     remove: labels?.remove ?? ((label: string) => `Remove ${label}`),
     empty: labels?.empty ?? "No model",
   };
+
+  const sections: FilterSizeSection<Size>[] = sizeSections ?? [
+    { options: (sizes ?? []).map((value) => ({ value, label: String(value) })) },
+  ];
+  const nameSize = describeSize ?? ((size: Size) => `${resolvedLabels.size} ${size}`);
 
   const sortedModels = useMemo(() => [...models].sort((a, b) => a.localeCompare(b)), [models]);
   const visibleModels = useMemo(() => {
@@ -155,7 +176,7 @@ export default function FilterTool({
     window.history.replaceState(null, "", `${pathname}?${params.toString()}`);
   }
 
-  function selectSizesFilterS(size: number) {
+  function selectSizesFilterS(size: Size) {
     const Check = filterTool.sizes.includes(size)
       ? filterTool.sizes.filter((m) => m !== size)
       : [...filterTool.sizes, size];
@@ -220,7 +241,6 @@ export default function FilterTool({
 
   const isStorefront = variant === "storefront";
   const modelActive = filterTool.models.length > 0;
-  const sizeActive = filterTool.sizes.length > 0;
   const boundsActive = !!(filterTool.minPrice || filterTool.maxPrice);
 
   // The active-filter accent below is applied as an inline style rather than
@@ -340,45 +360,55 @@ export default function FilterTool({
           </div>
         </AccordionContent>
       </AccordionItem>
-      <AccordionItem value="size">
-        <AccordionTrigger className={triggerClass(sizeActive)} style={triggerStyle(sizeActive)}>
-          {isStorefront ? (
-            <span className="flex w-full items-center justify-between gap-2">
-              <span className="flex items-center gap-2">
-                <span>{resolvedLabels.size}</span>
-                {sectionCount(filterTool.sizes.length)}
-              </span>
-              {caret}
-            </span>
-          ) : (
-            <p>{resolvedLabels.size}</p>
-          )}
-        </AccordionTrigger>
-        <AccordionContent className="flex flex-wrap items-center gap-2">
-          {sizes.map((s) =>
-            isStorefront ? (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={filterTool.sizes.includes(s)}
-                data-active={filterTool.sizes.includes(s)}
-                onClick={() => selectSizesFilterS(s)}
-                className="sf-chip size-11 text-sm font-medium"
-              >
-                {s}
-              </button>
-            ) : (
-              <SizeButton
-                key={s}
-                disabled={false}
-                selectHandler={() => selectSizesFilterS(s)}
-                size={s}
-                isSelected={filterTool.sizes.includes(s)}
-              />
-            ),
-          )}
-        </AccordionContent>
-      </AccordionItem>
+      {sections.map((section, i) => {
+        const title = section.title ?? resolvedLabels.size;
+        const selected = section.options.filter((o) => filterTool.sizes.includes(o.value)).length;
+        return (
+          <AccordionItem key={title + i} value={`size-${i}`}>
+            <AccordionTrigger
+              className={triggerClass(selected > 0)}
+              style={triggerStyle(selected > 0)}
+            >
+              {isStorefront ? (
+                <span className="flex w-full items-center justify-between gap-2">
+                  <span className="flex items-center gap-2">
+                    <span>{title}</span>
+                    {sectionCount(selected)}
+                  </span>
+                  {caret}
+                </span>
+              ) : (
+                <p>{title}</p>
+              )}
+            </AccordionTrigger>
+            <AccordionContent className="flex flex-wrap items-center gap-2">
+              {section.options.map(({ value, label }) =>
+                isStorefront ? (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={filterTool.sizes.includes(value)}
+                    data-active={filterTool.sizes.includes(value)}
+                    onClick={() => selectSizesFilterS(value)}
+                    // min-w, not a fixed square: "XXXL" is wider than "42".
+                    className="sf-chip h-11 min-w-11 px-1.5 text-sm font-medium"
+                  >
+                    {label}
+                  </button>
+                ) : (
+                  <SizeButton
+                    key={value}
+                    disabled={false}
+                    selectHandler={() => selectSizesFilterS(value)}
+                    size={Number(value)}
+                    isSelected={filterTool.sizes.includes(value)}
+                  />
+                ),
+              )}
+            </AccordionContent>
+          </AccordionItem>
+        );
+      })}
       <AccordionItem value="bounds">
         <AccordionTrigger className={triggerClass(boundsActive)} style={triggerStyle(boundsActive)}>
           {isStorefront ? (
@@ -486,7 +516,7 @@ export default function FilterTool({
           <div className="flex flex-wrap gap-2">
             {filterTool.models.map((m) => summaryChip(`model-${m}`, m, () => selectModelFilterS(m)))}
             {filterTool.sizes.map((s) =>
-              summaryChip(`size-${s}`, `${resolvedLabels.size} ${s}`, () => selectSizesFilterS(s)),
+              summaryChip(`size-${s}`, nameSize(s), () => selectSizesFilterS(s)),
             )}
             {boundsActive &&
               summaryChip(

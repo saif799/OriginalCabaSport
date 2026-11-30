@@ -10,6 +10,7 @@
   },
   "errors": {
     "sizeOutOfStock": "Cette pointure n'est plus en stock.",
+    "sizeOutOfStock_taille": "Cette taille n'est plus en stock.",
     "nameRequired": "Veuillez entrer votre nom complet.",
     "phoneInvalid": "Numéro de téléphone invalide (ex: 05/06/07XXXXXXXX).",
     "wilayaRequired": "Veuillez sélectionner une wilaya.",
@@ -38,8 +39,11 @@
     "loading": "Commande en cours…",
     "order": "Commander — {{total}}",
     "chooseSize": "Choisissez une pointure",
+    "chooseSize_taille": "Choisissez une taille",
     "orderShort": "Commander",
+    "soldOut": "Épuisé",
     "chooseSizeShort": "Choisir une pointure",
+    "chooseSizeShort_taille": "Choisir une taille",
     "whatsapp": "Commander par WhatsApp"
   },
   "reassurance": {
@@ -48,10 +52,13 @@
   },
   "sticky": {
     "size": "Pointure <0>{{size}}</0>",
-    "noSize": "Pointure —"
+    "size_taille": "Taille <0>{{size}}</0>",
+    "noSize": "Pointure —",
+    "noSize_taille": "Taille —"
   },
   "whatsappMessage": {
     "withSize": "Bonjour ! Je suis intéressé par {{product}}, pointure {{size}} ({{total}}).",
+    "withSize_taille": "Bonjour ! Je suis intéressé par {{product}}, taille {{size}} ({{total}}).",
     "withoutSize": "Bonjour ! Je suis intéressé par {{product}}."
   },
   "confirm": {
@@ -60,6 +67,7 @@
     "subheading": "Merci, {{name}}. Votre commande a bien été reçue.",
     "items": "Articles",
     "size": "Pointure",
+    "size_taille": "Taille",
     "delivery": "Livraison",
     "phone": "Téléphone",
     "total": "Total",
