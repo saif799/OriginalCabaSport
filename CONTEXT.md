@@ -180,7 +180,7 @@ Customers are matched on their **Canonical Phone**: two orders belong to the sam
 ### Canonical Phone
 The single spelling an Algerian phone number is stored in — its national form, leading zero included: `0555605770`. `0555 60 57 70`, `+213555605770` and `555605770` are the same Canonical Phone; `021345678` is a landline's.
 
-It exists because a phone number is the only identity a customer has here — there is no customer record — so "the same customer" has to be decidable by comparing two strings. Every order is stored canonically at the moment it is placed, and the number handed to the courier is the same one, so what was dialled and what was matched can never disagree.
+It exists because a phone number is the only identity an online buyer has here — an order names no Customer record — so "the same customer" has to be decidable by comparing two strings. Every order is stored canonically at the moment it is placed, and the number handed to the courier is the same one, so what was dialled and what was matched can never disagree.
 
 Malformed numbers are canonicalised, never repaired: a number with too few digits keeps its own identity rather than being rounded into a valid-looking one that would attach one customer's history to another.
 
@@ -204,6 +204,34 @@ An intentional, out-of-band status change initiated by an administrator in the a
 
 ### Degraded Courier Cancellation
 The cancellation of an order where the courier's cancellation API is invoked, but if the parcel is already missing or deleted on the courier side (e.g. 404 Not Found), local cancellation and stock restoration proceed normally rather than failing. Prevents orders from becoming indefinitely stuck when parcels were already purged on external provider systems.
+
+## Shop Counter
+
+### Till Sale
+One sale rung up at the shop's till: a basket of one or more Sale Lines, one total and one receipt, paid in cash, on credit, or part of each. It is not an order — an order is a courier parcel, identified by its tracking number — and the pieces it takes out of stock are sold as its own, not as an order's. A rung-up Till Sale never changes: a mistake is a Voided Sale rung up again. The one-piece store sales made before the till existed are Till Sales too: one line each, with no price.
+
+A Till Sale is identified by its **Sale Number** — its place in the order its shop day's sales were rung up, read with that day's date ("sale 12 of 30/11/2026"). A number is never reused within its day; a Voided Sale keeps its own.
+_Avoid_: store sale (the pre-till one-piece sale), order, ticket (the printed receipt, not the sale), transaction
+
+### Sale Line
+One size on a Till Sale and how many Pieces of it, carrying its **List Price** — the resolved price at the moment of sale (ADR-0002), frozen there — beside the **Charged Price** actually asked. Anyone at the till may change the Charged Price; the List Price never moves, so every discount stays visible.
+_Avoid_: item, row
+
+### Basket Discount
+An amount taken off a Till Sale's total on top of any line's price change — "both for 14 000". A Till Sale's total is its Charged Prices summed, minus its Basket Discount.
+_Avoid_: remise (in the code and screens), rebate
+
+### Credit Part
+The share of a Till Sale's total the buyer takes away without paying, owed from that moment by the sale's Customer; the rest is paid in cash. A Till Sale with a Credit Part must name its Customer. Cash and credit are the only ways a Till Sale is paid — the till takes no card or transfer.
+_Avoid_: unpaid, balance (a Customer's whole debt, not one sale's share of it)
+
+### Customer
+A person the shop keeps a record of, picked or added at the till: optional on a Till Sale paid wholly in cash, required on one with a Credit Part. Someone who owes the shop money is a Customer with a debt, not a different kind of record. An online order names no Customer — its buyer is known only by Canonical Phone.
+_Avoid_: client, credit client (as a separate record), Borrower (holds stock without buying it)
+
+### Voided Sale
+A Till Sale undone at the counter on the shop day it was made: it stays on record marked Voided, keeps its Sale Number, and every piece goes back to stock — and its Credit Part, if any, is no longer owed. After that day, a piece handed back is a counter return, not a void.
+_Avoid_: deleted sale, cancelled (Cancel is an order status), refund
 
 ## Access
 
