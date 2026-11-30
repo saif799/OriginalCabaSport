@@ -1,0 +1,31 @@
+# ADR 0015: Employees sign in by PIN to the pages the Owner ticks
+
+## Status
+Accepted. Decided with the owner in [Employee access: a till-only login](https://github.com/saif799/OriginalCabaSport/issues/28) (wayfinder map #23). **Supersedes [ADR-0005](0005-admin-auth-is-a-single-password-signed-cookie.md)** where it says there is one user, no user table and no roles. Its two enforcement layers, the default-closed allowlist, the per-method Public API Surface and the two-credential `/api/status` all still hold.
+
+## Context
+ADR-0005 was written for one person. The shop now has a till worked by the owner and 2–3 employees, and the owner wants every sale, void, cash closing and repayment to say who did it (Till Sale, ADR-0014). The obvious shape was a separate till app, `/till`, behind a till-only login, with `/admin` left as the owner's. The owner turned that down. The till shares most of what `/admin` already does, and "admin" was only ever the name of the one person's dashboard. So there is one dashboard, and the owner decides, per person, which of its pages they open.
+
+## Decision
+- **People.** The **Owner**, plus **Employees** the owner adds by name in Settings. An Employee is disabled, never deleted, so past records keep their name.
+- **PIN.** Each person has their own 6-digit **PIN**, unique across everyone, and the PIN alone signs them in (no name to pick). It works from any browser. Wrong attempts are not limited. The owner keeps the admin password: it opens every page for 30 days, as before. The Owner's own PIN opens **only the Till**, recorded as Owner. That way a shared shop PC left signed in never carries Settings.
+- **Page Access.** One switch per dashboard page per Employee. A ticked page brings everything on it, including every action and the API calls behind them. There is no view-only level and no per-action switch. **Settings and Analytics can never be ticked.** Any page or API route not tied to a tickable page belongs to the Owner. That keeps ADR-0005's default-closed rule: a new route is Owner-only until someone ties it to a page. A new Employee starts with the Till alone. The sidebar shows only the pages a person has. Any other URL or API call answers "not allowed".
+- **The Till is a page of `/admin`.** Ticking it gives selling at any price and discount (ADR-0014), voiding any of the day's sales, selling on credit and adding Customers, taking repayments, closing the drawer (the expected total is shown before the count), printing labels, looking up any item's sizes, counts and price, and seeing all of today's sales by everyone.
+- **Sessions.** A PIN session ends at logout or at midnight Algeria time, whichever comes first. Disabling an Employee or changing their Page Access takes effect on their next action, in every browser. So the server checks the person's current state on every request, and a signed cookie alone is no longer the whole answer.
+- **Records name who did it.** Each Till Sale names its **Seller**. A void names who voided it, a cash closing who closed it, a repayment who took it. Every Stock Movement names who made it (see the note on ADR-0010). Price edits, order edits and settings changes keep no name: there is no activity log. In `/admin` the Owner sees the names on these records and can filter Till Sales by Seller. There is no per-person report.
+
+## Considered Options
+- **A separate `/till` with its own layout, its own login and `/api/till/*`.** The owner chose it first, then reversed it: the till would duplicate pages `/admin` already has. Gating a separate tree is simpler. Gating per page means every `/admin` page and API route has to be tied to a page, and a route tied wrongly opens it to the wrong person.
+- **Fixed roles (Owner / Employee with a set list of pages).** Rejected because the owner wants to decide per person.
+- **View-only or edit per page, or separate switches inside the Till for void, credit and the drawer.** Rejected as twice the switches and a check on every button, for a 2–3 person shop.
+- **One shared till PIN** (says nothing about who did what) and **tap your name, no PIN** (trust only). Both rejected.
+- **A Till Device the owner enrolls, with PINs that work only there.** Offered so a short PIN is never the only lock on the open internet. The owner chose PINs from any browser instead.
+- **Name + PIN + lockout after 5 wrong tries, and later throttling after 10 wrong tries per address.** Each was offered twice, the second time once a PIN could open Orders (customer names, phones, addresses). Each time the owner chose 6 digits with no limit.
+- **A blind cash count** (the employee enters the count without seeing the expected total). Rejected: the expected total is shown first.
+
+## Consequences
+- **An accepted risk: a PIN can be guessed by brute force.** A script that finds `/admin/login` can work through the 6-digit space in hours, not years, and gets whatever that Employee's pages give. `@upstash/redis` is already a dependency if a limit is ever wanted (ADR-0005 noted the same). The Owner's PIN reaching only the Till caps the worst case below Settings and Analytics.
+- **ADR-0005's stateless session no longer holds alone.** "Next click" disabling, and Page Access that changes under a live session, need the person's current row on the server. The proxy can still check the signature and the Owner/Employee split at the edge. The guards (`requireAdmin()` / `requireAdminPage()` and their successors) look the person up. ADR-0005 rejected a session table to avoid "a Neon round trip on every request to track exactly one user". That reason no longer applies, but no session table is decided here.
+- **`lib/auth/protected.ts` grows from "public or admin" to "public, Owner-only, or tied to page X"**, still per path *and* method, still closed by default. An API route used by two pages (stock lookup from both the Till and Products) is open to anyone who has either. `tests/auth/proxyGate.test.ts` keeps its matcher replay and gains Employee cases.
+- **"Admin Session" is no longer one thing.** The glossary now has Owner, Employee, PIN, Page Access, Session and Seller. The `/admin` URL keeps its name.
+- Cost price and the rest of the money area are not decided here. Whether they ride on an existing page (and so become grantable) or stay Owner-only belongs to those tickets.

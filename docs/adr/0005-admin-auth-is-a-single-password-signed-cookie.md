@@ -1,7 +1,7 @@
 # ADR 0005: Admin Auth Is a Single Password and a Signed Cookie
 
 ## Status
-Accepted
+Superseded in part by [ADR-0015](0015-employees-sign-in-by-pin-to-the-pages-the-owner-ticks.md) (2026-11-30). There is no longer one user: the Owner adds Employees who sign in by PIN to the pages the Owner ticks. The two enforcement layers, the default-closed allowlist, the per-method Public API Surface and `/api/status`'s two credentials below still stand.
 
 ## Context
 `/admin/*` and nearly every `/api/*` route were open to the internet. The exposure was never really the pages — it was the ~24 route handlers behind them: `POST /api/store-sales`, `DELETE /api/order`, `PATCH /api/inventory/[id]`, `POST /api/r2/presigned-url` (which hands out R2 write credentials) and all of `/api/admin/*` were unauthenticated mutations against production data. The admin layout's `robots: noindex` kept the dashboard out of search results and stopped nobody who knew the URL.

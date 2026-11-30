@@ -124,7 +124,7 @@ The units of one size-variant currently at one Borrower's location, computed liv
 Any change to Physical Quantity or Storage Location, always carrying a reason (`sale`, `borrower-sale`, `cancel`, `retour`, `echange-return`, `arrival`, `lend`, `return`, or `correction`). `echange-return` is an Échange's Returned Piece coming back once the swap is confirmed — the same effect as `retour`, attributed to the Échange rather than to the order that sold the piece. The single owner of every Stock Movement is `applyMovement` in `lib/stock/movement.ts` — see ADR-0004.
 
 ### Movement Ledger (`stock_movements`)
-The record of every Stock Movement: one row per size touched, written by `applyMovement` in the same transaction as the movement itself. The rows of one movement share a group, and that group is the **event** the owner did — one arrivage, one order, one lend. It keeps what was asked for beside what actually happened, and the Physical Quantity on either side.
+The record of every Stock Movement: one row per size touched, written by `applyMovement` in the same transaction as the movement itself. The rows of one movement share a group, and that group is the **event** someone did — one arrivage, one order, one lend. It keeps who did it (the Owner or an Employee), what was asked for beside what actually happened, and the Physical Quantity on either side. Events from before Employees existed name nobody.
 
 The ledger **records, it never decides**: no quantity is read from it. Physical Quantity and Holdings stay where they were (see ADR-0010).
 _Avoid_: audit log (it is about pieces, not about who clicked what), stock log.
@@ -207,11 +207,19 @@ The cancellation of an order where the courier's cancellation API is invoked, bu
 
 ## Shop Counter
 
+### Till
+The dashboard page where the shop's counter work is done: ringing up and voiding Till Sales, looking up any item's sizes, counts and price, taking credit repayments, closing the cash drawer and printing labels. It is one page of the dashboard like any other, given to an Employee through Page Access.
+_Avoid_: POS, caisse (in the code and screens), register
+
 ### Till Sale
 One sale rung up at the shop's till: a basket of one or more Sale Lines, one total and one receipt, paid in cash, on credit, or part of each. It is not an order — an order is a courier parcel, identified by its tracking number — and the pieces it takes out of stock are sold as its own, not as an order's. A rung-up Till Sale never changes: a mistake is a Voided Sale rung up again. The one-piece store sales made before the till existed are Till Sales too: one line each, with no price.
 
 A Till Sale is identified by its **Sale Number** — its place in the order its shop day's sales were rung up, read with that day's date ("sale 12 of 30/11/2026"). A number is never reused within its day; a Voided Sale keeps its own.
 _Avoid_: store sale (the pre-till one-piece sale), order, ticket (the printed receipt, not the sale), transaction
+
+### Seller
+Whoever rang up a Till Sale — the Owner or an Employee — named on it for good. Whoever voids it, closes the drawer or takes a repayment is named on that record the same way.
+_Avoid_: cashier, vendeur, user
 
 ### Sale Line
 One size on a Till Sale and how many Pieces of it, carrying its **List Price** — the resolved price at the moment of sale (ADR-0002), frozen there — beside the **Charged Price** actually asked. Anyone at the till may change the Charged Price; the List Price never moves, so every discount stays visible.
@@ -235,11 +243,28 @@ _Avoid_: deleted sale, cancelled (Cancel is an order status), refund
 
 ## Access
 
-### Admin Session
-The state of being the signed-in owner. There is exactly one account — the owner — so a session carries no identity, only the fact that whoever holds it proved they know the admin password, and an expiry. Ending a session in one browser does not end it in another (see ADR-0005).
+### Owner
+The one person with every access. Signed in with the admin password, the Owner reaches every page; Settings and Analytics are the Owner's alone. The Owner also has a PIN, which opens only the Till, so the shop's shared PC never carries the Owner's full access.
+_Avoid_: admin (the dashboard's name, not a person), user
+
+### Employee
+A person the Owner adds by name to work in the dashboard, signed in with their own PIN and reaching only their Page Access. Disabled, never deleted: a disabled Employee's past sales and movements keep their name.
+_Avoid_: staff, cashier, user, Borrower (holds stock, never signs in)
+
+### PIN
+Six digits that alone say who is signing in — the Owner or one Employee — so no two people share one. A PIN session ends at logout or at midnight, whichever comes first.
+_Avoid_: password (the Owner's full-access secret), code
+
+### Page Access
+The dashboard pages the Owner has ticked for one Employee. A ticked page brings everything on it, actions and the API calls behind them included; a new Employee starts with the Till alone. Settings and Analytics can never be ticked, and anything not tied to a page is the Owner's.
+_Avoid_: role, permission, rights
+
+### Session
+The state of being signed in, as someone: the Owner by password (every page), the Owner by PIN (the Till only), or an Employee by PIN (their Page Access). Disabling an Employee or changing their Page Access applies on their next action, everywhere they are signed in.
+_Avoid_: admin session (there is no longer only one kind), login
 
 ### Admin Surface
-Everything that requires an Admin Session: the `/admin` dashboard and every API route except the Public API Surface. Closed by default — a route is part of the Admin Surface unless it has been explicitly named public.
+Everything that requires a Session: the `/admin` dashboard and every API route except the Public API Surface. Closed by default — a route is part of the Admin Surface unless it has been explicitly named public, and the Owner's alone unless it belongs to a page an Employee can be given.
 
 ### Public API Surface
-The short, explicitly enumerated set of API requests a customer's browser is allowed to make without an Admin Session: submitting a checkout, looking up delivery Coverage, and the auth routes. Membership is per **request** (path *and* method), not per path — the same path can be public for one method and part of the Admin Surface for another.
+The short, explicitly enumerated set of API requests a customer's browser is allowed to make without a Session: submitting a checkout, looking up delivery Coverage, and the auth routes. Membership is per **request** (path *and* method), not per path — the same path can be public for one method and part of the Admin Surface for another.

@@ -34,3 +34,6 @@ ADR-0004 had already made `applyMovement` the single point every Stock Movement 
 
 ## Note (2026-11-30, ADR-0014)
 Store versus online is no longer only "a `sale` with no order". Shop sales become Till Sales (ADR-0014), and a Till Sale's `sale` and void `cancel` movements carry a link to it, the way an order's carry `order_id`. The pre-till `store_sales` rows become Till Sales too, so the backfill's store-sale source moves with them.
+
+## Note (2026-11-30, ADR-0015)
+A movement now records **who made it**: the Owner or an Employee. Employees sign in by PIN to the pages the Owner ticks (ADR-0015), so an arrivage, a correction or a lend may be an Employee's. Rows written before Employees existed, and every reconstructed row, name nobody. The ledger still decides nothing, so the name is a record, not a rule.
