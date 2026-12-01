@@ -241,6 +241,14 @@ _Avoid_: client, credit client (as a separate record), Borrower (holds stock wit
 A Till Sale undone at the counter on the shop day it was made: it stays on record marked Voided, keeps its Sale Number, and every piece goes back to stock — and its Credit Part, if any, is no longer owed. After that day, a piece handed back is a counter return, not a void.
 _Avoid_: deleted sale, cancelled (Cancel is an order status), refund
 
+### Product Code
+Six random digits that name one Product (a colour) at the counter, scanned from its Label or typed at the Till. A Product gets its code when it is created, and the code never changes and is never reused. It names a colour, not a size: after a scan the Till asks the size, except for a One Size item. It never leaves the shop. The Product's web link keeps its own id. See ADR-0016.
+_Avoid_: barcode (the printed bars, not the number), SKU, colour id (the Product's link id)
+
+### Label
+The sticker on every piece in the shop, whatever its Kind. It shows the store name, the Model and colour, the Product's price, and its Product Code as a barcode with the digits underneath. It carries no size, so one Label fits every size of a Product. Where one size has its own price, the Till charges that price and the sticker shows the Product's. A brand's own tag is never scanned.
+_Avoid_: tag (a brand's own tag), étiquette (in the code and screens)
+
 ## Access
 
 ### Owner
