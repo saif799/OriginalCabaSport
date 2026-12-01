@@ -1,6 +1,7 @@
 import { db, txClient, type Executor } from "@/lib/db";
 import { echangeReturns, orderItems, ordersTable, stautsGroupsTable } from "@/lib/schema";
 import { applyMovement } from "@/lib/stock/movement";
+import type { Actor } from "@/lib/auth/actor";
 import {
   CANCELED_STATUS_ID,
   RESOLVED_STATUS_IDS,
@@ -18,6 +19,8 @@ export type OverrideStatusResult =
   | { ok: false; status: number; error: string };
 
 export type OverrideStatusDeps = {
+  /** Who to name on the Stock Movements; nobody when omitted. */
+  actor?: Actor | null;
   exec?: Executor;
 };
 
@@ -104,6 +107,7 @@ export async function overrideStatus(
         await applyMovement(
           {
             reason: "cancel",
+            actor: deps.actor ?? null,
             items,
             borrowerId: order.borrowerId ?? undefined,
             orderId,
@@ -120,6 +124,7 @@ export async function overrideStatus(
         await applyMovement(
           {
             reason: "retour",
+            actor: deps.actor ?? null,
             items,
             borrowerId: order.borrowerId ?? undefined,
             orderId,

@@ -39,8 +39,8 @@ type DhdFeesResponse = {
   pickup?: DhdFeeRow[];
 };
 
-export async function POST() {
-  const denied = await requireAdmin();
+export async function POST(request: Request) {
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {

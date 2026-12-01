@@ -41,7 +41,7 @@ describe("GET /api/rebalance", () => {
     await seed("Tech Fleece Hoodie", "clothes", "M", 5);
     await seed("Jordan Cap", "accessories", "One Size", 4);
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/rebalance"));
     expect(res.status).toBe(200);
     const { give } = await res.json();
     expect(give.map((g: { modelName: string }) => g.modelName)).toEqual(["Air Force 1"]);

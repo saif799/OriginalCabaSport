@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/guard";
 import Link from "next/link";
 import { ArrowLeft, GitCompareArrows } from "lucide-react";
 import { asc } from "drizzle-orm";
@@ -43,6 +44,7 @@ export default async function ComparePage({
 }: {
   searchParams: Promise<{ models?: string; from?: string; to?: string }>;
 }) {
+  await requireAdminPage("owner");
   const sp = await searchParams;
 
   const defaultTo = toISODate(new Date());

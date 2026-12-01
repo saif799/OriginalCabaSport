@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { hasAdminSession } from "@/lib/auth/guard";
+import { getSession } from "@/lib/auth/guard";
+import { landingPath } from "@/lib/auth/pages";
 import LoginForm from "./LoginForm";
 
 /**
@@ -23,25 +24,14 @@ export default async function LoginPage({
   const { next } = await searchParams;
 
   // Already signed in: skip the form. Without this, a bookmarked /admin/login
-  // is a dead end that asks for a password you have already given.
-  if (await hasAdminSession()) redirect(safeNext(next));
+  // is a dead end that asks for a PIN you have already given. A disabled
+  // Employee's cookie resolves to nobody, so they get the form.
+  const session = await getSession();
+  if (session) redirect(landingPath(session.access, next));
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
-      <LoginForm next={safeNext(next)} />
+      <LoginForm next={next} />
     </main>
   );
-}
-
-/**
- * `next` arrives from the query string, so it is attacker-controlled: an
- * absolute URL there would turn the login page into an open redirect that
- * bounces a signed-in owner to someone else's site. Only same-origin paths
- * survive — and `//evil.com` is rejected too, since browsers read a
- * protocol-relative URL as absolute.
- */
-function safeNext(next: string | undefined): string {
-  if (!next) return "/admin";
-  if (!next.startsWith("/") || next.startsWith("//")) return "/admin";
-  return next;
 }

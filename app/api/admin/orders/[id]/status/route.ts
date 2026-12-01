@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth/guard";
+import { currentActor, requireAdmin } from "@/lib/auth/guard";
 import { overrideStatus } from "@/lib/orders/overrideStatus";
 import { getAllStatusGroups } from "@/lib/orders/status";
 import { revalidateStockPaths } from "@/lib/stock/revalidate";
@@ -11,7 +11,7 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   const { id } = await params;
@@ -51,7 +51,7 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   const { id } = await params;
@@ -63,10 +63,10 @@ export async function PATCH(
     const body = await request.json();
     const { targetStatusId } = body;
 
-    const result = await overrideStatus({
-      orderId: id,
-      targetStatusId,
-    });
+    const result = await overrideStatus(
+      { orderId: id, targetStatusId },
+      { actor: await currentActor() },
+    );
 
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status });

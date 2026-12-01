@@ -1,59 +1,85 @@
 import { NextResponse } from "next/server";
+import { claimForPin, resolveSession } from "@/lib/auth/employees";
+import { landingPath } from "@/lib/auth/pages";
 import {
   SESSION_COOKIE,
-  SESSION_TTL_SECONDS,
   createSessionToken,
+  isPin,
+  sessionTtlSeconds,
   verifyPassword,
+  type SessionClaim,
 } from "@/lib/auth/session";
 
 /**
- * POST /api/auth/login — exchange the admin password for a session cookie.
+ * POST /api/auth/login — exchange the Owner's password, or anyone's PIN, for a
+ * Session cookie (ADR-0015). Answers with where that person should land.
  *
  * Public by necessity (it is how you stop being anonymous), and the only route
- * in the app that reads ADMIN_PASSWORD.
+ * in the app that reads ADMIN_PASSWORD. Wrong attempts are not limited: an
+ * accepted risk, recorded in ADR-0015.
  */
 export async function POST(request: Request) {
-  let password: unknown;
+  let body: { password?: unknown; pin?: unknown; next?: unknown };
   try {
-    ({ password } = await request.json());
+    body = (await request.json()) ?? {};
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
+  const { password, pin, next } = body;
 
-  if (typeof password !== "string" || password.length === 0) {
+  const byPin = pin !== undefined;
+  if (byPin ? !isPin(pin) : typeof password !== "string" || !password) {
     return NextResponse.json(
-      { error: "Password is required." },
+      { error: byPin ? "A PIN is 6 digits." : "Password is required." },
       { status: 400 },
     );
   }
 
-  let ok: boolean;
+  let claim: SessionClaim | null;
   try {
-    ok = await verifyPassword(password);
+    if (isPin(pin)) {
+      claim = await claimForPin(pin);
+    } else {
+      claim = (await verifyPassword(password as string))
+        ? { kind: "owner" }
+        : null;
+    }
   } catch (error) {
-    // ADMIN_PASSWORD or AUTH_SECRET is missing. Say so in the log, but not in
-    // the response — the client has no business learning how we are configured.
-    console.error("Admin login is misconfigured:", error);
+    // ADMIN_PASSWORD or AUTH_SECRET is missing, or the database is out of
+    // reach. Say so in the log, but not in the response — the client has no
+    // business learning how we are configured.
+    console.error("Sign-in failed:", error);
     return NextResponse.json(
-      { error: "Login is not configured on this deployment." },
+      { error: "Sign-in is not working on this deployment." },
       { status: 500 },
     );
   }
 
-  if (!ok) {
-    return NextResponse.json({ error: "Incorrect password." }, { status: 401 });
+  const session = claim ? await resolveSession(claim) : null;
+  if (!claim || !session) {
+    return NextResponse.json(
+      { error: byPin ? "Incorrect PIN." : "Incorrect password." },
+      { status: 401 },
+    );
   }
 
-  const response = NextResponse.json({ ok: true });
+  const response = NextResponse.json({
+    ok: true,
+    redirect: landingPath(
+      session.access,
+      typeof next === "string" ? next : undefined,
+    ),
+  });
   response.cookies.set({
     name: SESSION_COOKIE,
-    value: await createSessionToken(),
+    value: await createSessionToken(claim),
     httpOnly: true,
     sameSite: "lax",
     // Off in dev so `pnpm dev` over plain http still works; on everywhere else.
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: SESSION_TTL_SECONDS,
+    // The cookie leaves the browser when the token inside it expires.
+    maxAge: sessionTtlSeconds(claim),
   });
   return response;
 }

@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/guard";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { borrower } from "@/lib/schema";
@@ -7,6 +8,7 @@ import AdminPage from "@/components/admin/AdminPage";
 import CreateBorrowerDialog from "@/components/CreateBorrowerDialog";
 
 export default async function BorrowersPage() {
+  await requireAdminPage("borrowers");
   const borrowers = await db
     .select({
       id: borrower.id,

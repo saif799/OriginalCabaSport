@@ -10,8 +10,8 @@ import {
 import { desc, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
-export async function GET() {
-  const denied = await requireAdmin();
+export async function GET(request: Request) {
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
@@ -55,7 +55,7 @@ export async function GET() {
 
 // Bulk dismiss: { ids: string[] } — used by "Mark product done".
 export async function DELETE(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {

@@ -8,7 +8,8 @@ import {
 import {
   SESSION_COOKIE,
   isCronRequest,
-  verifySessionToken,
+  readSessionToken,
+  type SessionClaim,
 } from "@/lib/auth/session";
 import {
   isAdminPath,
@@ -17,6 +18,14 @@ import {
   isLoginPath,
   isPublicApiRequest,
 } from "@/lib/auth/protected";
+import {
+  NOT_ALLOWED_PATH,
+  OWNER_PIN_ACCESS,
+  canOpen,
+  pagesForApi,
+  pagesForPath,
+  type PageKey,
+} from "@/lib/auth/pages";
 
 /**
  * Two jobs, in strict order: gate the admin surface, then route storefront
@@ -114,17 +123,41 @@ async function gateAdminSurface(
   }
 
   const token = request.cookies.get(SESSION_COOKIE)?.value;
-  if (await verifySessionToken(token)) return NextResponse.next();
+  const claim = await readSessionToken(token);
 
   // An API caller gets a status code it can act on; a browser gets the login
   // form, with the path it was reaching for so login can land it back there.
-  if (isApiPath(pathname)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!claim) {
+    if (isApiPath(pathname)) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const login = new URL("/admin/login", request.url);
+    login.searchParams.set("next", `${pathname}${search}`);
+    return NextResponse.redirect(login, 307);
   }
 
-  const login = new URL("/admin/login", request.url);
-  login.searchParams.set("next", `${pathname}${search}`);
-  return NextResponse.redirect(login, 307);
+  const required = isApiPath(pathname)
+    ? pagesForApi(pathname, method)
+    : pagesForPath(pathname);
+  if (pathname === NOT_ALLOWED_PATH || mayPass(claim, required)) {
+    return NextResponse.next();
+  }
+
+  if (isApiPath(pathname)) {
+    return NextResponse.json({ error: "Not allowed" }, { status: 403 });
+  }
+  return NextResponse.redirect(new URL(NOT_ALLOWED_PATH, request.url), 307);
+}
+
+/**
+ * What the token alone can settle: the Owner/Employee split (ADR-0015). Which
+ * pages an Employee holds today lives in the database, so any page some
+ * Employee could hold passes here and `lib/auth/guard.ts` decides.
+ */
+function mayPass(claim: SessionClaim, required: PageKey[]): boolean {
+  if (claim.kind === "owner") return true;
+  if (claim.kind === "owner-pin") return canOpen(OWNER_PIN_ACCESS, required);
+  return required.length > 0;
 }
 
 export const config = {

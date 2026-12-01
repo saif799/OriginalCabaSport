@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/guard";
 import Link from "next/link";
 import { ArrowLeft, GitCompareArrows } from "lucide-react";
 import AdminPage from "@/components/admin/AdminPage";
@@ -39,6 +40,7 @@ export default async function CompareMonthsPage({
 }: {
   searchParams: Promise<{ months?: string }>;
 }) {
+  await requireAdminPage("owner");
   const sp = await searchParams;
   const availableMonths = await getAvailableMonthOptions();
 

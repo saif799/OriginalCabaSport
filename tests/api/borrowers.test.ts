@@ -31,7 +31,7 @@ describe("GET /api/borrowers", () => {
     vi.mocked(requireAdmin).mockResolvedValueOnce(
       Response.json({ error: "Unauthorized" }, { status: 401 }),
     );
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/borrowers"));
     expect(res.status).toBe(401);
   });
 
@@ -41,7 +41,7 @@ describe("GET /api/borrowers", () => {
       { name: "Alice" },
     ]);
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/borrowers"));
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data).toHaveLength(2);

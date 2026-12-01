@@ -22,6 +22,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { applyMovement } from "@/lib/stock/movement";
+import type { Actor } from "@/lib/auth/actor";
 import { resolveProductPrice } from "@/lib/helpers";
 import { fetchDhdTrackingStatuses } from "@/lib/delivery/dhdTrackings";
 import type { ProviderStatus } from "@/lib/delivery/types";
@@ -432,6 +433,8 @@ export type EchangeResolution = {
 };
 
 export type ResolveEchangesDeps = {
+  /** Who to name on the Stock Movements; nobody when omitted. */
+  actor?: Actor | null;
   /** Looks Delivery Legs up by tracking. Defaults to DHD's trackings/info; tests pass a fake. */
   fetchLegStatuses?: (trackings: string[]) => Promise<ProviderStatus[]>;
   /** Defaults to `db`, with a transaction per Échange decided; tests pass a test-db handle. */
@@ -521,12 +524,14 @@ export async function resolveEchanges(
       const group = groups.find((g) => g.external_statuses.includes(status));
       if (!group) unmapped.add(status);
       if (group?.id === DELIVERED_STATUS_ID) {
-        decided = await inTransaction(deps.exec, (tx) => completeSwap(tx, echange.id, now));
+        decided = await inTransaction(deps.exec, (tx) =>
+          completeSwap(tx, echange.id, now, deps.actor ?? null),
+        );
         if (decided) resolution.delivered.push(echange.id);
       }
     } else if (now.getTime() - echange.returnLegSeenAt!.getTime() >= REFUSAL_GUARD_MS) {
       decided = await inTransaction(deps.exec, (tx) =>
-        refuse(tx, echange.id, echange.borrowerId, now),
+        refuse(tx, echange.id, echange.borrowerId, now, deps.actor ?? null),
       );
       if (decided) resolution.refused.push(echange.id);
     }
@@ -567,7 +572,12 @@ async function claim(
 }
 
 /** The swap happened: the Returned Pairs come back, to whoever sold them. */
-async function completeSwap(tx: Executor, echangeId: string, now: Date) {
+async function completeSwap(
+  tx: Executor,
+  echangeId: string,
+  now: Date,
+  actor: Actor | null,
+) {
   const e = tx as typeof db;
   if (!(await claim(e, echangeId, DELIVERED_STATUS_ID, now))) return false;
 
@@ -587,6 +597,7 @@ async function completeSwap(tx: Executor, echangeId: string, now: Date) {
     await applyMovement(
       {
         reason: "echange-return",
+        actor,
         items: returned.map((r) => ({ inventoryId: r.inventoryId, quantity: r.quantity })),
         // One Original Order per Échange, so one seller: a borrower's pair
         // goes back to their Holdings, exactly as a retour would.
@@ -605,6 +616,7 @@ async function refuse(
   echangeId: string,
   borrowerId: string | null,
   now: Date,
+  actor: Actor | null,
 ) {
   const e = tx as typeof db;
   if (!(await claim(e, echangeId, RETURNED_STATUS_ID, now))) return false;
@@ -625,6 +637,7 @@ async function refuse(
     await applyMovement(
       {
         reason: "retour",
+        actor,
         items: outgoing,
         borrowerId: borrowerId ?? undefined,
         orderId: echangeId,

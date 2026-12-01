@@ -24,7 +24,7 @@ type Params = { params: Promise<{ modelId: string }> };
  * a typo rewrites how every past order and arrival reads. That is the point.
  */
 export async function PATCH(request: Request, { params }: Params) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   const { modelId } = await params;

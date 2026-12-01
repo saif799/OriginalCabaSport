@@ -1,11 +1,15 @@
 import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 
+import { OWNER_NAME } from "@/lib/auth/actor";
+
 import { compareSizes } from "@/lib/catalog/kinds";
 import { db, type Executor } from "@/lib/db";
+import { SHOP_TZ } from "@/lib/shopTime";
 import {
   LendedShoes,
   arrivals,
   borrower,
+  employees,
   ordersTable,
   shoeInventory,
   shoeModels,
@@ -30,9 +34,6 @@ import {
 
 /** Events per page. A page is a stretch of a timeline, not a search result. */
 export const HISTORY_PAGE_SIZE = 50;
-
-/** The store runs on Algiers time; the server does not. A day filter means the shop's day. */
-export const SHOP_TZ = "Africa/Algiers";
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -95,6 +96,8 @@ export type HistoryEvent = {
   order: { id: string; statusId: string; statusName: string | null; type: number } | null;
   arrival: { id: string; reference: string | null } | null;
   note: string | null;
+  /** The name of whoever made it; null when nobody did, or nobody was recorded. */
+  madeBy: string | null;
 };
 
 const SALE_REASONS = reasonsOf(["sold"]);
@@ -153,6 +156,8 @@ export async function getMovementHistory(
       orderType: ordersTable.type,
       arrivalId: stockMovements.arrivalId,
       arrivalReference: arrivals.reference,
+      actorKind: stockMovements.actorKind,
+      employeeName: employees.name,
       // Counts events, not ledger rows: the window runs over the groups.
       total: sql<number>`count(*) over()`.mapWith(Number),
     })
@@ -164,6 +169,7 @@ export async function getMovementHistory(
     .leftJoin(ordersTable, eq(stockMovements.orderId, ordersTable.id))
     .leftJoin(stautsGroupsTable, eq(ordersTable.statusId, stautsGroupsTable.id))
     .leftJoin(arrivals, eq(stockMovements.arrivalId, arrivals.id))
+    .leftJoin(employees, eq(stockMovements.actorEmployeeId, employees.id))
     .where(
       and(
         ...ledgerFilters(filters),
@@ -172,8 +178,8 @@ export async function getMovementHistory(
           : undefined,
       ),
     )
-    // One movement carries one reason, Borrower, order and arrivage, so these
-    // only split a group by colour — they are here to be selectable.
+    // One movement carries one reason, Borrower, order, arrivage and maker, so
+    // these only split a group by colour — they are here to be selectable.
     .groupBy(
       stockMovements.groupId,
       shoes.id,
@@ -188,6 +194,9 @@ export async function getMovementHistory(
       ordersTable.type,
       stockMovements.arrivalId,
       arrivals.reference,
+      stockMovements.actorKind,
+      stockMovements.actorEmployeeId,
+      employees.name,
     )
     // Day-precision rows tie constantly; the group and colour break the tie so
     // LIMIT/OFFSET paging cannot repeat or skip an event between pages.
@@ -230,6 +239,7 @@ export async function getMovementHistory(
         ? { id: row.arrivalId, reference: row.arrivalReference }
         : null,
       note: row.note,
+      madeBy: row.actorKind === "owner" ? OWNER_NAME : row.employeeName,
     };
   });
 

@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth/guard";
+import { currentActor, requireAdmin } from "@/lib/auth/guard";
 import { db, txClient } from "@/lib/db";
 import { LendedShoes } from "@/lib/schema";
 import { applyMovement } from "@/lib/stock/movement";
@@ -12,7 +12,7 @@ type BringBackRequest = {
 };
 
 export async function POST(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
@@ -77,10 +77,12 @@ export async function POST(request: Request) {
       }
     }
 
+    const actor = await currentActor();
     await txClient().transaction(async (tx) => {
       await applyMovement(
         {
           reason: "return",
+          actor,
           items: safeItems as { inventoryId: string; quantity: number }[],
           borrowerId,
         },

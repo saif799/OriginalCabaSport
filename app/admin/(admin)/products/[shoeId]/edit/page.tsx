@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/guard";
 import { db } from "@/lib/db";
 import { shoes, shoeInventory, shoeImages, shoeModels } from "@/lib/schema";
 import { eq, asc } from "drizzle-orm";
@@ -10,6 +11,7 @@ import ProductEditClient from "./ProductEditClient";
 type Props = { params: Promise<{ shoeId: string }> };
 
 export default async function ProductEditPage({ params }: Props) {
+  await requireAdminPage("products");
   const { shoeId } = await params;
 
   const [shoe] = await db

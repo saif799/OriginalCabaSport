@@ -1,11 +1,11 @@
-import { requireAdmin } from "@/lib/auth/guard";
+import { currentActor, requireAdmin } from "@/lib/auth/guard";
 import { db, txClient } from "@/lib/db";
 import { shoeInventory } from "@/lib/schema";
 import { applyMovement } from "@/lib/stock/movement";
 import { revalidateStockPaths } from "@/lib/stock/revalidate";
 
-export async function GET() {
-  const denied = await requireAdmin();
+export async function GET(request: Request) {
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
@@ -40,7 +40,7 @@ function isCorrectedSize(item: unknown): item is CorrectedSize {
  * together and the stock history shows a single event carrying the note.
  */
 export async function PATCH(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
@@ -53,10 +53,12 @@ export async function PATCH(request: Request) {
       );
     }
 
+    const actor = await currentActor();
     const { updated } = await txClient().transaction(async (tx) => {
       const result = await applyMovement(
         {
           reason: "correction",
+          actor,
           items: items.map((item) => ({
             inventoryId: item.inventoryId,
             newQuantity: item.quantity,

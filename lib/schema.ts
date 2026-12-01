@@ -4,6 +4,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -265,6 +266,33 @@ export const arrivalItems = pgTable("arrival_items", {
 });
 
 /**
+ * Someone the Owner added to work in the dashboard (ADR-0015). Disabled, never
+ * deleted, so past records keep their name. Written only by
+ * `lib/auth/employees.ts`.
+ */
+export const employees = pgTable("employees", {
+  id: uuid().primaryKey().defaultRandom(),
+  name: varchar("name").notNull(),
+  active: boolean("active").notNull().default(true),
+  /** Page Access: keys from `GRANTABLE_PAGES` in `lib/auth/pages.ts`. */
+  pages: jsonb("pages").$type<string[]>().notNull().default([]),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/**
+ * One PIN per person, the Owner included. In one table so the database itself
+ * keeps PINs unique across everyone — the PIN alone says who is signing in.
+ */
+export const accessPins = pgTable("access_pins", {
+  /** "owner", or an `employees.id`. */
+  holder: varchar("holder").primaryKey(),
+  /** `hashPin` of the PIN; keyed on AUTH_SECRET. */
+  pinHash: varchar("pin_hash").notNull().unique(),
+});
+
+/**
  * The Movement Ledger (ADR-0010): what happened to each size, and when. One
  * row per size touched by one `applyMovement` call; `groupId` ties the rows of
  * that call back together into the single event the owner did.
@@ -307,6 +335,11 @@ export const stockMovements = pgTable(
       onDelete: "set null",
     }),
     note: varchar("note"),
+    // Who made it (ADR-0015). Both null when nobody did — a customer's
+    // checkout, the courier sync on its cron — and on every row written before
+    // Employees existed.
+    actorKind: varchar("actor_kind", { enum: ["owner", "employee"] }),
+    actorEmployeeId: uuid("actor_employee_id").references(() => employees.id),
     reconstructed: boolean("reconstructed").notNull().default(false),
     occurredAt: timestamp("occurred_at", { withTimezone: true })
       .notNull()

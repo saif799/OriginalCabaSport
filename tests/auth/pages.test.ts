@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import {
+  GRANTABLE_PAGES,
+  canOpen,
+  employeeAccess,
+  landingPath,
+  pagesForApi,
+  pagesForPath,
+} from "@/lib/auth/pages";
+
+/**
+ * The map that ties every dashboard page and API request to the Page Access
+ * that opens it (ADR-0015). Anything it does not name belongs to the Owner.
+ */
+
+describe("pagesForPath", () => {
+  it("ties a page and its sub-routes to one switch", () => {
+    expect(pagesForPath("/admin")).toEqual(["home"]);
+    expect(pagesForPath("/admin/orders")).toEqual(["orders"]);
+    expect(pagesForPath("/admin/products/AF1/edit")).toEqual(["products"]);
+    expect(pagesForPath("/admin/borrowers/abc")).toEqual(["borrowers"]);
+    expect(pagesForPath("/admin/add-shoes")).toEqual(["add-stock"]);
+  });
+
+  it("leaves Settings, Analytics and any unknown page to the Owner", () => {
+    expect(pagesForPath("/admin/settings")).toEqual([]);
+    expect(pagesForPath("/admin/analytics/compare")).toEqual([]);
+    expect(pagesForPath("/admin/something-new")).toEqual([]);
+    // A prefix is not a sub-route.
+    expect(pagesForPath("/admin/orders-export")).toEqual([]);
+  });
+});
+
+describe("pagesForApi", () => {
+  it("goes by method as well as path", () => {
+    expect(pagesForApi("/api/store-sales", "POST")).toEqual(["home"]);
+    expect(pagesForApi("/api/store-sales", "DELETE")).toEqual(["orders"]);
+    expect(pagesForApi("/api/order", "DELETE")).toEqual(["orders"]);
+    expect(pagesForApi("/api/order", "POST")).toEqual(["home", "borrowers"]);
+    expect(pagesForApi("/api/order", "GET")).toEqual([]);
+  });
+
+  it("opens a request two pages share to either of them", () => {
+    expect(pagesForApi("/api/r2/upload", "POST")).toEqual([
+      "products",
+      "collections",
+    ]);
+    expect(pagesForApi("/api/borrowers", "GET")).toEqual(["home", "rebalance"]);
+  });
+
+  it("matches a dynamic segment, and only one", () => {
+    expect(pagesForApi("/api/admin/orders/DHD-1/edit", "PATCH")).toEqual(["orders"]);
+    expect(pagesForApi("/api/borrowers/abc", "DELETE")).toEqual(["borrowers"]);
+    expect(pagesForApi("/api/borrowers/abc/more", "DELETE")).toEqual([]);
+  });
+
+  it("leaves settings, employees and anything unmapped to the Owner", () => {
+    expect(pagesForApi("/api/settings/sync/dhd", "POST")).toEqual([]);
+    expect(pagesForApi("/api/admin/employees", "POST")).toEqual([]);
+    expect(pagesForApi("/api/admin/owner-pin", "PUT")).toEqual([]);
+    expect(pagesForApi("/api/something-added-later", "GET")).toEqual([]);
+    expect(pagesForApi("/api/models", "DELETE")).toEqual([]);
+  });
+});
+
+describe("canOpen", () => {
+  it("opens everything to the Owner's password", () => {
+    expect(canOpen("all", [])).toBe(true);
+    expect(canOpen("all", ["orders"])).toBe(true);
+  });
+
+  it("opens only ticked pages to anyone else", () => {
+    expect(canOpen(["orders"], ["orders"])).toBe(true);
+    expect(canOpen(["orders"], ["home", "orders"])).toBe(true);
+    expect(canOpen(["orders"], ["home"])).toBe(false);
+    expect(canOpen(["orders"], [])).toBe(false);
+  });
+});
+
+describe("employeeAccess", () => {
+  it("never grants Settings or Analytics, whatever the row says", () => {
+    expect(employeeAccess(["orders", "settings", "analytics", "nonsense"])).toEqual([
+      "orders",
+    ]);
+  });
+
+  it("offers neither as a switch", () => {
+    const keys: string[] = GRANTABLE_PAGES.map((page) => page.key);
+    expect(keys).not.toContain("settings");
+    expect(keys).not.toContain("analytics");
+  });
+});
+
+describe("landingPath", () => {
+  it("sends the Owner where they were going, or home", () => {
+    expect(landingPath("all", undefined)).toBe("/admin");
+    expect(landingPath("all", "/admin/settings")).toBe("/admin/settings");
+  });
+
+  it("lands an Employee on their first ticked page, in sidebar order", () => {
+    expect(landingPath(["gallery", "orders"], undefined)).toBe("/admin/orders");
+  });
+
+  it("honours where they were going only when they may open it", () => {
+    expect(landingPath(["orders", "gallery"], "/admin/gallery?x=1")).toBe(
+      "/admin/gallery?x=1",
+    );
+    expect(landingPath(["orders"], "/admin/settings")).toBe("/admin/orders");
+  });
+
+  it("says so when there is no page to open", () => {
+    expect(landingPath([], "/admin")).toBe("/admin/not-allowed");
+  });
+
+  it("never leaves the dashboard", () => {
+    expect(landingPath("all", "https://evil.example")).toBe("/admin");
+    expect(landingPath("all", "//evil.example")).toBe("/admin");
+    expect(landingPath("all", "/\\evil.example")).toBe("/admin");
+    expect(landingPath("all", "/admin/login")).toBe("/admin");
+  });
+});

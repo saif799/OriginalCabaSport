@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth/guard";
+import { currentActor, requireAdmin } from "@/lib/auth/guard";
 import { db } from "@/lib/db";
 import { shoeModels } from "@/lib/schema";
 import { revalidateStockPaths } from "@/lib/stock/revalidate";
@@ -8,8 +8,8 @@ import { after } from "next/server";
 import { capiSignalsFromRequest, sendPurchaseEvent } from "@/lib/storefront/capi";
 import { getPurchaseContents } from "@/lib/storefront/purchaseContents";
 
-export async function GET() {
-  const denied = await requireAdmin();
+export async function GET(request: Request) {
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
@@ -23,7 +23,18 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const draft = (await request.json()) as OrderDraft;
-    const result = await placeOrder(draft);
+
+    // Public for the storefront checkout alone, and a customer is nobody.
+    // Anything else posted here is a dashboard order form — a Borrower's sale
+    // included, whatever source it claims — so it needs the page today
+    // (ADR-0015) and names whoever is signed in.
+    const isCheckout = draft.source === "storefront" && !draft.borrowerId;
+    if (!isCheckout) {
+      const denied = await requireAdmin(request);
+      if (denied) return denied;
+    }
+    const actor = isCheckout ? null : await currentActor();
+    const result = await placeOrder(draft, { actor });
 
     if (!result.ok) {
       return Response.json({ error: result.error }, { status: result.status });
@@ -85,7 +96,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
@@ -95,7 +106,10 @@ export async function DELETE(request: Request) {
       return Response.json({ error: "order ID is required." }, { status: 400 });
     }
 
-    const result = await cancelOrder(orderId, { force: Boolean(force) });
+    const result = await cancelOrder(orderId, {
+      force: Boolean(force),
+      actor: await currentActor(),
+    });
     if (!result.ok) {
       return Response.json({ error: result.error }, { status: result.status });
     }

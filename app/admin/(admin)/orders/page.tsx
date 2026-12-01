@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/guard";
 import { redirect } from "next/navigation";
 import { and, asc, count, desc, eq, getTableColumns, gte, ilike, lte, or, sql, type SQL } from "drizzle-orm";
 
@@ -13,6 +14,7 @@ import {
 } from "@/lib/schema";
 import { READY_TO_SHIP_STATUS_ID } from "@/lib/orders/status";
 import { canonicalPhone } from "@/lib/orders/phone";
+import { SHOP_TZ } from "@/lib/shopTime";
 import { getDeliveryRecordsByOrder } from "@/lib/orders/deliveryRecord";
 import { getEchangeLinks } from "@/lib/orders/echange";
 import { OrdersTabs } from "./OrdersTabs";
@@ -53,8 +55,6 @@ const MONTANT = sql`CAST(NULLIF(${ordersTable.montant}, '') AS NUMERIC)`;
  */
 const TOTAL = sql<number>`count(*) over()`.mapWith(Number);
 
-/** The store runs on Algiers time; the server does not. "Today" has to mean the shop's today. */
-const SHOP_TZ = "Africa/Algiers";
 const localSaleDate = sql`(${storeSales.createdAt} AT TIME ZONE ${SHOP_TZ})::date`;
 
 function escapeLikePattern(value: string): string {
@@ -82,6 +82,7 @@ export default async function OrdersPage({
 }: {
   searchParams: Promise<OrdersSearchParams>;
 }) {
+  await requireAdminPage("orders");
   const params = await searchParams;
   const tab: Tab = params.tab === "store" ? "store" : "online";
   const page = parsePage(params.page);

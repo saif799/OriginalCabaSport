@@ -23,7 +23,7 @@ import { writeImage } from "@/lib/images/transform";
  * it rather than trusting a client-supplied one.
  */
 export async function POST(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {

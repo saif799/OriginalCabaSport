@@ -11,8 +11,8 @@ type Params = { params: Promise<{ shoeId: string }> };
  * GET /api/admin/products/[shoeId]
  * Returns the shoe with its images and inventory for the admin edit page.
  */
-export async function GET(_req: Request, { params }: Params) {
-  const denied = await requireAdmin();
+export async function GET(request: Request, { params }: Params) {
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   const { shoeId } = await params;
@@ -43,7 +43,7 @@ export async function GET(_req: Request, { params }: Params) {
  * overrides, and image sort/primary flags.
  */
 export async function PATCH(request: Request, { params }: Params) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   const { shoeId } = await params;

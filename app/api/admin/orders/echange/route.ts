@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { requireAdmin } from "@/lib/auth/guard";
+import { currentActor, requireAdmin } from "@/lib/auth/guard";
 import {
   getEchangeStart,
   placeEchange,
@@ -14,7 +14,7 @@ import { revalidateStockPaths } from "@/lib/stock/revalidate";
  * what is left to exchange, and every variant in stock to send instead.
  */
 export async function GET(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   const orderId = new URL(request.url).searchParams.get("orderId");
@@ -38,12 +38,12 @@ export async function GET(request: Request) {
  * Original Order; see `placeEchange`.
  */
 export async function POST(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
     const draft = (await request.json()) as EchangeDraft;
-    const result = await placeEchange(draft);
+    const result = await placeEchange(draft, { actor: await currentActor() });
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }

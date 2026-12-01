@@ -1,12 +1,12 @@
-import { requireAdmin } from "@/lib/auth/guard";
+import { currentActor, requireAdmin } from "@/lib/auth/guard";
 import { db, txClient } from "@/lib/db";
 import { arrivalItems, arrivals } from "@/lib/schema";
 import { revalidateStockPaths } from "@/lib/stock/revalidate";
 import { ArrivalError, saveArrival } from "@/lib/arrivals/saveArrival";
 import { desc, eq, sql } from "drizzle-orm";
 
-export async function GET() {
-  const denied = await requireAdmin();
+export async function GET(request: Request) {
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
@@ -38,7 +38,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
@@ -47,10 +47,12 @@ export async function POST(request: Request) {
     // Reads included: the duplicate guard has to see the same colours the
     // inserts will sit beside. An arrivage never writes a price — that belongs
     // to the model (ADR-0002).
+    const actor = await currentActor();
     const { arrivalId, created } = await txClient().transaction((tx) =>
       saveArrival(
         { reference: body?.reference, note: body?.note, lines: body?.lines },
         tx,
+        actor,
       ),
     );
 

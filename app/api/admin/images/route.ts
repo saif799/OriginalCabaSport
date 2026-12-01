@@ -20,7 +20,7 @@ import { eq } from "drizzle-orm";
  * R2_PUBLIC_URL (r2.dev -> custom domain) never leaves stale hosts in the DB.
  */
 export async function POST(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
@@ -72,7 +72,7 @@ export async function POST(request: Request) {
  * Body: { imageId }
  */
 export async function DELETE(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {

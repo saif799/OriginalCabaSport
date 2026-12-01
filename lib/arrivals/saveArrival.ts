@@ -9,6 +9,7 @@ import {
 import { generateShortId } from "@/lib/generateId";
 import { SIZE_SCALE_LABELS, parseSize } from "@/lib/catalog/kinds";
 import { applyMovement } from "@/lib/stock/movement";
+import type { Actor } from "@/lib/auth/actor";
 import { and, eq, inArray, or } from "drizzle-orm";
 import { cleanColorName, colorKey } from "./colorKey";
 import type { ArrivalLine, CreatedColour } from "./form";
@@ -89,6 +90,8 @@ function parseLines(raw: unknown): { line: ArrivalLine; sizes: Map<string, numbe
 export async function saveArrival(
   input: ArrivalInput,
   exec: Executor,
+  /** Who to name on the Stock Movements; nobody when omitted. */
+  actor: Actor | null = null,
 ): Promise<ArrivalResult> {
   const e = exec as typeof db;
   const parsed = parseLines(input.lines);
@@ -298,7 +301,10 @@ export async function saveArrival(
 
   if (inventoryInserts.length) await e.insert(shoeInventory).values(inventoryInserts);
 
-  await applyMovement({ reason: "arrival", arrivalId, items: movementItems }, exec);
+  await applyMovement(
+    { reason: "arrival", actor, arrivalId, items: movementItems },
+    exec,
+  );
 
   await e.insert(arrivalItems).values(
     movementItems.map((item) => ({

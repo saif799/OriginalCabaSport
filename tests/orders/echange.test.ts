@@ -9,6 +9,7 @@ import {
   shoeModels,
   shoes,
   stautsGroupsTable,
+  stockMovements,
 } from "@/lib/schema";
 import { placeOrder, placeParcel, type OrderDraft } from "@/lib/orders/placeOrder";
 import { applyMovement } from "@/lib/stock/movement";
@@ -284,6 +285,23 @@ async function placedEchange() {
 }
 
 describe("resolveEchanges", () => {
+  it("names whoever pressed sync on the Stock Movement it decides", async () => {
+    const { echangeId } = await placedEchange();
+
+    await resolveEchanges([echangeId], {
+      exec: db as unknown as Executor,
+      now: T0,
+      fetchLegStatuses: legLookup([`${echangeId}-EXCH`]).fetchLegStatuses,
+      actor: { kind: "owner" },
+    });
+
+    const [row] = await db
+      .select({ actorKind: stockMovements.actorKind })
+      .from(stockMovements)
+      .where(eq(stockMovements.reason, "echange-return"));
+    expect(row.actorKind).toBe("owner");
+  });
+
   it("a delivered Delivery Leg completes the swap: the Échange is delivered and the Returned Pair is back in stock", async () => {
     const { returnedPair, outgoingPair, original, echangeId } = await placedEchange();
     const legs = legLookup([`${echangeId}-EXCH`]);
@@ -309,7 +327,7 @@ describe("resolveEchanges", () => {
     const outgoingPair = await seedVariant(3, "Black");
     const [b] = await db.insert(borrower).values({ name: "Yacine" }).returning();
     await applyMovement(
-      { reason: "lend", items: [{ inventoryId: returnedPair.id, quantity: 1 }], borrowerId: b.id },
+      { reason: "lend", actor: null, items: [{ inventoryId: returnedPair.id, quantity: 1 }], borrowerId: b.id },
       db as unknown as Executor,
     );
     const original = await deliveredOrder([returnedPair.id], { borrowerId: b.id });

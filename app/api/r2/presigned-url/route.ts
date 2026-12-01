@@ -16,7 +16,7 @@ import { ACCEPTED_UPLOAD_TYPES } from "@/lib/images/source";
  */
 
 export async function POST(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {

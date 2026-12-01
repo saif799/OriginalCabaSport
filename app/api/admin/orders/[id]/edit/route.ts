@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth/guard";
+import { currentActor, requireAdmin } from "@/lib/auth/guard";
 import {
   editOrder,
   getEditOrderStart,
@@ -11,7 +11,7 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   const { id } = await params;
@@ -34,7 +34,7 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   const { id } = await params;
@@ -44,10 +44,10 @@ export async function PATCH(
 
   try {
     const body = (await request.json()) as Omit<EditOrderDraft, "orderId">;
-    const result = await editOrder({
-      ...body,
-      orderId: id,
-    });
+    const result = await editOrder(
+      { ...body, orderId: id },
+      { actor: await currentActor() },
+    );
 
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status });

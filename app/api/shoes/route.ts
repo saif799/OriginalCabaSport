@@ -14,7 +14,7 @@ import { asc, eq } from "drizzle-orm";
  * wherever it is kept.
  */
 export async function GET(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   const modelId = new URL(request.url).searchParams.get("modelId");

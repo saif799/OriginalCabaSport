@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/guard";
 import Listings from "@/components/Listings";
 import AdminPage from "@/components/admin/AdminPage";
 import { db } from "@/lib/db";
@@ -41,6 +42,7 @@ export type GroupedProduct = {
 };
 
 export default async function InventoryPage() {
+  await requireAdminPage("home");
   await connection();
 
   const products = await db

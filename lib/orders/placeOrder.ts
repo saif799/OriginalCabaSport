@@ -1,6 +1,7 @@
 import { db, txClient, type Executor } from "@/lib/db";
 import { LendedShoes, orderItems, ordersTable, shoeInventory } from "@/lib/schema";
 import { MovementRefused, applyMovement } from "@/lib/stock/movement";
+import type { Actor } from "@/lib/auth/actor";
 import { getProvider, type DeliveryProvider, type DeliveryProviderName } from "@/lib/delivery";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { canonicalPhone } from "@/lib/orders/phone";
@@ -54,6 +55,8 @@ export type PlaceOrderResult =
   | { ok: false; status: number; error: string };
 
 export type PlaceOrderDeps = {
+  /** Who to name on the Stock Movements; nobody when omitted. */
+  actor?: Actor | null;
   /** Reaches the courier. Defaults to the normal lookup by `draft.provider`; tests pass a fake. */
   provider?: DeliveryProvider;
   /** Defaults to opening its own `txClient().transaction()`; tests pass a test-db handle. */
@@ -289,6 +292,7 @@ export async function placeParcel(
     await applyMovement(
       {
         reason: borrowerId ? "borrower-sale" : "sale",
+        actor: deps.actor ?? null,
         items,
         borrowerId: borrowerId ?? undefined,
         orderId: tracking,

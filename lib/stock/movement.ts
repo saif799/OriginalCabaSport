@@ -1,3 +1,4 @@
+import type { Actor } from "@/lib/auth/actor";
 import { db, txClient, type Executor } from "@/lib/db";
 import {
   LendedShoes,
@@ -43,8 +44,15 @@ type ArrivalItem = QuantityItem & {
 };
 type CorrectionItem = { inventoryId: string; newQuantity: number };
 
-export type MovementInput =
-  | {
+/**
+ * Who made the movement, for the ledger (ADR-0015). Required, so that a caller
+ * cannot forget; null when nobody did — a customer's checkout, the courier
+ * sync running on its cron.
+ */
+export type MovedBy = { actor: Actor | null };
+
+export type MovementInput = MovedBy &
+  ({
       reason: Exclude<MovementReason, "arrival">;
       items: QuantityItem[];
       borrowerId?: string;
@@ -62,7 +70,7 @@ export type MovementInput =
       items: CorrectionItem[];
       /** Why the count was changed, in the owner's words. */
       note?: string;
-    };
+    });
 
 export type MovementResult = {
   updated: { inventoryId: string; quantity: number }[];
@@ -180,7 +188,13 @@ async function runMovement(
   // timestamp is minted here rather than left to the column default so every
   // row of the event carries the same instant whether or not the caller
   // wrapped it in a transaction.
-  const event = { groupId: crypto.randomUUID(), occurredAt: new Date() };
+  const event = {
+    groupId: crypto.randomUUID(),
+    occurredAt: new Date(),
+    actorKind: input.actor?.kind ?? null,
+    actorEmployeeId:
+      input.actor?.kind === "employee" ? input.actor.employeeId : null,
+  };
 
   if (input.reason === "correction") {
     const note = input.note?.trim() || null;

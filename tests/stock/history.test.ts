@@ -10,7 +10,12 @@ import {
   stautsGroupsTable,
   stockMovements,
 } from "@/lib/schema";
-import { applyMovement, type MovementInput } from "@/lib/stock/movement";
+import {
+  applyMovement,
+  type MovedBy,
+  type MovementInput,
+} from "@/lib/stock/movement";
+import { addEmployee, updateEmployee } from "@/lib/auth/employees";
 import {
   getHistorySummary,
   getMovementHistory,
@@ -67,8 +72,16 @@ async function seedOrder(
   });
 }
 
-function move(input: MovementInput) {
-  return applyMovement(input, db as unknown as Executor);
+/** A movement as these tests write one: nobody made it unless they say who. */
+type Unnamed<T = MovementInput> = T extends unknown
+  ? Omit<T, "actor"> & Partial<MovedBy>
+  : never;
+
+function move(input: Unnamed) {
+  return applyMovement(
+    { actor: null, ...input } as MovementInput,
+    db as unknown as Executor,
+  );
 }
 
 function history(filters: HistoryFilters) {
@@ -80,7 +93,7 @@ function summary(filters: HistoryFilters) {
 }
 
 /** Moves every row of one movement to a fixed instant, so date filters have something to bite on. */
-async function datedMove(input: MovementInput, at: string) {
+async function datedMove(input: Unnamed, at: string) {
   await move(input);
   const [last] = await db
     .select({ groupId: stockMovements.groupId })
@@ -98,6 +111,29 @@ beforeEach(async () => {
 });
 
 describe("getMovementHistory", () => {
+  it("names who made each event, keeping a disabled Employee's name", async () => {
+    process.env.AUTH_SECRET = "test-secret";
+    const exec = db as unknown as Executor;
+    const white = await seedShoe("White", ["38"]);
+    const { id } = await addEmployee({ name: "Amine", pin: "111111" }, exec);
+    const one = [{ inventoryId: white.inv("38"), quantity: 1 }];
+
+    await datedMove({ reason: "sale", items: one }, "2026-03-01T10:00:00Z");
+    await datedMove(
+      { reason: "sale", items: one, actor: { kind: "owner" } },
+      "2026-03-02T10:00:00Z",
+    );
+    await datedMove(
+      { reason: "sale", items: one, actor: { kind: "employee", employeeId: id } },
+      "2026-03-03T10:00:00Z",
+    );
+    await updateEmployee(id, { active: false }, exec);
+
+    const { events } = await history({ shoeIds: [white.shoeId] });
+
+    expect(events.map((event) => event.madeBy)).toEqual(["Amine", "Owner", null]);
+  });
+
   it("shows one event per movement per colour, its sizes gathered in size order", async () => {
     const white = await seedShoe("White", ["38", "39", "40.5"]);
 

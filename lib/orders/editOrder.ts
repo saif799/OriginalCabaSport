@@ -1,6 +1,7 @@
 import { db, txClient, type Executor } from "@/lib/db";
 import { orderItems, ordersTable, shoeInventory, shoeModels, shoes } from "@/lib/schema";
 import { applyMovement } from "@/lib/stock/movement";
+import type { Actor } from "@/lib/auth/actor";
 import { getProvider, type DeliveryProvider } from "@/lib/delivery";
 import { asc, eq, gt, inArray } from "drizzle-orm";
 import { canonicalPhone } from "@/lib/orders/phone";
@@ -177,6 +178,8 @@ export type EditOrderResult =
   | { ok: false; status: number; error: string };
 
 export type EditOrderDeps = {
+  /** Who to name on the Stock Movements; nobody when omitted. */
+  actor?: Actor | null;
   provider?: DeliveryProvider;
   exec?: Executor;
 };
@@ -389,6 +392,7 @@ export async function editOrder(
         await applyMovement(
           {
             reason: "cancel",
+            actor: deps.actor ?? null,
             items: oldItems,
             orderId,
           },
@@ -410,6 +414,7 @@ export async function editOrder(
       await applyMovement(
         {
           reason: "sale",
+          actor: deps.actor ?? null,
           items: newItems,
           orderId,
         },

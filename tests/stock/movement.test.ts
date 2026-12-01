@@ -12,7 +12,13 @@ import {
   stautsGroupsTable,
   stockMovements,
 } from "@/lib/schema";
-import { MovementRefused, applyMovement, type MovementInput } from "@/lib/stock/movement";
+import {
+  MovementRefused,
+  applyMovement,
+  type MovedBy,
+  type MovementInput,
+} from "@/lib/stock/movement";
+import { addEmployee } from "@/lib/auth/employees";
 import { DEFAULT_SCALE, type Kind } from "@/lib/catalog/kinds";
 import { createTestDb, type TestDb } from "../testDb";
 import type { Executor } from "@/lib/db";
@@ -45,8 +51,16 @@ async function seedStatus() {
   return status;
 }
 
-async function move(input: MovementInput) {
-  return applyMovement(input, db as unknown as Executor);
+/** A movement as these tests write one: nobody made it unless they say who. */
+type Unnamed<T = MovementInput> = T extends unknown
+  ? Omit<T, "actor"> & Partial<MovedBy>
+  : never;
+
+async function move(input: Unnamed) {
+  return applyMovement(
+    { actor: null, ...input } as MovementInput,
+    db as unknown as Executor,
+  );
 }
 
 async function notifierDirection(inventoryId: string) {
@@ -313,6 +327,30 @@ describe("applyMovement: Movement Ledger", () => {
         quantityAfter: 3,
         reconstructed: false,
       },
+    ]);
+  });
+
+  it("names who made each movement, a correction included", async () => {
+    process.env.AUTH_SECRET = "test-secret";
+    const inv = await seedVariant(5);
+    const { id } = await addEmployee(
+      { name: "Amine", pin: "111111" },
+      db as unknown as Executor,
+    );
+    const one = [{ inventoryId: inv.id, quantity: 1 }];
+
+    await move({ reason: "sale", items: one });
+    await move({ reason: "sale", items: one, actor: { kind: "owner" } });
+    await move({
+      reason: "correction",
+      items: [{ inventoryId: inv.id, newQuantity: 9 }],
+      actor: { kind: "employee", employeeId: id },
+    });
+
+    expect(await ledger()).toMatchObject([
+      { reason: "sale", actorKind: null, actorEmployeeId: null },
+      { reason: "sale", actorKind: "owner", actorEmployeeId: null },
+      { reason: "correction", actorKind: "employee", actorEmployeeId: id },
     ]);
   });
 

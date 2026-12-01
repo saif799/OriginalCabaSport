@@ -115,7 +115,7 @@ describe("placeOrder: borrower holdings", () => {
   it("rejects a borrower-placed order when the borrower doesn't hold enough of a variant", async () => {
     const inv = await seedVariant(5);
     const b = await seedBorrower();
-    await move({ reason: "lend", items: [{ inventoryId: inv.id, quantity: 1 }], borrowerId: b.id });
+    await move({ reason: "lend", actor: null, items: [{ inventoryId: inv.id, quantity: 1 }], borrowerId: b.id });
 
     const result = await placeOrder(
       draftFor(inv, { borrowerId: b.id, selectedSizeShoeId: [inv.id, inv.id] }),
@@ -187,7 +187,7 @@ describe("placeOrder: happy path", () => {
   it("a borrower-placed order drops Physical Quantity and that borrower's Holdings together", async () => {
     const inv = await seedVariant(5);
     const b = await seedBorrower();
-    await move({ reason: "lend", items: [{ inventoryId: inv.id, quantity: 3 }], borrowerId: b.id });
+    await move({ reason: "lend", actor: null, items: [{ inventoryId: inv.id, quantity: 3 }], borrowerId: b.id });
 
     const provider = fakeProvider({ createOrder: async () => ({ tracking: "TRACK-B" }) });
     const result = await placeOrder(draftFor(inv, { borrowerId: b.id }), {

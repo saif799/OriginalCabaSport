@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/guard";
 import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -15,6 +16,7 @@ export default async function CollectionEditPage({
 }: {
   params: Promise<{ collectionId: string }>;
 }) {
+  await requireAdminPage("collections");
   const { collectionId } = await params;
   // Postgres raises on a malformed uuid, which would surface as a 500 rather
   // than the 404 a bad URL deserves.

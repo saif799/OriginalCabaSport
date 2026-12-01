@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/guard";
 import { asc } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { storefrontCollections, storefrontCollectionItems } from "@/lib/schema";
@@ -7,6 +8,7 @@ import type { CollectionSummary } from "./types";
 export const dynamic = "force-dynamic";
 
 export default async function CollectionsAdminPage() {
+  await requireAdminPage("collections");
   const [collections, items] = await Promise.all([
     db.select().from(storefrontCollections).orderBy(asc(storefrontCollections.sortOrder)),
     db

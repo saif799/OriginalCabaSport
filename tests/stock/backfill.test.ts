@@ -471,9 +471,9 @@ describe("backfillStockMovements", () => {
     await backfillStockMovements({ apply: true }, exec());
 
     // The ledger goes live: a sale and a lend recorded as they happen.
-    await applyMovement({ reason: "sale", items: [{ inventoryId: size.id, quantity: 1 }] }, exec());
+    await applyMovement({ reason: "sale", actor: null, items: [{ inventoryId: size.id, quantity: 1 }] }, exec());
     await applyMovement(
-      { reason: "lend", items: [{ inventoryId: size.id, quantity: 2 }], borrowerId: yacine.id },
+      { reason: "lend", actor: null, items: [{ inventoryId: size.id, quantity: 2 }], borrowerId: yacine.id },
       exec(),
     );
 

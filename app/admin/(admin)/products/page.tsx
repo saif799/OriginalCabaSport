@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/guard";
 import { db } from "@/lib/db";
 import { shoeModels, shoes, shoeInventory, shoeImages } from "@/lib/schema";
 import { resolveProductPrice } from "@/lib/helpers";
@@ -8,6 +9,7 @@ import type { ModelRow, VariantRow } from "./types";
 export const dynamic = "force-dynamic";
 
 export default async function ProductsAdminPage() {
+  await requireAdminPage("products");
   const [models, shoeRows, inventoryRows, imageRows] = await Promise.all([
     db.select().from(shoeModels),
     db.select().from(shoes),

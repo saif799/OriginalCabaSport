@@ -9,7 +9,8 @@ import {
   movesLocationOnly,
   type EventFamily,
 } from "@/lib/stock/eventFamily";
-import { SHOP_TZ, type HistoryEvent, type HistorySize } from "@/lib/stock/history";
+import type { HistoryEvent, HistorySize } from "@/lib/stock/history";
+import { SHOP_TZ } from "@/lib/shopTime";
 import { statusBadgeClass } from "@/lib/orders/status";
 import { ALL_STATUSES } from "@/app/admin/(admin)/orders/params";
 
@@ -143,6 +144,11 @@ function TimelineRow({ event }: { event: HistoryEvent }) {
             {event.reconstructed && (
               <span className="text-xs italic text-muted-foreground">
                 reconstructed
+              </span>
+            )}
+            {event.madeBy && (
+              <span className="text-xs text-muted-foreground">
+                by {event.madeBy}
               </span>
             )}
             <SourceLink event={event} />

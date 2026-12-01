@@ -18,8 +18,8 @@ import {
  */
 
 /** GET — the saved template, or the shipped default if it was never edited. */
-export async function GET() {
-  const denied = await requireAdmin();
+export async function GET(request: Request) {
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
@@ -41,7 +41,7 @@ export async function GET() {
  * the fallback only applies to a row that does not exist.
  */
 export async function PUT(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {

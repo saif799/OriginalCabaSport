@@ -14,7 +14,7 @@ import {
   resolveEchanges,
   takesStatusFromOwnTracking,
 } from "@/lib/orders/echange";
-import { hasAdminSession } from "@/lib/auth/guard";
+import { currentActor, requireAdmin } from "@/lib/auth/guard";
 import { isCronRequest } from "@/lib/auth/session";
 
 /**
@@ -28,11 +28,16 @@ import { isCronRequest } from "@/lib/auth/session";
  * leaving it open was never really "just a read".
  */
 export async function GET(request: Request) {
-  if (!isCronRequest(request) && !(await hasAdminSession())) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const isCron = isCronRequest(request);
+  if (!isCron) {
+    const denied = await requireAdmin(request);
+    if (denied) return denied;
   }
 
   try {
+    // The cron is nobody; the sync button names whoever pressed it.
+    const actor = isCron ? null : await currentActor();
+
     // Group our order ids by provider so each provider syncs only its own
     // parcels. Undecided Échanges count as in flight: resolveEchanges can only
     // decide one once its Return Leg has been seen returning, even if that
@@ -161,6 +166,7 @@ export async function GET(request: Request) {
           await applyMovement(
             {
               reason: "retour",
+              actor,
               items,
               borrowerId: order.borrowerId ?? undefined,
               orderId: order.orderId,
@@ -194,7 +200,9 @@ export async function GET(request: Request) {
       }),
     );
 
-    const echanges = await resolveEchanges(groupedStatuses["retour"] ?? []);
+    const echanges = await resolveEchanges(groupedStatuses["retour"] ?? [], {
+      actor,
+    });
     const echangesDecided = echanges.delivered.length + echanges.refused.length;
 
     revalidateStockPaths();

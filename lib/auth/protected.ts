@@ -1,5 +1,6 @@
 /**
- * Which paths the admin session gates, and which stay open.
+ * Which paths need a Session, and which stay open. What a Session may then open
+ * is the other half, in `pages.ts` (ADR-0015).
  *
  * Runtime-neutral (no `next/headers`, no Node built-ins) so `proxy.ts` on the
  * Edge and the route handlers on Node share one answer. Keeping the allowlist
@@ -29,7 +30,8 @@ export function isLoginPath(pathname: string): boolean {
  * because storefront pages read the database directly — only the checkout
  * form talks to the API at all.
  *
- *   POST /api/order      the checkout submission itself.
+ *   POST /api/order      the checkout submission itself. The route guards any
+ *                        other order posted here (the dashboard's forms).
  *   GET  /api/coverage   wilaya/commune/tarif lookup as the customer types.
  *
  * Method matters: /api/order also exports an admin-only GET and DELETE, so a

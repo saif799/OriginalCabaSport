@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth/guard";
+import { currentActor, requireAdmin } from "@/lib/auth/guard";
 import { db, txClient } from "@/lib/db";
 import { storeSales } from "@/lib/schema";
 import { applyMovement } from "@/lib/stock/movement";
@@ -6,7 +6,7 @@ import { revalidateStockPaths } from "@/lib/stock/revalidate";
 import { eq } from "drizzle-orm";
 
 export async function POST(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
@@ -16,9 +16,10 @@ export async function POST(request: Request) {
       return Response.json({ error: "Invalid inventory id" }, { status: 400 });
     }
 
+    const actor = await currentActor();
     const updated = await txClient().transaction(async (tx) => {
       const { updated } = await applyMovement(
-        { reason: "sale", items: [{ inventoryId, quantity: 1 }] },
+        { reason: "sale", actor, items: [{ inventoryId, quantity: 1 }] },
         tx,
       );
 
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
 
 // Revert a store sale: the unit comes back to stock and the gallery re-syncs.
 export async function DELETE(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
@@ -64,9 +65,14 @@ export async function DELETE(request: Request) {
       return Response.json({ error: "Sale not found" }, { status: 404 });
     }
 
+    const actor = await currentActor();
     await txClient().transaction(async (tx) => {
       await applyMovement(
-        { reason: "cancel", items: [{ inventoryId: sale.inventoryId, quantity: 1 }] },
+        {
+          reason: "cancel",
+          actor,
+          items: [{ inventoryId: sale.inventoryId, quantity: 1 }],
+        },
         tx,
       );
       await tx.delete(storeSales).where(eq(storeSales.id, id));

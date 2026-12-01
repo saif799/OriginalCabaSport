@@ -18,7 +18,6 @@ import {
   Users,
 } from "lucide-react";
 
-import LogoutButton from "@/components/LogoutButton";
 import {
   Sidebar,
   SidebarContent,
@@ -32,6 +31,12 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+import {
+  canOpen,
+  landingPath,
+  pagesForPath,
+  type Access,
+} from "@/lib/auth/pages";
 
 type NavItem = { href: string; label: string; icon: typeof Home };
 type NavGroup = { label: string; items: NavItem[] };
@@ -41,7 +46,8 @@ const homeLink: NavItem = { href: "/admin", label: "Home", icon: Home };
 
 /**
  * The admin route list. Every href must resolve to a real directory under
- * app/admin/(admin)/ — this is the only inventory of the dashboard's pages.
+ * app/admin/(admin)/. A new page also needs its entry in `lib/auth/pages.ts`,
+ * or it is the Owner's alone.
  *
  * "Arrivages" keeps its French label on purpose: it is the domain term in
  * CONTEXT.md, not an untranslated string.
@@ -93,8 +99,13 @@ function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function AdminSidebar() {
+/** `access` hides every page this person cannot open; the guards refuse it. */
+export function AdminSidebar({ access }: { access: Access }) {
   const pathname = usePathname() ?? "";
+  const shown = ({ href }: NavItem) => canOpen(access, pagesForPath(href));
+  const groups = navGroups
+    .map((group) => ({ ...group, items: group.items.filter(shown) }))
+    .filter((group) => group.items.length > 0);
 
   return (
     <Sidebar collapsible="icon">
@@ -102,7 +113,7 @@ export function AdminSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <Link href="/admin">
+              <Link href={landingPath(access, null)}>
                 <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                   <span className="text-xs font-medium">OCS</span>
                 </div>
@@ -119,26 +130,28 @@ export function AdminSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  tooltip={homeLink.label}
-                  isActive={isActive(pathname, homeLink.href)}
-                >
-                  <Link href={homeLink.href}>
-                    <homeLink.icon />
-                    <span>{homeLink.label}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {shown(homeLink) && (
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    tooltip={homeLink.label}
+                    isActive={isActive(pathname, homeLink.href)}
+                  >
+                    <Link href={homeLink.href}>
+                      <homeLink.icon />
+                      <span>{homeLink.label}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
 
-        {navGroups.map((group) => (
+        {groups.map((group) => (
           <SidebarGroup key={group.label}>
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>
@@ -175,9 +188,6 @@ export function AdminSidebar() {
                 <span>View storefront</span>
               </a>
             </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <LogoutButton className="w-full justify-start" />
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>

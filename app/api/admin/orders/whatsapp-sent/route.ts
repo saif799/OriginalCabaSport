@@ -22,7 +22,7 @@ import { ordersTable } from "@/lib/schema";
  * button stays available regardless, so a stale badge costs nothing.
  */
 export async function POST(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {

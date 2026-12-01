@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/guard";
 import Listings from "@/components/Listings";
 import { db } from "@/lib/db";
 import { primaryImageByShoeId } from "@/lib/images";
@@ -22,6 +23,7 @@ export default async function BorrowerDetailPage({
 }: {
   params: Promise<{ lenderId: string }>;
 }) {
+  await requireAdminPage("borrowers");
   const { lenderId } = await params;
   await connection();
 

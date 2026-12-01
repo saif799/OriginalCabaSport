@@ -1,6 +1,7 @@
 import { db, txClient, type Executor } from "@/lib/db";
 import { echangeReturns, orderItems, ordersTable } from "@/lib/schema";
 import { applyMovement } from "@/lib/stock/movement";
+import type { Actor } from "@/lib/auth/actor";
 import { getProvider, type DeliveryProvider } from "@/lib/delivery";
 import { CANCELED_STATUS_ID, READY_TO_SHIP_STATUS_ID } from "@/lib/orders/status";
 import { ECHANGE_TYPE } from "@/lib/orders/orderType";
@@ -11,6 +12,8 @@ export type CancelOrderResult =
   | { ok: false; status: number; error: string };
 
 export type CancelOrderDeps = {
+  /** Who to name on the Stock Movements; nobody when omitted. */
+  actor?: Actor | null;
   /** Reaches the courier. Defaults to the order's own provider; tests pass a fake. */
   provider?: DeliveryProvider;
   /** Defaults to opening its own `txClient().transaction()`; tests pass a test-db handle. */
@@ -97,6 +100,7 @@ export async function cancelOrder(
     await applyMovement(
       {
         reason: "cancel",
+        actor: deps.actor ?? null,
         items,
         borrowerId: order.borrowerId ?? undefined,
         orderId,

@@ -14,7 +14,7 @@ type Params = { params: Promise<{ collectionId: string }> };
  * (already in the desired display order).
  */
 export async function PUT(request: Request, { params }: Params) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   const { collectionId } = await params;

@@ -5,8 +5,8 @@ import { classifyNewModel } from "@/lib/catalog/kinds";
 import { asc, ilike } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
-export async function GET() {
-  const denied = await requireAdmin();
+export async function GET(request: Request) {
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
@@ -24,7 +24,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {

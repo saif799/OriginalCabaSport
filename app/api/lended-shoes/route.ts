@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth/guard";
+import { currentActor, requireAdmin } from "@/lib/auth/guard";
 import { db, txClient } from "@/lib/db";
 import { LendedShoes, borrower, shoeInventory } from "@/lib/schema";
 import { MovementRefused, applyMovement } from "@/lib/stock/movement";
@@ -13,7 +13,7 @@ type LendRequest = {
 };
 
 export async function GET(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
@@ -53,7 +53,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
@@ -134,6 +134,7 @@ export async function POST(request: Request) {
       }
     }
 
+    const actor = await currentActor();
     const borrowerId = await txClient().transaction(async (tx) => {
       const [existingBorrower] = await tx
         .select()
@@ -153,6 +154,7 @@ export async function POST(request: Request) {
       await applyMovement(
         {
           reason: "lend",
+          actor,
           items: safeItems as { inventoryId: string; quantity: number }[],
           borrowerId: bId,
         },

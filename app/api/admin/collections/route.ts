@@ -7,8 +7,8 @@ import { asc, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 /** GET /api/admin/collections — collections with their pick count. */
-export async function GET() {
-  const denied = await requireAdmin();
+export async function GET(request: Request) {
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
@@ -47,7 +47,7 @@ export async function GET() {
  * bio (ADR-0006). Changing it takes an explicit PATCH.
  */
 export async function POST(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
@@ -84,7 +84,7 @@ export async function POST(request: Request) {
 
 /** PATCH /api/admin/collections — bulk reorder: [{ id, sortOrder }]. */
 export async function PATCH(request: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {

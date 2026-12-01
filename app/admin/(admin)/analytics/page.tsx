@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth/guard";
 import Link from "next/link";
 import { GitCompareArrows } from "lucide-react";
 import {
@@ -27,6 +28,7 @@ export default async function AnalyticsPage({
 }: {
   searchParams: Promise<{ year?: string; month?: string }>;
 }) {
+  await requireAdminPage("owner");
   const { year: yearParam, month: monthParam } = await searchParams;
   const requestedYear = yearParam ? Number(yearParam) : undefined;
   const requestedMonth = monthParam ? Number(monthParam) : undefined;

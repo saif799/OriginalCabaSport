@@ -12,7 +12,7 @@ import { db } from "@/lib/db";
 import { dhdTarifs } from "@/lib/schema";
 
 export async function PATCH(req: NextRequest) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(req);
   if (denied) return denied;
 
   try {
@@ -76,8 +76,8 @@ export async function PATCH(req: NextRequest) {
  */
 import { dhdWilayas } from "@/lib/schema";
 
-export async function GET() {
-  const denied = await requireAdmin();
+export async function GET(request: Request) {
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {

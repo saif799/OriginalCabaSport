@@ -38,7 +38,7 @@ describe("GET /api/notifier", () => {
       await testDb.insert(ImageNotifierTable).values({ shoeInventoryId: inv.id, direction: "remove" });
     }
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/notifier"));
     const tasks = await res.json();
     expect(tasks.map((t: { modelName: string }) => t.modelName)).toEqual(["Air Force 1"]);
   });

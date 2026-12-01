@@ -46,7 +46,7 @@ export default async function HistoryPage({
 }: {
   searchParams: Promise<HistorySearchParams>;
 }) {
-  await requireAdminPage();
+  await requireAdminPage("history");
   const params = await searchParams;
 
   const [catalog, borrowers] = await Promise.all([

@@ -17,8 +17,8 @@ import { and, eq, sql } from "drizzle-orm";
  * Shoes while it is.
  *   ownerStore(variant) = shoeInventory.quantity - SUM(lended_shoes.quantity)
  */
-export async function GET() {
-  const denied = await requireAdmin();
+export async function GET(request: Request) {
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {

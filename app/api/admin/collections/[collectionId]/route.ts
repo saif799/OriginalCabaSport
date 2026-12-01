@@ -38,7 +38,7 @@ async function discardR2Object(key: string | null | undefined) {
  * `shoeImages.cloudflareImageId` (see POST /api/admin/images).
  */
 export async function PATCH(request: Request, { params }: Params) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   const { collectionId } = await params;
@@ -118,8 +118,8 @@ export async function PATCH(request: Request, { params }: Params) {
  * DELETE /api/admin/collections/[collectionId] — cascades to its picks, and
  * takes the Collection's R2 object with it (nothing else references it).
  */
-export async function DELETE(_request: Request, { params }: Params) {
-  const denied = await requireAdmin();
+export async function DELETE(request: Request, { params }: Params) {
+  const denied = await requireAdmin(request);
   if (denied) return denied;
 
   const { collectionId } = await params;

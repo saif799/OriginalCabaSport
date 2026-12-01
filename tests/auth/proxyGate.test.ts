@@ -36,7 +36,7 @@ beforeAll(async () => {
   process.env.AUTH_SECRET = "test-secret";
   process.env.ADMIN_PASSWORD = "test-password";
   process.env.CRON_SECRET = "test-cron";
-  validToken = await createSessionToken();
+  validToken = await createSessionToken({ kind: "owner" });
 });
 
 describe("matcher", () => {
@@ -196,6 +196,65 @@ describe("/api/status, the two-caller route", () => {
     expect(
       (await proxy(request("/api/status", { bearer: "wrong" }))).status,
     ).toBe(401);
+  });
+});
+
+/**
+ * The proxy's half of ADR-0015: the Owner/Employee split, read off the token.
+ * Which pages an Employee holds today — and whether they are disabled — is the
+ * guards' half (tests/auth/guard.test.ts).
+ */
+describe("an Employee's token", () => {
+  let employee: string;
+
+  beforeAll(async () => {
+    employee = await createSessionToken({
+      kind: "employee",
+      employeeId: "6f1c1d0e-9a43-4a51-8d0b-0b2f9d0a1c11",
+    });
+  });
+
+  const get = (path: string, method?: string) =>
+    proxy(request(path, { cookie: employee, method }));
+
+  it("passes a page and a request an Employee can be given", async () => {
+    expect((await get("/admin/orders")).status).toBe(200);
+    expect((await get("/api/rebalance")).status).toBe(200);
+  });
+
+  it("is refused Settings and Analytics", async () => {
+    for (const path of ["/admin/settings", "/admin/analytics/compare"]) {
+      const res = await get(path);
+      expect(res.status).toBe(307);
+      expect(new URL(res.headers.get("location")!).pathname).toBe(
+        "/admin/not-allowed",
+      );
+    }
+    expect((await get("/api/settings/sync/dhd", "POST")).status).toBe(403);
+  });
+
+  it("is refused whatever nobody has tied to a page", async () => {
+    expect((await get("/api/admin/employees", "POST")).status).toBe(403);
+    expect((await get("/api/something-added-later")).status).toBe(403);
+  });
+
+  it("reaches the not-allowed page itself, without a redirect loop", async () => {
+    expect((await get("/admin/not-allowed")).status).toBe(200);
+  });
+});
+
+describe("the Owner's PIN token", () => {
+  it("opens only the Till, which no page is yet", async () => {
+    const pin = await createSessionToken({ kind: "owner-pin" });
+    expect(
+      (await proxy(request("/api/rebalance", { cookie: pin }))).status,
+    ).toBe(403);
+    expect(
+      (await proxy(request("/admin/orders", { cookie: pin }))).status,
+    ).toBe(307);
+    expect(
+      (await proxy(request("/admin/not-allowed", { cookie: pin }))).status,
+    ).toBe(200);
   });
 });
 
