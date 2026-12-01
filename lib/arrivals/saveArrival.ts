@@ -7,6 +7,7 @@ import {
   shoes,
 } from "@/lib/schema";
 import { generateShortId } from "@/lib/generateId";
+import { drawProductCodes } from "@/lib/catalog/productCode";
 import { SIZE_SCALE_LABELS, parseSize } from "@/lib/catalog/kinds";
 import { applyMovement } from "@/lib/stock/movement";
 import type { Actor } from "@/lib/auth/actor";
@@ -105,7 +106,7 @@ export async function saveArrival(
   const malformed = findMalformedModelIds(modelIds);
   if (malformed.length) {
     throw new ArrivalError(
-      `Not a valid model id: ${malformed.join(", ")}. Pick the model again — this looks like a colour (barcode) id.`,
+      `Not a valid model id: ${malformed.join(", ")}. Pick the model again — this looks like a colour id.`,
     );
   }
   const unknown = await findUnknownModelIds(modelIds, exec);
@@ -275,7 +276,13 @@ export async function saveArrival(
     reference: optionalText(input.reference),
     note: optionalText(input.note),
   });
-  if (shoeInserts.length) await e.insert(shoes).values(shoeInserts);
+  if (shoeInserts.length) {
+    // A new colour gets its Product Code here, with its row, and keeps it.
+    const codes = await drawProductCodes(shoeInserts.length, exec);
+    await e
+      .insert(shoes)
+      .values(shoeInserts.map((shoe, i) => ({ ...shoe, productCode: codes[i] })));
+  }
 
   // Receiving stock for something archived brings it back: an archived colour
   // would otherwise take the pairs and stay invisible, and so would any colour

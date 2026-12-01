@@ -6,11 +6,11 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * `shoes.id` is a short varchar (it doubles as the printed barcode) while
- * `shoe_models.id` is a uuid, so a shoe id in the modelId slot is accepted by
- * TypeScript and only rejected by Postgres — as a 22P02 mid-transaction, which
- * surfaces to the user as an opaque "Failed to save arrival". Checking the shape
- * up front turns that into a 400 that names the offending value.
+ * `shoes.id` is a short varchar while `shoe_models.id` is a uuid, so a shoe id
+ * in the modelId slot is accepted by TypeScript and only rejected by Postgres —
+ * as a 22P02 mid-transaction, which surfaces to the user as an opaque "Failed to
+ * save arrival". Checking the shape up front turns that into a 400 that names the
+ * offending value.
  */
 export function findMalformedModelIds(modelIds: readonly string[]): string[] {
   return Array.from(new Set(modelIds.filter((id) => !UUID_RE.test(id))));

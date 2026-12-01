@@ -9,6 +9,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -51,7 +52,11 @@ export const shoes = pgTable(
       .notNull()
       .references(() => shoeModels.id),
     color: varchar("color").notNull(),
-    // barcode moved to inventory (size-specific)
+    // The number on the Label's barcode (ADR-0016, lib/catalog/productCode.ts):
+    // set when the colour is created and never changed. Null only on a colour
+    // older than Product Codes that lib/scripts/backfillProductCodes.ts has not
+    // reached. Shown on the Label and at the Till, nowhere else.
+    productCode: integer("product_code"),
     // Optional colour-level overrides of the model's price. Null = inherit model.
     priceOverride: integer("price_override"),
     compareAtPriceOverride: integer("compare_at_price_override"),
@@ -62,7 +67,12 @@ export const shoes = pgTable(
   // never foreign keys. This one serves filtering Products by Shoe Model
   // (`inArray(shoes.modelId, ...)`), NOT the shoes -> shoe_models join — that
   // join probes the Shoe Model's primary key and was already indexed.
-  (t) => [index("shoes_model_id_idx").on(t.modelId)],
+  // A unique *index*, not a `unique()` constraint: `pnpm push` offers to
+  // truncate a populated table before adding a constraint to it.
+  (t) => [
+    index("shoes_model_id_idx").on(t.modelId),
+    uniqueIndex("shoes_product_code_idx").on(t.productCode),
+  ],
 );
 
 export const ordersTable = pgTable(

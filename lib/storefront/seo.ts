@@ -357,8 +357,9 @@ export function productJsonLd(product: ProductJsonLdInput): JsonLd {
     name: `${product.modelName} — ${product.color}`,
     description: product.description,
     sku: product.shoeId,
-    // The shoe id is the printed barcode value, so it doubles as the
-    // manufacturer-part identifier a shopping crawler looks for.
+    // The colour id is also the manufacturer-part identifier a shopping crawler
+    // looks for, and what Meta and Google already hold. The Product Code on the
+    // shop's Label is never published (ADR-0016).
     mpn: product.shoeId,
     color: product.color,
     category: PRODUCT_CATEGORY[product.kind],

@@ -2,7 +2,7 @@ import { requireAdmin } from "@/lib/auth/guard";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { shoes, shoeInventory, shoeImages } from "@/lib/schema";
-import { and, asc, eq, ilike, ne } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, ilike, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 type Params = { params: Promise<{ shoeId: string }> };
@@ -17,7 +17,9 @@ export async function GET(request: Request, { params }: Params) {
 
   const { shoeId } = await params;
   try {
-    const [shoe] = await db.select().from(shoes).where(eq(shoes.id, shoeId)).limit(1);
+    // The Product Code is for the Label and the Till only (ADR-0016).
+    const { productCode: _hidden, ...columns } = getTableColumns(shoes);
+    const [shoe] = await db.select(columns).from(shoes).where(eq(shoes.id, shoeId)).limit(1);
     if (!shoe) return NextResponse.json({ error: "Shoe not found" }, { status: 404 });
 
     const inventory = await db

@@ -51,7 +51,7 @@ pnpm studio              # drizzle-kit studio
 
 ## Core concepts
 
-**Data model.** `shoeModels` (a style) → `shoes` (a color variant, whose PK doubles as the printed barcode) → `shoeInventory` (one row per size, the unit of stock everything points at). Orders are keyed by the delivery provider's tracking number.
+**Data model.** `shoeModels` (a style) → `shoes` (a color variant, whose Product Code is printed as the barcode on its Label) → `shoeInventory` (one row per size, the unit of stock everything points at). Orders are keyed by the delivery provider's tracking number.
 
 **Stock movement.** Every change to stock goes through `applyMovement` in [lib/stock/movement.ts](lib/stock/movement.ts) — no route or script writes `shoeInventory.quantity` directly ([ADR-0004](docs/adr/0004-all-stock-movement-goes-through-lib-stock.md)). Writes touching stock *and* another table must run inside a transaction (`txClient()` in [lib/db.ts](lib/db.ts); the default neon-http driver has no transactions).
 

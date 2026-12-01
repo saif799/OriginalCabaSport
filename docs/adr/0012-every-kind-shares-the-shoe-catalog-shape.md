@@ -1,7 +1,7 @@
 # ADR 0012: Every Kind shares the shoe catalog shape; the tables keep their shoe names
 
 ## Status
-Accepted — decided with the owner in [Catalog model for clothes and items without size or colour](https://github.com/saif799/OriginalCabaSport/issues/24) (wayfinder map #23).
+Accepted — decided with the owner in [Catalog model for clothes and items without size or colour](https://github.com/saif799/OriginalCabaSport/issues/24) (wayfinder map #23). Where it calls the colour id the printed barcode, [ADR-0016](0016-a-label-barcode-names-the-colour-by-a-product-code.md) supersedes it.
 
 ## Context
 The shop is adding clothes and accessories beside shoes. Some have no size (caps, bags, socks) and some have no colour. The catalog is Model (`shoe_models`) → colour variant (`shoes`, whose id is the printed barcode) → size (`shoe_inventory`, which holds the stock), and everything downstream points at `shoe_inventory.id`: orders, store sales, arrivages, the Borrower ledger, the gallery queue and the Movement Ledger (ADR-0004, ADR-0010).
