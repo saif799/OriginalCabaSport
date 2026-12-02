@@ -14,7 +14,8 @@
 /**
  * The pages an Employee can be given, in sidebar order — which is also the
  * order that decides where one lands. Settings and Analytics are absent on
- * purpose: they can never be ticked. The Till joins when its page exists.
+ * purpose: they can never be ticked. The Till joins when its page exists, but
+ * the API entries below already name it for the Owner's PIN.
  */
 export const GRANTABLE_PAGES = [
   { key: "home", href: "/admin", label: "Home" },
@@ -23,6 +24,7 @@ export const GRANTABLE_PAGES = [
   { key: "arrivals", href: "/admin/arrivals", label: "Arrivages" },
   { key: "history", href: "/admin/history", label: "History" },
   { key: "orders", href: "/admin/orders", label: "Orders" },
+  { key: "customers", href: "/admin/customers", label: "Customers" },
   { key: "borrowers", href: "/admin/borrowers", label: "Borrowers" },
   { key: "rebalance", href: "/admin/rebalance", label: "Rebalance" },
   { key: "collections", href: "/admin/collections", label: "Collections" },
@@ -85,6 +87,10 @@ const API_PAGES: Record<string, Partial<Record<string, PageKey[]>>> = {
   "/api/arrivals/*": { GET: ["arrivals"] },
   "/api/borrowers": { GET: ["home", "rebalance"], POST: ["borrowers"] },
   "/api/borrowers/*": { PATCH: ["borrowers"], DELETE: ["borrowers"] },
+  // The Till's "Select or add customer" picker and the Customers page share
+  // all three. The Till has no page yet; the Owner's PIN opens it already.
+  "/api/customers": { GET: ["till", "customers"], POST: ["till", "customers"] },
+  "/api/customers/*": { PATCH: ["till", "customers"] },
   "/api/inventory": { PATCH: ["home"] },
   "/api/lended-shoes": { GET: ["home"], POST: ["home", "rebalance"] },
   "/api/lended-shoes/bring-back": { POST: ["borrowers", "rebalance"] },

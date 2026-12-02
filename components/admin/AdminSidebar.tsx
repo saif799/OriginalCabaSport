@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  Contact,
   ExternalLink,
   History,
   Home,
@@ -66,6 +67,7 @@ const navGroups: NavGroup[] = [
     label: "Sales",
     items: [
       { href: "/admin/orders", label: "Orders", icon: Layers },
+      { href: "/admin/customers", label: "Customers", icon: Contact },
       { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
     ],
   },

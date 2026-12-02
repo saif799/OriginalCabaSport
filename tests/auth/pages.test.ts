@@ -22,6 +22,18 @@ describe("pagesForPath", () => {
     expect(pagesForPath("/admin/add-shoes")).toEqual(["add-stock"]);
   });
 
+  it("ties the Customers page and a Customer's own page to one switch", () => {
+    expect(pagesForPath("/admin/customers")).toEqual(["customers"]);
+    expect(pagesForPath("/admin/customers/abc")).toEqual(["customers"]);
+    expect(pagesForPath("/admin/customers-export")).toEqual([]);
+  });
+
+  it("puts Customers in the grantable pages, right after Orders", () => {
+    const keys: string[] = GRANTABLE_PAGES.map((page) => page.key);
+    expect(keys.indexOf("customers")).toBe(keys.indexOf("orders") + 1);
+    expect(employeeAccess(["customers"])).toEqual(["customers"]);
+  });
+
   it("leaves Settings, Analytics and any unknown page to the Owner", () => {
     expect(pagesForPath("/admin/settings")).toEqual([]);
     expect(pagesForPath("/admin/analytics/compare")).toEqual([]);
@@ -46,6 +58,24 @@ describe("pagesForApi", () => {
       "collections",
     ]);
     expect(pagesForApi("/api/borrowers", "GET")).toEqual(["home", "rebalance"]);
+  });
+
+  it("opens the three Customer requests to the Till or Customers, and no other page", () => {
+    expect(pagesForApi("/api/customers", "GET")).toEqual(["till", "customers"]);
+    expect(pagesForApi("/api/customers", "POST")).toEqual(["till", "customers"]);
+    expect(pagesForApi("/api/customers/abc", "PATCH")).toEqual([
+      "till",
+      "customers",
+    ]);
+    expect(pagesForApi("/api/customers", "DELETE")).toEqual([]);
+    expect(pagesForApi("/api/customers/abc", "DELETE")).toEqual([]);
+    expect(canOpen(["till"], pagesForApi("/api/customers", "GET"))).toBe(true);
+    expect(canOpen(["customers"], pagesForApi("/api/customers", "POST"))).toBe(
+      true,
+    );
+    expect(
+      canOpen(["orders", "home"], pagesForApi("/api/customers", "GET")),
+    ).toBe(false);
   });
 
   it("matches a dynamic segment, and only one", () => {

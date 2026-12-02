@@ -292,6 +292,29 @@ export const employees = pgTable("employees", {
 });
 
 /**
+/**
+ * Someone the shop chose to record: the Till names one on a sale with a Credit
+ * Part. Never deleted, so every sale made to them keeps their name. Written
+ * only by `lib/customers/customers.ts`.
+ *
+ * Nothing here links to `orders`: an online buyer is matched by phone, live,
+ * and checkout never creates a Customer.
+ */
+export const customers = pgTable(
+  "customers",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: varchar("name").notNull(),
+    /** `canonicalPhone` of what was typed; no two Customers share one. */
+    canonicalPhone: varchar("canonical_phone").notNull(),
+    note: varchar("note"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [uniqueIndex("customers_canonical_phone_idx").on(t.canonicalPhone)],
+);
+
  * One PIN per person, the Owner included. In one table so the database itself
  * keeps PINs unique across everyone — the PIN alone says who is signing in.
  */
