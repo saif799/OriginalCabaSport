@@ -370,6 +370,8 @@ export const tillSales = pgTable(
   (t) => [
     unique("till_sales_day_number_unique").on(t.shopDay, t.saleNumber),
     index("till_sales_created_idx").on(t.createdAt),
+    // A Customer's Debt and Statement read their sales.
+    index("till_sales_customer_idx").on(t.customerId),
     check("till_sales_pays_total", sql`${t.total} IS NULL OR ${t.cash} + ${t.creditPart} = ${t.total}`),
     check("till_sales_credit_names_customer", sql`${t.creditPart} = 0 OR ${t.customerId} IS NOT NULL`),
   ],
@@ -405,6 +407,45 @@ export const tillSaleLines = pgTable(
     index("till_sale_lines_inventory_idx").on(t.shoeInventoryId),
     check("till_sale_lines_quantity", sql`${t.quantity} >= 1`),
     check("till_sale_lines_charged", sql`${t.chargedPrice} IS NULL OR ${t.chargedPrice} >= 0`),
+  ],
+);
+
+/**
+ * A Repayment (issue #44): cash a Customer handed over against their Debt.
+ * Written only by `lib/customers/credit.ts`. Never edited; the one thing that
+ * happens to it is a void, by the Owner, which keeps the row and marks it.
+ *
+ * `id` is minted by the screen, so a double press or a retry records one
+ * Repayment. There is deliberately no link to a Till Sale, even for one taken
+ * in the same step as a sale: a Repayment pays the Debt as a whole, never one
+ * sale. And no balance is stored anywhere: the Debt is always worked out.
+ */
+export const repayments = pgTable(
+  "repayments",
+  {
+    id: uuid().primaryKey(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    /** Whole DZD, above zero. */
+    amount: integer("amount").notNull(),
+    /** The Algiers date it was taken on (`lib/shopTime`), for the cash closing. */
+    shopDay: date("shop_day", { mode: "string" }).notNull(),
+    takenAt: timestamp("taken_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    /** Who took it: same shape as `stock_movements.actor_*`, but always someone. */
+    takenByKind: varchar("taken_by_kind", { enum: ["owner", "employee"] }).notNull(),
+    takenByEmployeeId: uuid("taken_by_employee_id").references(() => employees.id),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidedByKind: varchar("voided_by_kind", { enum: ["owner", "employee"] }),
+    voidedByEmployeeId: uuid("voided_by_employee_id").references(
+      () => employees.id,
+    ),
+  },
+  (t) => [
+    index("repayments_customer_idx").on(t.customerId),
+    check("repayments_amount_positive", sql`${t.amount} > 0`),
   ],
 );
 

@@ -52,6 +52,14 @@ export function parseTillSaleDraft(body: unknown): TillSaleDraft | null {
     typeof body.customerId === "string" && body.customerId
       ? body.customerId
       : null;
+  let repayment: TillSaleDraft["repayment"] = null;
+  if (body.repayment !== undefined && body.repayment !== null) {
+    const raw = body.repayment;
+    if (!isObject(raw) || typeof raw.id !== "string" || !isNumber(raw.amount)) {
+      return null;
+    }
+    repayment = { id: raw.id, amount: raw.amount };
+  }
   return {
     id: body.id,
     lines: lines as DraftLine[],
@@ -59,6 +67,7 @@ export function parseTillSaleDraft(body: unknown): TillSaleDraft | null {
     cash: body.cash,
     creditPart: body.creditPart,
     customerId,
+    repayment,
   };
 }
 

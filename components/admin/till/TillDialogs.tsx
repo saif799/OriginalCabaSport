@@ -16,8 +16,7 @@ import { Input } from "@/components/ui/input";
 import { formatDA } from "@/lib/format";
 import { formatShopDay } from "@/lib/shopTime";
 import { cn } from "@/lib/utils";
-import type { TillSaleView } from "@/lib/till/read";
-import type { PausedSummary } from "./useTill";
+import type { PausedSummary, TodaySale } from "./useTill";
 
 /** Every dialog hands focus straight back to the scan box when it closes. */
 type Common = {
@@ -181,7 +180,7 @@ export function TodaysSalesDialog({
   sales,
   onVoid,
   ...common
-}: Common & { sales: TillSaleView[]; onVoid: (sale: TillSaleView) => void }) {
+}: Common & { sales: TodaySale[]; onVoid: (sale: TodaySale) => void }) {
   return (
     <Dialog open={common.open} onOpenChange={common.onOpenChange}>
       <DialogContent

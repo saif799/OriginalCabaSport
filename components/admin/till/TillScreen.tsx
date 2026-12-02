@@ -2,21 +2,28 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CalendarDays, ListChecks, PauseCircle, PlusSquare } from "lucide-react";
+import {
+  CalendarDays,
+  HandCoins,
+  ListChecks,
+  PauseCircle,
+  PlusSquare,
+} from "lucide-react";
 
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
 import { CustomerPicker } from "@/components/customers/CustomerPicker";
 import { Button } from "@/components/ui/button";
+import { formatDA } from "@/lib/format";
 import { formatShopDay } from "@/lib/shopTime";
-import type { TillSaleView } from "@/lib/till/read";
 import { cn } from "@/lib/utils";
 import { BasketTable } from "./BasketTable";
 import { ItemBox } from "./ItemBox";
 import { ItemPanel } from "./ItemPanel";
 import { PaymentPanel } from "./PaymentPanel";
+import { RepaymentDialog } from "./RepaymentDialog";
 import { SizeDialog } from "./SizeDialog";
 import { FreeLineDialog, PausedDialog, TodaysSalesDialog } from "./TillDialogs";
-import { useTill } from "./useTill";
+import { useTill, type TodaySale } from "./useTill";
 
 type Layout = "cockpit" | "counter";
 const LAYOUT_KEY = "till-layout";
@@ -57,8 +64,9 @@ export function TillScreen({
   const [pausedOpen, setPausedOpen] = useState(false);
   const [todayOpen, setTodayOpen] = useState(false);
   const [customerOpen, setCustomerOpen] = useState(false);
+  const [repaymentOpen, setRepaymentOpen] = useState(false);
   const [cancelAsk, setCancelAsk] = useState(false);
-  const [voidAsk, setVoidAsk] = useState<TillSaleView | null>(null);
+  const [voidAsk, setVoidAsk] = useState<TodaySale | null>(null);
 
   useEffect(() => {
     try {
@@ -84,6 +92,7 @@ export function TillScreen({
     pausedOpen ||
     todayOpen ||
     customerOpen ||
+    repaymentOpen ||
     cancelAsk ||
     voidAsk !== null;
   const dialogOpenRef = useRef(dialogOpen);
@@ -208,6 +217,10 @@ export function TillScreen({
             Paused ({till.paused.length})
             <kbd className="rounded bg-muted px-1 text-xs">F3</kbd>
           </Button>
+          <Button variant="outline" size="sm" onClick={() => setRepaymentOpen(true)}>
+            <HandCoins className="size-4" />
+            Repayment
+          </Button>
           <Button variant="outline" size="sm" onClick={() => setTodayOpen(true)}>
             <CalendarDays className="size-4" />
             Today&apos;s sales ({till.today.length})
@@ -294,6 +307,17 @@ export function TillScreen({
         onCloseAutoFocus={closeFocus}
       />
 
+      <RepaymentDialog
+        open={repaymentOpen}
+        onOpenChange={setRepaymentOpen}
+        onCloseAutoFocus={closeFocus}
+        onTaken={(customerId) => {
+          if (till.basket.customer?.id === customerId) actions.reloadDebt();
+          // Today's void warnings read the Customer's Repayments: re-read them.
+          void actions.refresh();
+        }}
+      />
+
       <ConfirmDialog
         open={cancelAsk}
         onOpenChange={setCancelAsk}
@@ -311,7 +335,11 @@ export function TillScreen({
         open={voidAsk !== null}
         onOpenChange={(open) => !open && setVoidAsk(null)}
         title={voidAsk ? `Void sale ${voidAsk.saleNumber} of ${formatShopDay(voidAsk.shopDay)}?` : "Void this sale?"}
-        description="The sale stays on record, marked as voided, and its pieces go back in stock."
+        description={
+          voidAsk?.repaidBeyondIfVoided
+            ? `The sale stays on record, marked as voided, and its pieces go back in stock. This Customer has repaid ${formatDA(voidAsk.repaidBeyondIfVoided)} more than they now owe: cash may be due back.`
+            : "The sale stays on record, marked as voided, and its pieces go back in stock."
+        }
         confirmLabel="Void it"
         destructive
         onConfirm={() => {

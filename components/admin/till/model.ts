@@ -38,6 +38,10 @@ export type BasketState = {
   /** The cash part typed on a split. */
   cash: number;
   customer: Customer | null;
+  /** Extra cash typed as a Repayment in the same step; 0 is none. */
+  repayment: number;
+  /** Minted with the Basket, so a repeated Confirm records one Repayment. */
+  repaymentId: string;
 };
 
 export const newBasket = (): BasketState => ({
@@ -48,6 +52,8 @@ export const newBasket = (): BasketState => ({
   payment: "cash",
   cash: 0,
   customer: null,
+  repayment: 0,
+  repaymentId: crypto.randomUUID(),
 });
 
 export function lineFromSize(colour: TillColour, size: TillSize): BasketLine {
@@ -100,13 +106,16 @@ export function isShort(line: BasketLine): boolean {
   return line.held !== null && line.quantity > line.held;
 }
 
-export function mathOf(basket: BasketState): BasketMath {
+/** `debt` is the picked Customer's, or null while it is not known. */
+export function mathOf(basket: BasketState, debt: number | null = null): BasketMath {
   return basketMath({
     lines: basket.lines,
     basketDiscount: basket.basketDiscount,
     payment: basket.payment,
     cash: basket.cash,
     hasCustomer: basket.customer !== null,
+    repayment: basket.repayment,
+    debt,
   });
 }
 
@@ -133,6 +142,10 @@ export function draftOf(basket: BasketState): TillSaleDraft {
     cash: math.cash,
     creditPart: math.creditPart,
     customerId: basket.customer?.id ?? null,
+    repayment:
+      basket.repayment > 0
+        ? { id: basket.repaymentId, amount: basket.repayment }
+        : null,
   };
 }
 

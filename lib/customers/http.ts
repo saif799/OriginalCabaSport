@@ -1,11 +1,13 @@
 import { revalidatePath } from "next/cache";
 
+import { RepaymentRefused } from "./credit";
 import { CustomerRefused, PhoneTaken } from "./customers";
 
 /**
  * What the Customer routes answer when the module refuses: 409 with the
  * Customer who holds the phone (so the screen can offer them), 400 with the
- * module's own message for anything else. Null for an error that is not a
+ * module's own message for anything else (and the current Debt, for a refused
+ * Repayment). Null for an error that is not a
  * refusal, which the route lets through as a 500.
  */
 export function refusalResponse(error: unknown): Response | null {
@@ -13,6 +15,12 @@ export function refusalResponse(error: unknown): Response | null {
     return Response.json(
       { error: error.message, existing: error.existing },
       { status: 409 },
+    );
+  }
+  if (error instanceof RepaymentRefused) {
+    return Response.json(
+      { error: error.message, debt: error.debt },
+      { status: 400 },
     );
   }
   if (error instanceof CustomerRefused) {

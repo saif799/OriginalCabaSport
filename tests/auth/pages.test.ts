@@ -123,6 +123,32 @@ describe("pagesForApi", () => {
     ).toBe(false);
   });
 
+  it("opens a Customer's own read to the Till or Customers", () => {
+    expect(pagesForApi("/api/customers/abc", "GET")).toEqual(["till", "customers"]);
+  });
+
+  it("opens taking a Repayment to the Till and no other page", () => {
+    expect(pagesForApi("/api/customers/abc/repayments", "POST")).toEqual(["till"]);
+    expect(pagesForApi("/api/customers/abc/repayments", "GET")).toEqual([]);
+    expect(
+      canOpen(["customers"], pagesForApi("/api/customers/abc/repayments", "POST")),
+    ).toBe(false);
+    expect(
+      canOpen(OWNER_PIN_ACCESS, pagesForApi("/api/customers/abc/repayments", "POST")),
+    ).toBe(true);
+  });
+
+  it("leaves voiding a Repayment to the Owner's password alone", () => {
+    expect(pagesForApi("/api/repayments/abc/void", "POST")).toEqual([]);
+    expect(canOpen(OWNER_PIN_ACCESS, pagesForApi("/api/repayments/abc/void", "POST"))).toBe(
+      false,
+    );
+    expect(
+      canOpen(["till", "customers"], pagesForApi("/api/repayments/abc/void", "POST")),
+    ).toBe(false);
+    expect(canOpen("all", pagesForApi("/api/repayments/abc/void", "POST"))).toBe(true);
+  });
+
   it("matches a dynamic segment, and only one", () => {
     expect(pagesForApi("/api/admin/orders/DHD-1/edit", "PATCH")).toEqual(["orders"]);
     expect(pagesForApi("/api/borrowers/abc", "DELETE")).toEqual(["borrowers"]);

@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requireAdminPage } from "@/lib/auth/guard";
 import { listCustomers } from "@/lib/customers/customers";
+import { formatDA } from "@/lib/format";
+import { formatShopDay, shopDayOf } from "@/lib/shopTime";
+import { cn } from "@/lib/utils";
 
 export default async function CustomersPage({
   searchParams,
@@ -20,7 +23,7 @@ export default async function CustomersPage({
   return (
     <AdminPage
       title="Customers"
-      description="The people the shop has on record, found by their phone."
+      description="The people the shop has on record, largest Debt first."
       width="narrow"
       actions={<AddCustomerButton />}
     >
@@ -49,15 +52,34 @@ export default async function CustomersPage({
         </div>
       ) : (
         <div className="grid gap-2">
+          <div className="grid grid-cols-[1fr_7rem_7rem] gap-4 px-4 text-xs text-muted-foreground sm:grid-cols-[1fr_8rem_8rem_8rem]">
+            <span>Customer</span>
+            <span className="hidden sm:block">Phone</span>
+            <span className="text-right">Debt</span>
+            <span className="text-right">Last repayment</span>
+          </div>
           {customers.map((customer) => (
             <Link
               key={customer.id}
               href={`/admin/customers/${customer.id}`}
-              className="flex items-center justify-between gap-4 rounded-md border px-4 py-3 text-sm transition hover:bg-accent/50"
+              className="grid grid-cols-[1fr_7rem_7rem] items-center gap-4 rounded-md border px-4 py-3 text-sm transition hover:bg-accent/50 sm:grid-cols-[1fr_8rem_8rem_8rem]"
             >
               <span className="min-w-0 truncate font-medium">{customer.name}</span>
-              <span className="shrink-0 tabular-nums text-muted-foreground">
+              <span className="hidden tabular-nums text-muted-foreground sm:block">
                 {customer.phone}
+              </span>
+              <span
+                className={cn(
+                  "text-right tabular-nums",
+                  customer.debt > 0 ? "font-medium" : "text-muted-foreground",
+                )}
+              >
+                {customer.debt > 0 ? formatDA(customer.debt) : "Owes nothing"}
+              </span>
+              <span className="text-right tabular-nums text-muted-foreground">
+                {customer.lastRepaymentAt
+                  ? formatShopDay(shopDayOf(customer.lastRepaymentAt))
+                  : "—"}
               </span>
             </Link>
           ))}

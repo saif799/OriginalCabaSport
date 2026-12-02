@@ -23,6 +23,7 @@ import {
 } from "@/lib/schema";
 import { shopDayOf } from "@/lib/shopTime";
 import { applyMovement } from "@/lib/stock/movement";
+import { findRepayment, lockedDebt, takeRepayment } from "@/lib/customers/credit";
 import { basketMath, paymentOf, type BasketProblem, type MathLine } from "./basket";
 import { isUuid } from "./parse";
 
@@ -35,6 +36,12 @@ export type TillSaleDraft = {
   cash: number;
   creditPart: number;
   customerId?: string | null;
+  /**
+   * Extra cash taken as a Repayment in the same step (issue #44): only on an
+   * all-cash sale that names a Customer. Its id is minted with the Basket, so a
+   * repeated Confirm records one Repayment.
+   */
+  repayment?: { id: string; amount: number } | null;
 };
 
 export type DraftLine =
@@ -65,10 +72,14 @@ export type ConfirmedSale = {
   creditPart: number;
 };
 
+/** The same-step Repayment: what was taken and the Debt it left. */
+export type ConfirmedRepayment = { id: string; amount: number; debt: number };
+
 export type ConfirmResult =
   | {
       ok: true;
       sale: ConfirmedSale;
+      repayment: ConfirmedRepayment | null;
       /** Lines whose count was wrong: sold anyway, flagged to the Owner. */
       oversold: OversoldLine[];
       /** This id was already confirmed; nothing was written this time. */
@@ -174,9 +185,16 @@ async function confirm(
     .where(eq(tillSales.id, draft.id))
     .limit(1);
   if (existing) {
+    // A replay writes nothing, so it only reports the Repayment the first
+    // Confirm took.
+    const repayment =
+      draft.repayment && isUuid(draft.repayment.id)
+        ? await findRepayment(draft.repayment.id, tx)
+        : null;
     return {
       ok: true,
       replay: true,
+      repayment,
       sale: {
         id: existing.id,
         saleNumber: existing.saleNumber,
@@ -250,12 +268,23 @@ async function confirm(
           freeName: line.freeName,
         },
   );
+  // The Customer's row is locked before their Debt is read, so the extra cash
+  // is checked against the Debt `takeRepayment` will see below.
+  const repayment = draft.repayment?.amount ? draft.repayment : null;
+  if (repayment && !isUuid(repayment.id)) {
+    return invalid("repayment-amount", "The repayment has no id.");
+  }
+  const debt =
+    repayment && draft.customerId ? await lockedDebt(draft.customerId, tx) : null;
+
   const math = basketMath({
     lines: mathLines,
     basketDiscount: draft.basketDiscount,
     payment: paymentOf(draft.cash, draft.creditPart),
     cash: draft.cash,
     hasCustomer: Boolean(draft.customerId),
+    repayment: repayment?.amount ?? 0,
+    debt,
   });
   if (math.problems.length > 0) {
     return { ok: false, reason: "invalid", problems: math.problems };
@@ -313,9 +342,22 @@ async function confirm(
     );
   }
 
+  // After the sale, in the same transaction: a refusal here refuses the whole
+  // Confirm. The Repayment names the Seller and links to no sale (issue #44).
+  const taken =
+    repayment && draft.customerId
+      ? await takeRepayment(
+          { ...repayment, customerId: draft.customerId, actor, now },
+          tx,
+        )
+      : null;
+
   return {
     ok: true,
     replay: false,
+    repayment: taken
+      ? { id: taken.repayment.id, amount: taken.repayment.amount, debt: taken.debt }
+      : null,
     sale: {
       id: draft.id,
       saleNumber: next,

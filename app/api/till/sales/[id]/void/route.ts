@@ -1,4 +1,5 @@
 import { currentActor, requireAdmin } from "@/lib/auth/guard";
+import { revalidateCustomerPaths } from "@/lib/customers/http";
 import { revalidateStockPaths } from "@/lib/stock/revalidate";
 import { voidTillSale } from "@/lib/till/tillSales";
 
@@ -27,6 +28,8 @@ export async function POST(
       return Response.json({ error, reason: result.reason }, { status });
     }
     revalidateStockPaths();
+    // A voided sale's Credit Part leaves its Customer's Debt.
+    revalidateCustomerPaths();
     return Response.json(result);
   } catch (error) {
     console.error("Failed to void Till Sale:", error);

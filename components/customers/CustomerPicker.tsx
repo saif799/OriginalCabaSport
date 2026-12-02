@@ -15,6 +15,13 @@ import { Input } from "@/components/ui/input";
 import type { CustomerSummary } from "@/lib/customers/customers";
 import { MIN_SEARCH_DIGITS, searchDigitCount } from "@/lib/customers/search";
 import { CustomerForm, type CustomerRecord } from "./CustomerForm";
+import { debtLabel } from "./debtLabel";
+
+/** A search match: the search answers with each Customer's Debt. */
+type Match = CustomerRecord & { debt?: number };
+
+/** What the picker hands back: the Debt when it knows it (a match), not after an add. */
+export type PickedCustomer = CustomerSummary & { debt?: number };
 
 type Mode =
   | { kind: "search" }
@@ -27,7 +34,7 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Who was picked: a match, a Customer just added, or the one a refused add found. */
-  onPick: (customer: CustomerSummary) => void;
+  onPick: (customer: PickedCustomer) => void;
   /**
    * Called as the dialog closes. The Till passes a handler that puts focus back
    * in its scan box and calls `event.preventDefault()`.
@@ -61,7 +68,7 @@ export function CustomerPicker({
       >
         {/* Unmounted on close, so each opening starts from a blank search. */}
         {open ? (
-          <PickerBody
+          <CustomerPickerBody
             onPick={(customer) => {
               onPick(customer);
               onOpenChange(false);
@@ -73,7 +80,15 @@ export function CustomerPicker({
   );
 }
 
-function PickerBody({ onPick }: { onPick: (customer: CustomerSummary) => void }) {
+/**
+ * The picker's steps without their dialog, for a dialog of its own that starts
+ * by finding a Customer (the Till's "Take a repayment").
+ */
+export function CustomerPickerBody({
+  onPick,
+}: {
+  onPick: (customer: PickedCustomer) => void;
+}) {
   const [mode, setMode] = useState<Mode>({ kind: "search" });
   const [typed, setTyped] = useState("");
 
@@ -147,7 +162,7 @@ function SearchStep({
 }: {
   typed: string;
   onTyped: (typed: string) => void;
-  onPick: (customer: CustomerSummary) => void;
+  onPick: (customer: PickedCustomer) => void;
   onAdd: () => void;
   onEdit: (customer: CustomerRecord) => void;
 }) {
@@ -155,7 +170,7 @@ function SearchStep({
   // never shows under a newer box and nothing is set synchronously in the effect.
   const [answered, setAnswered] = useState<{
     typed: string;
-    matches: CustomerRecord[];
+    matches: Match[];
   } | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -219,6 +234,17 @@ function SearchStep({
               >
                 <span className="block truncate font-medium">{customer.name}</span>
                 <span className="block text-muted-foreground">{customer.phone}</span>
+                {customer.debt !== undefined ? (
+                  <span
+                    className={
+                      customer.debt > 0
+                        ? "block text-xs font-medium text-amber-700"
+                        : "block text-xs text-muted-foreground"
+                    }
+                  >
+                    {debtLabel(customer.debt)}
+                  </span>
+                ) : null}
                 {customer.note ? (
                   <span className="block truncate text-xs text-muted-foreground">
                     {customer.note}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { formatDA } from "@/lib/format";
 import { formatShopDay } from "@/lib/shopTime";
 import { addLine, basketDiscountForAsk, basketMath } from "@/lib/till/basket";
 import type { TillColour, TillSize, TillSizeLine } from "@/lib/till/lookup";
@@ -28,7 +29,16 @@ export type PausedSummary = {
   pieces: number;
 };
 
-export type Confirmed = { saleNumber: number; shopDay: string; label: string };
+export type Confirmed = {
+  saleNumber: number;
+  shopDay: string;
+  label: string;
+  /** "Repayment 3 000 DA taken · Debt left 2 000 DA", when one rode along. */
+  repayment: string | null;
+};
+
+/** A sale in Today's sales, with what voiding it would leave overpaid. */
+export type TodaySale = TillSaleView & { repaidBeyondIfVoided?: number };
 
 export type FailedScan = { message: string };
 
@@ -69,7 +79,16 @@ export function useTill() {
   const [failedScan, setFailedScan] = useState<FailedScan | null>(null);
   const [results, setResults] = useState<TillColour[]>([]);
   const [paused, setPaused] = useState<PausedSummary[]>([]);
-  const [today, setToday] = useState<TillSaleView[]>([]);
+  const [today, setToday] = useState<TodaySale[]>([]);
+  // The picked Customer's Debt, tagged with whose it is so a slow answer for
+  // someone no longer picked is never shown against the new one.
+  const [debtOf, setDebtOf] = useState<{ customerId: string; debt: number } | null>(null);
+  const [debtVersion, setDebtVersion] = useState(0);
+  const customerId = basket.customer?.id ?? null;
+  const debt =
+    customerId && debtOf?.customerId === customerId ? debtOf.debt : null;
+  const debtRef = useRef(debt);
+  debtRef.current = debt;
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
 
@@ -81,7 +100,7 @@ export function useTill() {
       const shown = colourRef.current;
       const [p, t, c] = await Promise.all([
         request<{ baskets: PausedSummary[] }>("/api/till/paused"),
-        request<{ sales: TillSaleView[] }>("/api/till/sales/today"),
+        request<{ sales: TodaySale[] }>("/api/till/sales/today"),
         shown
           ? request<{ colours: TillColour[] }>(
               `/api/till/products?id=${encodeURIComponent(shown.id)}`,
@@ -106,6 +125,25 @@ export function useTill() {
       window.removeEventListener("focus", onFocus);
     };
   }, [refresh]);
+
+  // Read the picked Customer's Debt afresh whenever who is picked changes, and
+  // when a Repayment was just taken.
+  useEffect(() => {
+    if (!customerId) return;
+    let live = true;
+    request<{ debt?: number }>(`/api/customers/${customerId}`)
+      .then(({ ok, data }) => {
+        if (live && ok && typeof data.debt === "number") {
+          setDebtOf({ customerId, debt: data.debt });
+        }
+      })
+      .catch(() => {
+        /* offline: the Debt stays unknown and the server still checks */
+      });
+    return () => {
+      live = false;
+    };
+  }, [customerId, debtVersion]);
 
   /** A new Basket replaces whatever came before: used by Confirm, Pause, Cancel. */
   const startNew = useCallback(() => {
@@ -304,17 +342,36 @@ export function useTill() {
     (cash: number) => update((b) => ({ ...b, cash: Math.max(0, Math.floor(cash) || 0) })),
     [update],
   );
+  /** A new Customer starts with no extra cash typed: it was for the last one's Debt. */
   const setCustomer = useCallback(
-    (customer: Customer | null) => update((b) => ({ ...b, customer })),
+    (picked: (Customer & { debt?: number }) | null) => {
+      const customer = picked
+        ? { id: picked.id, name: picked.name, phone: picked.phone }
+        : null;
+      if (picked && typeof picked.debt === "number") {
+        setDebtOf({ customerId: picked.id, debt: picked.debt });
+      }
+      update((b) =>
+        b.customer?.id === customer?.id
+          ? { ...b, customer }
+          : { ...b, customer, repayment: 0 },
+      );
+    },
     [update],
   );
+  const setRepayment = useCallback(
+    (amount: number) =>
+      update((b) => ({ ...b, repayment: Math.max(0, Math.floor(amount) || 0) })),
+    [update],
+  );
+  const reloadDebt = useCallback(() => setDebtVersion((v) => v + 1), []);
 
   // ── Confirm, Pause, Cancel ─────────────────────────────────────────────
 
   const confirm = useCallback(async () => {
     if (busyRef.current) return;
     const current = basketRef.current;
-    const problems = mathOf(current).problems;
+    const problems = mathOf(current, debtRef.current).problems;
     if (problems.length > 0) {
       toast.error(problems[0].message);
       return;
@@ -330,6 +387,7 @@ export function useTill() {
         problems?: { message: string }[];
         fresh?: { inventoryId: string; listPrice: number | null }[];
         sale?: { saleNumber: number; shopDay: string };
+        repayment?: { amount: number; debt: number } | null;
         oversold?: { inventoryId: string; requested: number; taken: number }[];
       };
       if (ok && body.sale) {
@@ -338,6 +396,9 @@ export function useTill() {
           saleNumber: body.sale.saleNumber,
           shopDay: body.sale.shopDay,
           label: `Sale ${body.sale.saleNumber} of ${formatShopDay(body.sale.shopDay)}`,
+          repayment: body.repayment
+            ? `Repayment ${formatDA(body.repayment.amount)} taken · Debt left ${formatDA(body.repayment.debt)}`
+            : null,
         });
         for (const over of body.oversold ?? []) {
           const line = current.lines.find((l) => l.inventoryId === over.inventoryId);
@@ -462,6 +523,8 @@ export function useTill() {
           payment: body.payment,
           cash: body.cash,
           customer: body.customer,
+          repayment: 0,
+          repaymentId: crypto.randomUUID(),
         });
         if (body.dropped > 0) {
           toast.warning(`${body.dropped} line(s) dropped: that size no longer exists.`);
@@ -518,7 +581,9 @@ export function useTill() {
     paused,
     today,
     busy,
-    math: mathOf(basket),
+    /** The picked Customer's Debt; null with no Customer, or while it loads. */
+    debt,
+    math: mathOf(basket, debt),
     actions: {
       scan,
       search,
@@ -535,6 +600,8 @@ export function useTill() {
       setPayment,
       setCash,
       setCustomer,
+      setRepayment,
+      reloadDebt,
       confirm,
       pause,
       cancel,

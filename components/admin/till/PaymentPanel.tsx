@@ -2,6 +2,7 @@
 
 import { Pause, Trash2, UserRound } from "lucide-react";
 
+import { debtLabel } from "@/components/customers/debtLabel";
 import { Button } from "@/components/ui/button";
 import { formatDA } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -32,8 +33,14 @@ export function PaymentPanel({
   onPickCustomer: () => void;
   onCancel: () => void;
 }) {
-  const { basket, math, busy, confirmed, actions } = till;
+  const { basket, math, busy, confirmed, debt, actions } = till;
   const needsCustomer = math.creditPart > 0;
+  // Extra cash as a Repayment: only for a Customer who owes, on an all-cash
+  // sale (one step never both lends and repays). Kept on screen while an
+  // amount is typed, so a problem with it can always be cleared.
+  const offerRepayment =
+    basket.customer !== null &&
+    ((debt !== null && debt > 0 && math.creditPart === 0) || basket.repayment > 0);
   const total = math.total;
   const discount = basket.basketDiscount;
 
@@ -45,6 +52,9 @@ export function PaymentPanel({
           className="rounded-md border border-green-300 bg-green-50 p-3 text-green-900"
         >
           <p className="text-lg font-semibold">{confirmed.label}</p>
+          {confirmed.repayment && (
+            <p className="text-sm font-medium">{confirmed.repayment}</p>
+          )}
           <p className="text-sm">Recorded. Tell the customer their number.</p>
           <Button size="sm" className="mt-2" onClick={actions.startNew}>
             New sale
@@ -62,6 +72,13 @@ export function PaymentPanel({
           <p className="text-2xl font-semibold tabular-nums">{formatDA(total)}</p>
         </div>
       </div>
+      {/* The Repayment rides under the total it is collected with. */}
+      {basket.repayment > 0 && debt !== null && (
+        <p className="-mt-2 text-right text-sm text-green-700">
+          + repayment {formatDA(basket.repayment)}, Debt after:{" "}
+          {formatDA(Math.max(0, debt - basket.repayment))}
+        </p>
+      )}
 
       <div className="flex items-center justify-between gap-3 text-sm">
         <label htmlFor="till-ask" className="text-muted-foreground">
@@ -140,6 +157,16 @@ export function PaymentPanel({
               <span className="block text-xs text-muted-foreground">
                 {basket.customer.phone}
               </span>
+              <span
+                className={cn(
+                  "block text-xs",
+                  debt !== null && debt > 0
+                    ? "font-medium text-amber-700"
+                    : "text-muted-foreground",
+                )}
+              >
+                {debt === null ? "Debt loading…" : debtLabel(debt)}
+              </span>
             </>
           ) : (
             <>
@@ -153,6 +180,32 @@ export function PaymentPanel({
           )}
         </span>
       </Button>
+
+      {offerRepayment && (
+        <div className="space-y-1 text-sm">
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="till-repayment" className="text-muted-foreground">
+              Extra cash as repayment
+            </label>
+            <input
+              id="till-repayment"
+              inputMode="numeric"
+              className={field}
+              placeholder="0"
+              value={basket.repayment === 0 ? "" : String(basket.repayment)}
+              onChange={(event) =>
+                // Capped at the Debt shown: more than owed is change, not a Repayment.
+                actions.setRepayment(
+                  Math.min(
+                    Number(event.target.value.replace(/[^\d]/g, "")),
+                    debt ?? Number.MAX_SAFE_INTEGER,
+                  ),
+                )
+              }
+            />
+          </div>
+        </div>
+      )}
 
       {math.problems.length > 0 && basket.lines.length > 0 && (
         <ul className="space-y-1 rounded-md bg-red-50 p-3 text-sm text-red-900">

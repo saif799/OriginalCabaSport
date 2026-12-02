@@ -226,3 +226,51 @@ describe("problems", () => {
     expect(m.problems.every((p) => p.message.length > 0)).toBe(true);
   });
 });
+
+describe("extra cash taken as a Repayment", () => {
+  it("is fine on an all-cash sale up to the Customer's Debt", () => {
+    expect(codes(basket({ hasCustomer: true, repayment: 3000, debt: 3000 }))).toEqual([]);
+    // No extra at all is no Repayment, whatever the Debt.
+    expect(codes(basket({ hasCustomer: true, repayment: 0, debt: 0 }))).toEqual([]);
+  });
+
+  it("flags an extra above the Debt, naming the Debt", () => {
+    const m = basketMath(basket({ hasCustomer: true, repayment: 3001, debt: 3000 }));
+    expect(m.problems.map((p) => p.code)).toEqual(["repayment-over-debt"]);
+    expect(m.problems[0].message).toContain("3");
+    expect(codes(basket({ hasCustomer: true, repayment: 100, debt: 0 }))).toEqual([
+      "repayment-over-debt",
+    ]);
+  });
+
+  it("skips the Debt check while the Debt is not known yet", () => {
+    expect(codes(basket({ hasCustomer: true, repayment: 3000, debt: null }))).toEqual([]);
+  });
+
+  it("flags any extra on a sale with a Credit Part", () => {
+    expect(
+      codes(basket({ hasCustomer: true, payment: "credit", repayment: 100, debt: 9000 })),
+    ).toEqual(["repayment-credit"]);
+    expect(
+      codes(
+        basket({ hasCustomer: true, payment: "split", cash: 1000, repayment: 100, debt: 9000 }),
+      ),
+    ).toEqual(["repayment-credit"]);
+  });
+
+  it("flags an extra with no Customer, and one that is not whole dinars", () => {
+    expect(codes(basket({ repayment: 100, debt: null }))).toEqual(["repayment-customer"]);
+    expect(codes(basket({ hasCustomer: true, repayment: 10.5, debt: 9000 }))).toEqual([
+      "repayment-amount",
+    ]);
+    expect(codes(basket({ hasCustomer: true, repayment: -1, debt: 9000 }))).toEqual([
+      "repayment-amount",
+    ]);
+  });
+
+  it("leaves the sale's own total, cash and Credit Part alone", () => {
+    expect(
+      basketMath(basket({ hasCustomer: true, repayment: 3000, debt: 9000 })),
+    ).toMatchObject({ total: 5000, cash: 5000, creditPart: 0 });
+  });
+});

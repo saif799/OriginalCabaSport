@@ -208,7 +208,7 @@ describe("findCustomersByPhone", () => {
 });
 
 describe("listCustomers", () => {
-  it("lists by name", async () => {
+  it("lists Customers who owe nothing by name", async () => {
     await add("Sara", "0666112233");
     await add("Amine", "0555605770");
     expect((await listCustomers({}, exec())).map((c) => c.name)).toEqual([

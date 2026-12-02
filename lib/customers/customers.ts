@@ -21,6 +21,7 @@ import {
   type DeliveryRecord,
 } from "@/lib/orders/deliveryRecord";
 import { canonicalPhone, phoneKey } from "@/lib/orders/phone";
+import { getDebts, getLastRepaymentDates } from "./credit";
 import {
   MIN_SEARCH_DIGITS,
   searchDigitCount,
@@ -40,6 +41,13 @@ export class PhoneTaken extends CustomerRefused {
 }
 
 export type Customer = CustomerSummary & { note: string | null; createdAt: Date };
+
+/** A Customer as the Customers list shows them: with what they owe. */
+export type CustomerListRow = Customer & {
+  debt: number;
+  /** The latest Repayment that stands; null when they never repaid. */
+  lastRepaymentAt: Date | null;
+};
 
 export type CustomerInput = { name: string; phone: string; note?: string | null };
 export type CustomerChange = Partial<CustomerInput>;
@@ -233,13 +241,14 @@ function escapeLike(text: string): string {
 }
 
 /**
- * Every Customer by name, narrowed by `filter` when it is not blank: a name
- * containing it (any case), or a phone containing its digits however typed.
+ * Every Customer, narrowed by `filter` when it is not blank: a name containing
+ * it (any case), or a phone containing its digits however typed. Largest Debt
+ * first, then by name, so those who owe nothing come last.
  */
 export async function listCustomers(
   { filter }: { filter?: string },
   exec: Executor = db,
-): Promise<Customer[]> {
+): Promise<CustomerListRow[]> {
   const text = filter?.trim() ?? "";
   const digits = text ? phoneKey(withoutCountryCode(text)) : null;
 
@@ -250,11 +259,25 @@ export async function listCustomers(
       )
     : undefined;
 
-  return (exec as typeof db)
+  const rows = await (exec as typeof db)
     .select(columns)
     .from(customers)
     .where(matches)
     .orderBy(asc(customers.name), asc(customers.createdAt));
+
+  const ids = rows.map((row) => row.id);
+  const [debts, lastRepayments] = await Promise.all([
+    getDebts(ids, exec),
+    getLastRepaymentDates(ids, exec),
+  ]);
+  // Already in name order, and the sort is stable: Debt alone decides here.
+  return rows
+    .map((row) => ({
+      ...row,
+      debt: debts.get(row.id) ?? 0,
+      lastRepaymentAt: lastRepayments.get(row.id) ?? null,
+    }))
+    .sort((a, b) => b.debt - a.debt);
 }
 
 /**

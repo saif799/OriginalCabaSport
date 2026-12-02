@@ -101,8 +101,9 @@ describe("the Till screen", () => {
     expect(screen.getByRole("button", { name: /Free line/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Paused \(0\)/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Today's sales \(0\)/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Repayment/ })).toBeTruthy();
     // Their work is not built yet: no button leads nowhere.
-    for (const absent of [/Repayment/, /Cash closing/, /Labels/]) {
+    for (const absent of [/Cash closing/, /Labels/]) {
       expect(screen.queryByRole("button", { name: absent })).toBeNull();
     }
   });

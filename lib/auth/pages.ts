@@ -92,7 +92,12 @@ const API_PAGES: Record<string, Partial<Record<string, PageKey[]>>> = {
   // The Till's "Select or add customer" picker and the Customers page share
   // all three.
   "/api/customers": { GET: ["till", "customers"], POST: ["till", "customers"] },
-  "/api/customers/*": { PATCH: ["till", "customers"] },
+  "/api/customers/*": { GET: ["till", "customers"], PATCH: ["till", "customers"] },
+  // Repayments are taken at the Till; the Customers page shows them but takes
+  // none. Voiding one (`/api/repayments/*/void`) is on purpose absent: the
+  // default-closed rule makes it the Owner's password Session's alone, and the
+  // Owner's PIN (Till only) can't reach it (ADR-0015 note, issue #44).
+  "/api/customers/*/repayments": { POST: ["till"] },
   "/api/inventory": { PATCH: ["home"] },
   "/api/lended-shoes": { GET: ["home"], POST: ["home", "rebalance"] },
   "/api/lended-shoes/bring-back": { POST: ["borrowers", "rebalance"] },

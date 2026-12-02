@@ -7,6 +7,8 @@
  * Price. A line with neither is unpriced and blocks Confirm until it is typed.
  */
 
+import { formatDA } from "@/lib/format";
+
 export type MathLine = {
   quantity: number;
   /** The resolved price; null when the piece is unpriced, or on a Free Line. */
@@ -27,6 +29,13 @@ export type BasketInput = {
   /** The cash part, read only on a split. */
   cash: number;
   hasCustomer: boolean;
+  /**
+   * Extra cash taken as a Repayment in the same step (issue #44); 0 or absent
+   * is none. It never changes the sale's own total, cash or Credit Part.
+   */
+  repayment?: number;
+  /** The picked Customer's Debt; null while it is not known (no check then). */
+  debt?: number | null;
 };
 
 export type ProblemCode =
@@ -37,7 +46,11 @@ export type ProblemCode =
   | "amount"
   | "discount"
   | "cash-split"
-  | "credit-customer";
+  | "credit-customer"
+  | "repayment-amount"
+  | "repayment-customer"
+  | "repayment-credit"
+  | "repayment-over-debt";
 
 export type BasketProblem = { code: ProblemCode; message: string };
 
@@ -149,6 +162,25 @@ export function basketMath(input: BasketInput): BasketMath {
 
   if (creditPart > 0 && !input.hasCustomer) {
     problem("credit-customer", "Credit needs a Customer.");
+  }
+
+  const repayment = input.repayment ?? 0;
+  if (repayment !== 0) {
+    if (!Number.isInteger(repayment) || repayment < 0) {
+      problem("repayment-amount", "A repayment is whole dinars above zero.");
+    } else if (!input.hasCustomer) {
+      problem("repayment-customer", "A repayment needs a Customer.");
+    } else if (creditPart > 0) {
+      // One step never both lends and repays.
+      problem("repayment-credit", "A repayment can't be taken on a sale with credit.");
+    } else if (input.debt != null && repayment > input.debt) {
+      problem(
+        "repayment-over-debt",
+        input.debt === 0
+          ? "This Customer owes nothing: no repayment."
+          : `The repayment can't be more than the Debt of ${formatDA(input.debt)}.`,
+      );
+    }
   }
 
   return { listTotal, subtotal, total, cash, creditPart, problems };

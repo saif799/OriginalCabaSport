@@ -68,6 +68,7 @@ describe("API routes", () => {
       "PATCH /api/admin/employees/sample",
       "PATCH /api/settings/tarifs/dhd",
       "POST /api/admin/employees",
+      "POST /api/repayments/sample/void",
       "POST /api/settings/sync/dhd",
       "POST /api/settings/sync/yalidine",
       "PUT /api/admin/owner-pin",
