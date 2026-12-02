@@ -10,7 +10,7 @@ import {
   type EventFamily,
 } from "@/lib/stock/eventFamily";
 import type { HistoryEvent, HistorySize } from "@/lib/stock/history";
-import { SHOP_TZ } from "@/lib/shopTime";
+import { SHOP_TZ, formatShopDay } from "@/lib/shopTime";
 import { statusBadgeClass } from "@/lib/orders/status";
 import { ALL_STATUSES } from "@/app/admin/(admin)/orders/params";
 
@@ -100,6 +100,13 @@ function TimelineRow({ event }: { event: HistoryEvent }) {
           <span className="min-w-40 flex-1 truncate">
             <span className="font-medium">{event.modelName}</span>{" "}
             <span className="text-muted-foreground">— {event.color}</span>
+            {event.tillSale && (
+              <span className="ml-2 text-xs text-muted-foreground">
+                Sale {event.tillSale.saleNumber} of{" "}
+                {formatShopDay(event.tillSale.shopDay)}
+                {event.reason === "cancel" ? " (voided)" : ""}
+              </span>
+            )}
           </span>
 
           <span className="flex flex-wrap gap-1">

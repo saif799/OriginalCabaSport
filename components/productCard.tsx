@@ -19,7 +19,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import SendOrderForm from "./sendShoeOrder";
 import EditInventoryDialog from "./EditInventoryDialog";
-import StoreSaleDialog from "./StoreSaleDialog";
 import InventoryTransferDialog, {
   type TransferLine,
 } from "./InventoryTransferDialog";
@@ -31,7 +30,6 @@ import {
   MoreHorizontal,
   Package,
   Pencil,
-  ShoppingCart,
   Undo2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -75,7 +73,6 @@ export default function ProductCard({
   const lenderId = params?.lenderId;
   const isBorrowerView = Boolean(lenderId);
   const [isOrderOpen, setIsOrderOpen] = useState(false);
-  const [isStoreSaleOpen, setIsStoreSaleOpen] = useState(false);
   const [isEditInventoryOpen, setIsEditInventoryOpen] = useState(false);
   const [isLendInventoryOpen, setIsLendInventoryOpen] = useState(false);
   const [isBringBackOpen, setIsBringBackOpen] = useState(false);
@@ -273,13 +270,6 @@ export default function ProductCard({
                 </DropdownMenuItem>
               ) : (
                 <>
-                  <DropdownMenuItem
-                    className="flex items-center gap-1"
-                    onSelect={() => setIsStoreSaleOpen(true)}
-                  >
-                    <ShoppingCart className="h-3 w-3" /> Store Sale
-                  </DropdownMenuItem>
-
                   {/* Only Shoes can sit at a Borrower (ADR-0012). */}
                   {canBeLent(kind) && (
                     <DropdownMenuItem
@@ -335,13 +325,6 @@ export default function ProductCard({
             </Dialog>
           ) : (
             <>
-              <Dialog open={isStoreSaleOpen} onOpenChange={setIsStoreSaleOpen}>
-                <StoreSaleDialog
-                  product={{ modelId, modelName, color, sizes, shoeId }}
-                  setIsStoreSaleOpen={setIsStoreSaleOpen}
-                />
-              </Dialog>
-
               <Dialog
                 open={isLendInventoryOpen}
                 onOpenChange={setIsLendInventoryOpen}

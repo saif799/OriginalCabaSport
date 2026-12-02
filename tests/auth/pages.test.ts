@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   GRANTABLE_PAGES,
+  NEW_EMPLOYEE_ACCESS,
+  OWNER_PIN_ACCESS,
   canOpen,
   employeeAccess,
   landingPath,
@@ -43,10 +45,53 @@ describe("pagesForPath", () => {
   });
 });
 
+describe("the Till", () => {
+  it("is a grantable page, first, so whoever holds it lands on it", () => {
+    expect(GRANTABLE_PAGES[0]).toMatchObject({ key: "till", href: "/admin/till" });
+    expect(pagesForPath("/admin/till")).toEqual(["till"]);
+    expect(landingPath(["till"], null)).toBe("/admin/till");
+    expect(landingPath(["till", "orders"], null)).toBe("/admin/till");
+    expect(landingPath(["orders"], null)).toBe("/admin/orders");
+  });
+
+  it("opens to the Owner's PIN, and to the Owner's password", () => {
+    expect(canOpen(OWNER_PIN_ACCESS, pagesForPath("/admin/till"))).toBe(true);
+    expect(canOpen(OWNER_PIN_ACCESS, pagesForPath("/admin/orders"))).toBe(false);
+    expect(canOpen("all", pagesForPath("/admin/till"))).toBe(true);
+  });
+
+  it("is what a new Employee starts with", () => {
+    expect(NEW_EMPLOYEE_ACCESS).toEqual(["till"]);
+  });
+
+  it("maps every request the Till screen makes to the Till, by method", () => {
+    const requests: [string, string][] = [
+      ["/api/till/products", "GET"],
+      ["/api/till/sales", "POST"],
+      ["/api/till/sales/today", "GET"],
+      ["/api/till/sales/abc/void", "POST"],
+      ["/api/till/paused", "GET"],
+      ["/api/till/paused", "POST"],
+      ["/api/till/paused/abc", "DELETE"],
+      ["/api/till/paused/abc/resume", "POST"],
+    ];
+    for (const [path, method] of requests) {
+      expect(pagesForApi(path, method), `${method} ${path}`).toEqual(["till"]);
+    }
+    expect(pagesForApi("/api/till/sales/abc/void", "DELETE")).toEqual([]);
+    expect(canOpen(["orders", "home"], pagesForApi("/api/till/sales", "POST"))).toBe(false);
+  });
+
+  it("no longer has a one-click store sale route", () => {
+    expect(pagesForApi("/api/store-sales", "POST")).toEqual([]);
+    expect(pagesForApi("/api/store-sales", "DELETE")).toEqual([]);
+  });
+});
+
 describe("pagesForApi", () => {
   it("goes by method as well as path", () => {
-    expect(pagesForApi("/api/store-sales", "POST")).toEqual(["home"]);
-    expect(pagesForApi("/api/store-sales", "DELETE")).toEqual(["orders"]);
+    expect(pagesForApi("/api/till/sales", "POST")).toEqual(["till"]);
+    expect(pagesForApi("/api/till/sales", "GET")).toEqual([]);
     expect(pagesForApi("/api/order", "DELETE")).toEqual(["orders"]);
     expect(pagesForApi("/api/order", "POST")).toEqual(["home", "borrowers"]);
     expect(pagesForApi("/api/order", "GET")).toEqual([]);

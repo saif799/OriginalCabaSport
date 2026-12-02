@@ -14,10 +14,11 @@
 /**
  * The pages an Employee can be given, in sidebar order — which is also the
  * order that decides where one lands. Settings and Analytics are absent on
- * purpose: they can never be ticked. The Till joins when its page exists, but
- * the API entries below already name it for the Owner's PIN.
+ * purpose: they can never be ticked. The Till is first, so whoever holds it
+ * lands on it after signing in.
  */
 export const GRANTABLE_PAGES = [
+  { key: "till", href: "/admin/till", label: "Till" },
   { key: "home", href: "/admin", label: "Home" },
   { key: "products", href: "/admin/products", label: "Products" },
   { key: "add-stock", href: "/admin/add-shoes", label: "Add Stock" },
@@ -33,16 +34,17 @@ export const GRANTABLE_PAGES = [
 
 export type GrantablePage = (typeof GRANTABLE_PAGES)[number]["key"];
 
-/**
- * A page a Session can hold. `till` is what the Owner's PIN opens; it has no
- * page yet, so nothing in the map below resolves to it.
- */
-export type PageKey = GrantablePage | "till";
+/** A page a Session can hold. */
+export type PageKey = GrantablePage;
 
 /** "all" is the Owner's password; a list is an Employee, or the Owner's PIN. */
 export type Access = "all" | readonly PageKey[];
 
+/** What the Owner's PIN opens: the Till alone, so a shared shop PC never reaches Settings. */
 export const OWNER_PIN_ACCESS: readonly PageKey[] = ["till"];
+
+/** What a new Employee starts with: the Till alone, so adding a seller is one step. */
+export const NEW_EMPLOYEE_ACCESS: readonly GrantablePage[] = ["till"];
 
 export const LOGIN_PATH = "/admin/login";
 export const NOT_ALLOWED_PATH = "/admin/not-allowed";
@@ -88,7 +90,7 @@ const API_PAGES: Record<string, Partial<Record<string, PageKey[]>>> = {
   "/api/borrowers": { GET: ["home", "rebalance"], POST: ["borrowers"] },
   "/api/borrowers/*": { PATCH: ["borrowers"], DELETE: ["borrowers"] },
   // The Till's "Select or add customer" picker and the Customers page share
-  // all three. The Till has no page yet; the Owner's PIN opens it already.
+  // all three.
   "/api/customers": { GET: ["till", "customers"], POST: ["till", "customers"] },
   "/api/customers/*": { PATCH: ["till", "customers"] },
   "/api/inventory": { PATCH: ["home"] },
@@ -104,7 +106,14 @@ const API_PAGES: Record<string, Partial<Record<string, PageKey[]>>> = {
   "/api/rebalance": { GET: ["rebalance"] },
   "/api/shoes": { GET: ["add-stock"] },
   "/api/status": { GET: ["orders"] },
-  "/api/store-sales": { POST: ["home"], DELETE: ["orders"] },
+  // Every request the Till screen makes.
+  "/api/till/paused": { GET: ["till"], POST: ["till"] },
+  "/api/till/paused/*": { DELETE: ["till"] },
+  "/api/till/paused/*/resume": { POST: ["till"] },
+  "/api/till/products": { GET: ["till"] },
+  "/api/till/sales": { POST: ["till"] },
+  "/api/till/sales/today": { GET: ["till"] },
+  "/api/till/sales/*/void": { POST: ["till"] },
 };
 
 const API_ROUTES = Object.entries(API_PAGES)

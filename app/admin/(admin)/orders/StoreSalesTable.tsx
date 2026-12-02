@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Download, Search, Undo2 } from "lucide-react";
-import { toast } from "sonner";
+import { Download, Flag, Search } from "lucide-react";
 
 import {
   Table,
@@ -14,26 +12,17 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import ConfirmDialog from "@/components/admin/ConfirmDialog";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { formatDA } from "@/lib/format";
+import { formatShopDay } from "@/lib/shopTime";
 import { useUrlParams } from "@/lib/hooks/useUrlParams";
+import type { TillSaleLineView, TillSaleView } from "@/lib/till/read";
 import type { DateMode } from "./params";
 
-export type StoreSaleRow = {
-  id: string;
-  createdAt: string | Date;
-  inventoryId: string;
-  size: string;
-  quantity: number;
-  shoeId: string;
-  color: string;
-  modelName: string;
-};
-
 interface StoreSalesTableProps {
-  data: StoreSaleRow[];
+  data: TillSaleView[];
   /** Rows matching the current filters, not the row count of this page. */
   total: number;
   page: number;
@@ -42,18 +31,41 @@ interface StoreSalesTableProps {
   dateMode: DateMode;
   from: string;
   to: string;
+  /** "owner", an Employee's id, or "" for everyone. */
+  seller: string;
+  withFreeLines: boolean;
+  sellers: { value: string; label: string }[];
   soldToday: number;
 }
 
-function formatDateTime(value: string | Date) {
-  const d = new Date(value);
-  return d.toLocaleString(undefined, {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
+function time(value: string | Date) {
+  return new Date(value).toLocaleTimeString(undefined, {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function lineName(line: TillSaleLineView) {
+  if (line.freeName !== null) return line.freeName;
+  return `${line.modelName} ${line.color} ${line.size}`;
+}
+
+/** The Charged Price, with the List Price under it where they differ. */
+function Price({ line }: { line: TillSaleLineView }) {
+  if (line.chargedPrice === null) {
+    return <span className="text-muted-foreground">no price</span>;
+  }
+  const differs = line.listPrice !== null && line.listPrice !== line.chargedPrice;
+  return (
+    <span className="whitespace-nowrap tabular-nums">
+      {formatDA(line.chargedPrice)}
+      {differs && (
+        <span className="ml-1 text-xs text-muted-foreground line-through">
+          {formatDA(line.listPrice!)}
+        </span>
+      )}
+    </span>
+  );
 }
 
 export function StoreSalesTable({
@@ -65,13 +77,13 @@ export function StoreSalesTable({
   dateMode,
   from,
   to,
+  seller,
+  withFreeLines,
+  sellers,
   soldToday,
 }: StoreSalesTableProps) {
-  const router = useRouter();
   const { isPending, setParams } = useUrlParams();
   const [search, setSearch] = useState(query);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [pendingRevert, setPendingRevert] = useState<StoreSaleRow | null>(null);
 
   useEffect(() => {
     if (search === query) return;
@@ -81,70 +93,72 @@ export function StoreSalesTable({
     return () => clearTimeout(timer);
   }, [search, query, setParams]);
 
-  const handleRevert = async (row: StoreSaleRow) => {
-    setPendingRevert(null);
-    setBusyId(row.id);
-    try {
-      const res = await fetch("/api/store-sales", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: row.id }),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err?.error || "Failed to revert sale");
-      }
-      toast.success("Sale reverted — stock restored");
-      // The removed row lived on a server-rendered page, so refetch rather than
-      // splicing local state — the pager and counts have to move with it.
-      router.refresh();
-    } catch (error) {
-      toast.error((error as Error).message || "Failed to revert sale");
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   /** Exports the rows on screen only — the rest of the result set is in the database. */
   const exportCsv = () => {
-    const header = ["Model", "Color", "Size", "Stock", "Sold"];
+    const header = [
+      "Sale",
+      "Day",
+      "Time",
+      "Seller",
+      "Customer",
+      "Customer phone",
+      "Lines",
+      "Basket discount",
+      "Total",
+      "Cash",
+      "Credit",
+      "Free lines",
+      "Voided",
+      "Voided by",
+    ];
     const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
-    const lines = data.map((r) =>
+    const money = (n: number | null) => (n === null ? "" : String(n));
+    const lines = data.map((sale) =>
       [
-        r.modelName,
-        r.color,
-        r.size,
-        String(r.quantity),
-        new Date(r.createdAt).toISOString(),
+        String(sale.saleNumber),
+        sale.shopDay,
+        new Date(sale.createdAt).toISOString(),
+        sale.seller ?? "",
+        sale.customer?.name ?? "",
+        sale.customer?.phone ?? "",
+        sale.lines
+          .map((l) => `${lineName(l)} x${l.quantity} @ ${money(l.chargedPrice)}`)
+          .join("; "),
+        String(sale.basketDiscount),
+        money(sale.total),
+        money(sale.cash),
+        String(sale.creditPart),
+        sale.hasFreeLine ? "yes" : "",
+        sale.voided ? new Date(sale.voided.at).toISOString() : "",
+        sale.voided?.by ?? "",
       ]
         .map(escape)
-        .join(",")
+        .join(","),
     );
     const csv = [header.map(escape).join(","), ...lines].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `store-sales-page-${page}-${new Date()
-      .toISOString()
-      .slice(0, 10)}.csv`;
+    a.download = `till-sales-page-${page}-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
-  const isFiltered = query !== "" || dateMode !== "all";
+  const isFiltered =
+    query !== "" || dateMode !== "all" || seller !== "" || withFreeLines;
 
   return (
     <div>
       <div className="flex flex-col gap-3 py-4 md:flex-row md:items-end md:justify-between">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <div className="relative">
             <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Search model or color..."
+              placeholder="Search item, Free Line or Customer..."
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              className="max-w-sm pl-8"
+              className="w-72 pl-8"
             />
           </div>
 
@@ -191,6 +205,34 @@ export function StoreSalesTable({
               />
             </div>
           )}
+
+          <select
+            aria-label="Seller"
+            value={seller}
+            onChange={(event) =>
+              setParams({ seller: event.target.value || null, page: null })
+            }
+            className="h-9 rounded-md border bg-background px-2 text-sm"
+          >
+            <option value="">All sellers</option>
+            {sellers.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+
+          <Button
+            variant={withFreeLines ? "default" : "outline"}
+            size="sm"
+            className="gap-2"
+            onClick={() =>
+              setParams({ free: withFreeLines ? null : "1", page: null })
+            }
+          >
+            <Flag className="h-4 w-4" />
+            With Free Lines
+          </Button>
         </div>
 
         <div className="flex items-center gap-3">
@@ -217,62 +259,109 @@ export function StoreSalesTable({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Product</TableHead>
-              <TableHead>Size</TableHead>
-              <TableHead>Stock</TableHead>
-              <TableHead>Sold</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead>Sale</TableHead>
+              <TableHead>Lines</TableHead>
+              <TableHead className="text-right">Total</TableHead>
+              <TableHead>Paid</TableHead>
+              <TableHead>Customer</TableHead>
+              <TableHead>Seller</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody
             className={cn(
               "transition-opacity",
-              isPending && "pointer-events-none opacity-50"
+              isPending && "pointer-events-none opacity-50",
             )}
           >
             {data.length ? (
-              data.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <div className="min-w-0">
-                        <div className="truncate font-medium">
-                          {row.modelName}
-                        </div>
-                        <div className="truncate text-xs text-muted-foreground">
-                          {row.color}
-                        </div>
-                      </div>
+              data.map((sale) => (
+                <TableRow
+                  key={sale.id}
+                  className={cn(sale.voided && "bg-muted/40 text-muted-foreground")}
+                >
+                  <TableCell className="whitespace-nowrap align-top">
+                    <div className="font-medium">
+                      Sale {sale.saleNumber} of {formatShopDay(sale.shopDay)}
                     </div>
+                    <div className="text-xs text-muted-foreground">
+                      {time(sale.createdAt)}
+                    </div>
+                    {sale.voided && (
+                      <Badge variant="destructive" className="mt-1">
+                        Voided{sale.voided.by ? ` by ${sale.voided.by}` : ""}
+                      </Badge>
+                    )}
                   </TableCell>
-                  <TableCell>{row.size}</TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={row.quantity === 0 ? "destructive" : "outline"}
-                    >
-                      {row.quantity} in stock
-                    </Badge>
+                  <TableCell className="align-top">
+                    <ul className="space-y-1">
+                      {sale.lines.map((line) => (
+                        <li key={line.id} className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                          <span className={cn(sale.voided && "line-through")}>
+                            {lineName(line)} × {line.quantity}
+                          </span>
+                          {line.freeName !== null && (
+                            <Badge
+                              variant="outline"
+                              className="gap-1 border-amber-500 text-amber-700"
+                              title="Not in the catalog: add it through Add Stock."
+                            >
+                              <Flag className="h-3 w-3" />
+                              Free Line
+                            </Badge>
+                          )}
+                          <Price line={line} />
+                        </li>
+                      ))}
+                    </ul>
+                    {sale.basketDiscount > 0 && (
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        Basket Discount −{formatDA(sale.basketDiscount)}
+                      </div>
+                    )}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                    {formatDateTime(row.createdAt)}
+                  <TableCell className="whitespace-nowrap text-right align-top tabular-nums">
+                    {sale.total === null ? (
+                      <span className="text-muted-foreground">no price</span>
+                    ) : (
+                      formatDA(sale.total)
+                    )}
                   </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setPendingRevert(row)}
-                      disabled={busyId === row.id}
-                      className="gap-2"
-                    >
-                      <Undo2 className="h-4 w-4" />
-                      Revert
-                    </Button>
+                  <TableCell className="whitespace-nowrap align-top text-sm tabular-nums">
+                    {sale.cash === null ? (
+                      "—"
+                    ) : (
+                      <>
+                        <div>Cash {formatDA(sale.cash)}</div>
+                        {sale.creditPart > 0 && (
+                          <div className="text-amber-700">
+                            Credit {formatDA(sale.creditPart)}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </TableCell>
+                  <TableCell className="align-top text-sm">
+                    {sale.customer ? (
+                      <>
+                        <div>{sale.customer.name}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {sale.customer.phone}
+                        </div>
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </TableCell>
+                  <TableCell className="align-top text-sm">
+                    {sale.seller ?? (
+                      <span className="text-muted-foreground">—</span>
+                    )}
                   </TableCell>
                 </TableRow>
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={5} className="h-32 text-center">
+                <TableCell colSpan={6} className="h-32 text-center">
                   <p className="text-sm font-medium">No store sales match.</p>
                   <p className="mt-1 text-sm text-muted-foreground">
                     {query ? `Nothing matching "${query}"` : "Nothing recorded"}
@@ -294,6 +383,8 @@ export function StoreSalesTable({
                           date: null,
                           from: null,
                           to: null,
+                          seller: null,
+                          free: null,
                           page: null,
                         });
                       }}
@@ -329,24 +420,6 @@ export function StoreSalesTable({
           Next
         </Button>
       </div>
-
-      <ConfirmDialog
-        open={pendingRevert !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingRevert(null);
-        }}
-        title="Revert this sale?"
-        description={
-          pendingRevert
-            ? `${pendingRevert.modelName} ${pendingRevert.color} (size ${pendingRevert.size}) goes back into stock.`
-            : undefined
-        }
-        confirmLabel="Revert"
-        destructive
-        onConfirm={() => {
-          if (pendingRevert) handleRevert(pendingRevert);
-        }}
-      />
     </div>
   );
 }

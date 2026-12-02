@@ -12,7 +12,8 @@ import {
   shoes,
   stautsGroupsTable,
   stockMovements,
-  storeSales,
+  tillSaleLines,
+  tillSales,
 } from "@/lib/schema";
 import {
   backfillStockMovements,
@@ -322,6 +323,24 @@ describe("reconstructMovements", () => {
       expect(told(rows)).toMatchObject([{ reason: "sale", orderId: null, at: "2026-10-08T11:00:00.000Z" }]);
     });
 
+    it("never matches a live row that carries a Till Sale id to a pre-till sale", () => {
+      // A live Till Sale row sits within a moment of a pre-till sale of the
+      // same size, but it belongs to its own sale: the pre-till one is still
+      // the past, and still to be told.
+      const rows = reconstructMovements({
+        ...NOTHING,
+        live: [
+          liveRow({
+            reason: "sale",
+            tillSaleId: "till-1",
+            occurredAt: new Date("2026-10-08T12:00:00.250Z"),
+          }),
+        ],
+        storeSales: [{ inventoryId: "s38", soldAt: new Date("2026-10-08T12:00:00.100Z") }],
+      });
+      expect(told(rows)).toMatchObject([{ reason: "sale", at: "2026-10-08T12:00:00.100Z" }]);
+    });
+
     it("recognises the first live store sale, whose own row is a moment older than the ledger's", () => {
       // store_sales stamps the transaction's start; the ledger stamps the
       // movement inside it. The sale that started the ledger is therefore
@@ -401,7 +420,17 @@ describe("backfillStockMovements", () => {
       createdAt: "2026-03-01",
     });
     await db.insert(orderItems).values({ orderId: "DHD-1", shoeInventoryId: size.id, quantity: 2 });
-    await db.insert(storeSales).values({ shoeInventoryId: size.id, createdAt: new Date("2026-03-02T15:00:00Z") });
+    // The old store sale, as the conversion leaves it: a pre-till Till Sale.
+    const [preTill] = await db
+      .insert(tillSales)
+      .values({
+        shopDay: "2026-03-02",
+        saleNumber: 1,
+        preTill: true,
+        createdAt: new Date("2026-03-02T15:00:00Z"),
+      })
+      .returning();
+    await db.insert(tillSaleLines).values({ tillSaleId: preTill.id, shoeInventoryId: size.id, quantity: 1 });
     // Written straight to the table: this is the past, from before the ledger.
     await db.insert(LendedShoes).values({
       shoeInventoryId: size.id,

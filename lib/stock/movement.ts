@@ -58,6 +58,11 @@ export type MovementInput = MovedBy &
       borrowerId?: string;
       /** The order this movement belongs to, for the ledger and the notifier queue. */
       orderId?: string;
+      /**
+       * The Till Sale this movement belongs to — a sale, or the cancel that
+       * voids it. One link or the other, never both with `orderId`.
+       */
+      tillSaleId?: string;
     }
   | {
       reason: "arrival";
@@ -234,9 +239,14 @@ async function runMovement(
   const { reason, items } = input;
   const borrowerId = input.reason === "arrival" ? undefined : input.borrowerId;
   const orderId = input.reason === "arrival" ? undefined : input.orderId;
+  const tillSaleId = input.reason === "arrival" ? undefined : input.tillSaleId;
   const arrivalId = input.reason === "arrival" ? input.arrivalId : undefined;
   const direction = DIRECTION[reason];
   const lendedSign = LENDED_SIGN[reason];
+
+  if (orderId && tillSaleId) {
+    throw new Error("A movement belongs to an order or a Till Sale, not both");
+  }
 
   if (BORROWER_REQUIRED.has(reason) && !borrowerId) {
     throw new Error(`Movement reason "${reason}" requires a borrowerId`);
@@ -306,6 +316,7 @@ async function runMovement(
         quantityAfter: after,
         borrowerId: borrowerId ?? null,
         orderId: orderId ?? null,
+        tillSaleId: tillSaleId ?? null,
         arrivalId: arrivalId ?? null,
       });
     }

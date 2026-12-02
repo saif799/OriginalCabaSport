@@ -43,7 +43,7 @@ describe("matcher", () => {
   it("covers the admin surface it is supposed to gate", () => {
     expect(matches("/admin")).toBe(true);
     expect(matches("/admin/orders")).toBe(true);
-    expect(matches("/api/store-sales")).toBe(true);
+    expect(matches("/api/till/sales")).toBe(true);
   });
 
   it("still covers the storefront it has always routed", () => {
@@ -77,7 +77,7 @@ describe("unauthenticated", () => {
   });
 
   it("401s an API route rather than redirecting it", async () => {
-    const res = await proxy(request("/api/store-sales", { method: "POST" }));
+    const res = await proxy(request("/api/till/sales", { method: "POST" }));
     expect(res.status).toBe(401);
   });
 
@@ -244,7 +244,7 @@ describe("an Employee's token", () => {
 });
 
 describe("the Owner's PIN token", () => {
-  it("opens only the Till, which no page is yet", async () => {
+  it("opens only the Till", async () => {
     const pin = await createSessionToken({ kind: "owner-pin" });
     expect(
       (await proxy(request("/api/rebalance", { cookie: pin }))).status,

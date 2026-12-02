@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -292,7 +293,6 @@ export const employees = pgTable("employees", {
 });
 
 /**
-/**
  * Someone the shop chose to record: the Till names one on a sale with a Credit
  * Part. Never deleted, so every sale made to them keeps their name. Written
  * only by `lib/customers/customers.ts`.
@@ -315,6 +315,7 @@ export const customers = pgTable(
   (t) => [uniqueIndex("customers_canonical_phone_idx").on(t.canonicalPhone)],
 );
 
+/**
  * One PIN per person, the Owner included. In one table so the database itself
  * keeps PINs unique across everyone — the PIN alone says who is signing in.
  */
@@ -323,6 +324,119 @@ export const accessPins = pgTable("access_pins", {
   holder: varchar("holder").primaryKey(),
   /** `hashPin` of the PIN; keyed on AUTH_SECRET. */
   pinHash: varchar("pin_hash").notNull().unique(),
+});
+
+/**
+ * A Till Sale (ADR-0014): one sale rung up at the shop counter, its own record
+ * and not an Order. Written only by `lib/till`. A confirmed sale never changes;
+ * the one thing that happens to it is a void, which keeps the row and marks it.
+ *
+ * `id` is minted by the Till when the Basket starts, so a Confirm repeated by a
+ * double press or a dropped connection finds its sale instead of making a
+ * second. `sale_number` restarts at 1 every `shop_day` and is never reused.
+ *
+ * A `pre_till` sale is a converted old store sale: one line, no prices, no
+ * Seller, so the money columns are null.
+ */
+export const tillSales = pgTable(
+  "till_sales",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** The Algiers date it was confirmed on (`lib/shopTime`). */
+    shopDay: date("shop_day", { mode: "string" }).notNull(),
+    saleNumber: integer("sale_number").notNull(),
+    /** DZD taken off the lines' subtotal as a whole. */
+    basketDiscount: integer("basket_discount").notNull().default(0),
+    /** Subtotal of Charged Prices − Basket Discount. */
+    total: integer("total"),
+    /** What was paid in cash: never the amount handed over, never the change. */
+    cash: integer("cash"),
+    /** The part left owing; needs a Customer. */
+    creditPart: integer("credit_part").notNull().default(0),
+    customerId: uuid("customer_id").references(() => customers.id),
+    /** Who rang it up (ADR-0015): same shape as `stock_movements.actor_*`. */
+    sellerKind: varchar("seller_kind", { enum: ["owner", "employee"] }),
+    sellerEmployeeId: uuid("seller_employee_id").references(() => employees.id),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidedByKind: varchar("voided_by_kind", { enum: ["owner", "employee"] }),
+    voidedByEmployeeId: uuid("voided_by_employee_id").references(
+      () => employees.id,
+    ),
+    preTill: boolean("pre_till").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique("till_sales_day_number_unique").on(t.shopDay, t.saleNumber),
+    index("till_sales_created_idx").on(t.createdAt),
+    check("till_sales_pays_total", sql`${t.total} IS NULL OR ${t.cash} + ${t.creditPart} = ${t.total}`),
+    check("till_sales_credit_names_customer", sql`${t.creditPart} = 0 OR ${t.customerId} IS NOT NULL`),
+  ],
+);
+
+/**
+ * One line of a Till Sale: a size and how many, or a Free Line (a typed name,
+ * no size, no stock). `list_price` is the resolved price frozen at Confirm, kept
+ * beside `charged_price` so every discount stays visible.
+ */
+export const tillSaleLines = pgTable(
+  "till_sale_lines",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tillSaleId: uuid("till_sale_id")
+      .notNull()
+      .references(() => tillSales.id, { onDelete: "cascade" }),
+    /** Null on a Free Line. */
+    shoeInventoryId: uuid("shoe_inventory_id").references(
+      () => shoeInventory.id,
+    ),
+    /** Set only on a Free Line. */
+    freeName: varchar("free_name"),
+    quantity: integer("quantity").notNull(),
+    /** Null when unpriced, on a Free Line and on a pre-till line. */
+    listPrice: integer("list_price"),
+    /** Null only on a pre-till line. */
+    chargedPrice: integer("charged_price"),
+  },
+  (t) => [
+    // A size once per sale (many Free Lines are fine: a null never collides).
+    unique("till_sale_lines_sale_size_unique").on(t.tillSaleId, t.shoeInventoryId),
+    index("till_sale_lines_inventory_idx").on(t.shoeInventoryId),
+    check("till_sale_lines_quantity", sql`${t.quantity} >= 1`),
+    check("till_sale_lines_charged", sql`${t.chargedPrice} IS NULL OR ${t.chargedPrice} >= 0`),
+  ],
+);
+
+/** What a Paused Basket remembers of the screen (no List Price: see `lib/till`). */
+export type PausedBasketData = {
+  lines: (
+    | { inventoryId: string; quantity: number; chargedPrice: number | null }
+    | { freeName: string; quantity: number; chargedPrice: number | null }
+  )[];
+  basketDiscount: number;
+  payment: "cash" | "credit" | "split";
+  cash: number;
+  customerId: string | null;
+};
+
+/**
+ * A Basket set aside so the next customer can be served. Shared by every Till
+ * PC; thrown away once its `shop_day` is over. Moves no stock and takes no Sale
+ * Number. Its `id` is the Basket's own, which becomes the Till Sale's id if it
+ * is confirmed.
+ */
+export const pausedBaskets = pgTable("paused_baskets", {
+  id: uuid().primaryKey(),
+  shopDay: date("shop_day", { mode: "string" }).notNull(),
+  pausedAt: timestamp("paused_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  pausedByKind: varchar("paused_by_kind", { enum: ["owner", "employee"] }),
+  pausedByEmployeeId: uuid("paused_by_employee_id").references(
+    () => employees.id,
+  ),
+  basket: jsonb("basket").$type<PausedBasketData>().notNull(),
 });
 
 /**
@@ -367,6 +481,10 @@ export const stockMovements = pgTable(
     arrivalId: uuid("arrival_id").references(() => arrivals.id, {
       onDelete: "set null",
     }),
+    // The Till Sale a sale or its void belongs to; never together with orderId.
+    tillSaleId: uuid("till_sale_id").references(() => tillSales.id, {
+      onDelete: "set null",
+    }),
     note: varchar("note"),
     // Who made it (ADR-0015). Both null when nobody did — a customer's
     // checkout, the courier sync on its cron — and on every row written before
@@ -386,6 +504,7 @@ export const stockMovements = pgTable(
     ),
     index("stock_movements_group_id_idx").on(t.groupId),
     index("stock_movements_order_id_idx").on(t.orderId),
+    index("stock_movements_till_sale_id_idx").on(t.tillSaleId),
   ],
 );
 

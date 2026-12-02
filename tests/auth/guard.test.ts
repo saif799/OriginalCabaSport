@@ -126,8 +126,8 @@ describe("an Employee", () => {
     expect(await pageGoesTo("gallery")).toBe("/admin/not-allowed");
     expect(await status("/api/rebalance")).toBe(403);
     // Same path, another page's method.
-    expect(await status("/api/store-sales", "POST")).toBe(403);
-    expect(await status("/api/store-sales", "DELETE")).toBe(200);
+    expect(await status("/api/order", "POST")).toBe(403);
+    expect(await status("/api/order", "DELETE")).toBe(200);
   });
 
   it("is refused Settings, Analytics and anything unmapped", async () => {

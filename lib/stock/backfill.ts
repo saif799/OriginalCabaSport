@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 
 import { db, txClient, type Executor } from "@/lib/db";
 import {
@@ -10,7 +10,8 @@ import {
   ordersTable,
   shoeInventory,
   stockMovements,
-  storeSales,
+  tillSaleLines,
+  tillSales,
 } from "@/lib/schema";
 import {
   CANCELED_STATUS_ID,
@@ -42,6 +43,8 @@ export type BackfillSources = {
     shoeInventoryId: string;
     borrowerId: string | null;
     orderId: string | null;
+    /** Set on a Till Sale's rows: those are linked, never matched by time. */
+    tillSaleId?: string | null;
     arrivalId: string | null;
     lendedDelta: number;
     occurredAt: Date;
@@ -63,6 +66,7 @@ export type BackfillSources = {
   }[];
   orderItems: { id: string; orderId: string; inventoryId: string; quantity: number }[];
   echangeReturns: { echangeId: string; orderItemId: string; quantity: number }[];
+  /** The pre-till Till Sales: the old store sales, one piece each, converted. */
   storeSales: { inventoryId: string; soldAt: Date }[];
   lended: {
     inventoryId: string;
@@ -295,13 +299,14 @@ export function reconstructMovements(sources: BackfillSources): ReconstructedMov
     }
   }
 
-  // Store sales carry no link the ledger could be matched on, only a time —
-  // and not quite the same time: `store_sales` stamps the start of the
-  // transaction, the ledger the movement inside it, each by its own clock. So
-  // a sale is the ledger's if it is later than the first live row, or sits
-  // within a moment of a live shop sale of the same size.
+  // Old store sales (now pre-till Till Sales) carry no link the ledger could be
+  // matched on, only a time — and not quite the same time: the sale stamped the
+  // start of the transaction, the ledger the movement inside it, each by its
+  // own clock. So a sale is the ledger's if it is later than the first live
+  // row, or sits within a moment of a live shop sale of the same size. A live
+  // row that carries a Till Sale id belongs to that sale and is never matched.
   const liveShopSales = sources.live
-    .filter((row) => row.reason === "sale" && !row.orderId)
+    .filter((row) => row.reason === "sale" && !row.orderId && !row.tillSaleId)
     .map((row) => ({ ...row, matched: false }));
   for (const sale of sources.storeSales) {
     if (firstLive && sale.soldAt >= firstLive) continue;
@@ -354,6 +359,7 @@ async function loadSources(e: typeof db): Promise<BackfillSources> {
         shoeInventoryId: stockMovements.shoeInventoryId,
         borrowerId: stockMovements.borrowerId,
         orderId: stockMovements.orderId,
+        tillSaleId: stockMovements.tillSaleId,
         arrivalId: stockMovements.arrivalId,
         lendedDelta: stockMovements.lendedDelta,
         occurredAt: stockMovements.occurredAt,
@@ -397,9 +403,15 @@ async function loadSources(e: typeof db): Promise<BackfillSources> {
       })
       .from(echangeReturns),
     e
-      .select({ inventoryId: storeSales.shoeInventoryId, soldAt: storeSales.createdAt })
-      .from(storeSales)
-      .orderBy(asc(storeSales.createdAt)),
+      .select({
+        // Never null: the filter below leaves out a Free Line.
+        inventoryId: sql<string>`${tillSaleLines.shoeInventoryId}`,
+        soldAt: tillSales.createdAt,
+      })
+      .from(tillSaleLines)
+      .innerJoin(tillSales, eq(tillSaleLines.tillSaleId, tillSales.id))
+      .where(and(eq(tillSales.preTill, true), isNotNull(tillSaleLines.shoeInventoryId)))
+      .orderBy(asc(tillSales.createdAt)),
     e
       .select({
         inventoryId: LendedShoes.shoeInventoryId,

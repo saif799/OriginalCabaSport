@@ -124,7 +124,7 @@ describe("ProductCard lend action", () => {
 });
 
 describe("ProductCard lend action for a Kind a Borrower cannot hold", () => {
-  it("offers no Lend for Clothes or Accessories, and keeps the other actions", async () => {
+  it("offers no Lend for Clothes or Accessories, and no store sale", async () => {
     for (const kind of ["clothes", "accessories"]) {
       render(<ProductCard product={{ ...product, kind }} selectshoe={vi.fn()} />);
       const u = user();
@@ -132,7 +132,9 @@ describe("ProductCard lend action for a Kind a Borrower cannot hold", () => {
 
       const labels = screen.getAllByRole("menuitem").map((el) => el.textContent ?? "");
       expect(labels.some((text) => /lend/i.test(text))).toBe(false);
-      expect(labels.some((text) => /store sale/i.test(text))).toBe(true);
+      // The one-click store sale is gone: every counter sale goes through the Till.
+      expect(labels.some((text) => /store sale/i.test(text))).toBe(false);
+      expect(labels.length).toBeGreaterThan(0);
       cleanup();
     }
   });

@@ -16,6 +16,7 @@ import {
   shoes,
   stautsGroupsTable,
   stockMovements,
+  tillSales,
 } from "@/lib/schema";
 import { CANCELED_STATUS_ID, RETURNED_STATUS_ID } from "@/lib/orders/status";
 import {
@@ -95,6 +96,8 @@ export type HistoryEvent = {
   /** `statusId`/`statusName` are the order's status *now*, not at the time. */
   order: { id: string; statusId: string; statusName: string | null; type: number } | null;
   arrival: { id: string; reference: string | null } | null;
+  /** The counter sale this movement belongs to — a sale, or the void that returned it. */
+  tillSale: { id: string; saleNumber: number; shopDay: string } | null;
   note: string | null;
   /** The name of whoever made it; null when nobody did, or nobody was recorded. */
   madeBy: string | null;
@@ -156,6 +159,9 @@ export async function getMovementHistory(
       orderType: ordersTable.type,
       arrivalId: stockMovements.arrivalId,
       arrivalReference: arrivals.reference,
+      tillSaleId: stockMovements.tillSaleId,
+      tillSaleNumber: tillSales.saleNumber,
+      tillSaleDay: tillSales.shopDay,
       actorKind: stockMovements.actorKind,
       employeeName: employees.name,
       // Counts events, not ledger rows: the window runs over the groups.
@@ -169,6 +175,7 @@ export async function getMovementHistory(
     .leftJoin(ordersTable, eq(stockMovements.orderId, ordersTable.id))
     .leftJoin(stautsGroupsTable, eq(ordersTable.statusId, stautsGroupsTable.id))
     .leftJoin(arrivals, eq(stockMovements.arrivalId, arrivals.id))
+    .leftJoin(tillSales, eq(stockMovements.tillSaleId, tillSales.id))
     .leftJoin(employees, eq(stockMovements.actorEmployeeId, employees.id))
     .where(
       and(
@@ -194,6 +201,9 @@ export async function getMovementHistory(
       ordersTable.type,
       stockMovements.arrivalId,
       arrivals.reference,
+      stockMovements.tillSaleId,
+      tillSales.saleNumber,
+      tillSales.shopDay,
       stockMovements.actorKind,
       stockMovements.actorEmployeeId,
       employees.name,
@@ -238,6 +248,10 @@ export async function getMovementHistory(
       arrival: row.arrivalId
         ? { id: row.arrivalId, reference: row.arrivalReference }
         : null,
+      tillSale:
+        row.tillSaleId && row.tillSaleNumber !== null && row.tillSaleDay
+          ? { id: row.tillSaleId, saleNumber: row.tillSaleNumber, shopDay: row.tillSaleDay }
+          : null,
       note: row.note,
       madeBy: row.actorKind === "owner" ? OWNER_NAME : row.employeeName,
     };

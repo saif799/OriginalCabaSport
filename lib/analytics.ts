@@ -13,7 +13,8 @@ import {
   shoeModels,
   shoes,
   stautsGroupsTable,
-  storeSales,
+  tillSaleLines,
+  tillSales,
 } from "@/lib/schema";
 import { sql } from "drizzle-orm";
 import wilayas from "@/wilayas.json";
@@ -23,6 +24,19 @@ import {
   RETURNED_STATUS_ID,
   CANCELED_STATUS_ID,
 } from "@/lib/orders/status";
+
+/**
+ * The shop's counter sales as pieces: one row per line of a Till Sale that
+ * stands (not voided) and names a size. A Free Line names no Product, so it is
+ * left out; there is no Till Sale revenue here (that waits on the till
+ * analytics). Columns: created_at, shoe_inventory_id, quantity.
+ */
+const STORE_PIECES = sql`(
+  SELECT ts.created_at AS created_at, tl.shoe_inventory_id AS shoe_inventory_id, tl.quantity AS quantity
+  FROM ${tillSales} ts
+  JOIN ${tillSaleLines} tl ON tl.till_sale_id = ts.id
+  WHERE ts.voided_at IS NULL AND tl.shoe_inventory_id IS NOT NULL
+)`;
 
 export const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -154,7 +168,7 @@ async function getKpis(year: number, month: number): Promise<Kpis> {
         COUNT(*) FILTER (WHERE ${shoeInventory.quantity} = 0)::int AS out_of_stock
       FROM ${shoeInventory}
     `),
-    db.execute(sql`SELECT COUNT(*)::int AS units FROM ${storeSales} WHERE EXTRACT(YEAR FROM ${storeSales.createdAt}) = ${year} AND EXTRACT(MONTH FROM ${storeSales.createdAt}) = ${month}`),
+    db.execute(sql`SELECT COALESCE(SUM(ss.quantity), 0)::int AS units FROM ${STORE_PIECES} ss WHERE EXTRACT(YEAR FROM ss.created_at) = ${year} AND EXTRACT(MONTH FROM ss.created_at) = ${month}`),
     // Saif Payment: total shoe quantity from orders, excluding source k/m and store sales
     db.execute(sql`
       SELECT COALESCE(SUM(${orderItems.quantity}), 0)::int AS units
@@ -203,9 +217,9 @@ async function getMonthlyTrends(year: number): Promise<MonthlyRow[]> {
       GROUP BY 1
     ),
     s AS (
-      SELECT EXTRACT(MONTH FROM ${storeSales.createdAt})::int AS m, COUNT(*)::int AS store_sales
-      FROM ${storeSales}
-      WHERE EXTRACT(YEAR FROM ${storeSales.createdAt}) = ${year}
+      SELECT EXTRACT(MONTH FROM ss.created_at)::int AS m, COALESCE(SUM(ss.quantity), 0)::int AS store_sales
+      FROM ${STORE_PIECES} ss
+      WHERE EXTRACT(YEAR FROM ss.created_at) = ${year}
       GROUP BY 1
     )
     SELECT months.m AS m,
@@ -346,10 +360,10 @@ async function getTopSold(
         AND EXTRACT(YEAR FROM ${ordersTable.createdAt}) = ${year}
         AND EXTRACT(MONTH FROM ${ordersTable.createdAt}) = ${month}
       UNION ALL
-      SELECT ${storeSales.shoeInventoryId} AS inv_id, 1 AS qty
-      FROM ${storeSales}
-      WHERE EXTRACT(YEAR FROM ${storeSales.createdAt}) = ${year}
-        AND EXTRACT(MONTH FROM ${storeSales.createdAt}) = ${month}
+      SELECT ss.shoe_inventory_id AS inv_id, ss.quantity::int AS qty
+      FROM ${STORE_PIECES} ss
+      WHERE EXTRACT(YEAR FROM ss.created_at) = ${year}
+        AND EXTRACT(MONTH FROM ss.created_at) = ${month}
     )
     SELECT ${groupCol} AS label, SUM(sold.qty)::int AS units
     FROM sold
@@ -504,8 +518,8 @@ export async function getModelComparison(params: {
       AND o.created_at >= ${fromISO} AND o.created_at < ${toExclusive}
       AND m.id::text IN (${idList})
     UNION ALL
-    SELECT ss.created_at::timestamptz AS dt, si.size AS size, m.id AS model_id, 1 AS qty
-    FROM ${storeSales} ss
+    SELECT ss.created_at::timestamptz AS dt, si.size AS size, m.id AS model_id, ss.quantity::int AS qty
+    FROM ${STORE_PIECES} ss
     JOIN ${shoeInventory} si ON si.id = ss.shoe_inventory_id
     JOIN ${shoes} sh ON sh.id = si.shoe_id
     JOIN ${shoeModels} m ON m.id = sh.model_id
@@ -690,7 +704,7 @@ export async function getAvailableMonthOptions(): Promise<MonthOption[]> {
     FROM (
       SELECT ${ordersTable.createdAt} AS d FROM ${ordersTable}
       UNION ALL
-      SELECT ${storeSales.createdAt} AS d FROM ${storeSales}
+      SELECT ss.created_at AS d FROM ${STORE_PIECES} ss
     ) dates
     WHERE d IS NOT NULL
     ORDER BY y DESC, m DESC
@@ -841,10 +855,10 @@ export async function getMonthComparison(monthKeys: string[]): Promise<MonthComp
             AND EXTRACT(MONTH FROM ${ordersTable.createdAt}) = ${m.month}
         `),
         db.execute(sql`
-          SELECT COUNT(*)::int AS units
-          FROM ${storeSales}
-          WHERE EXTRACT(YEAR FROM ${storeSales.createdAt}) = ${m.year}
-            AND EXTRACT(MONTH FROM ${storeSales.createdAt}) = ${m.month}
+          SELECT COALESCE(SUM(ss.quantity), 0)::int AS units
+          FROM ${STORE_PIECES} ss
+          WHERE EXTRACT(YEAR FROM ss.created_at) = ${m.year}
+            AND EXTRACT(MONTH FROM ss.created_at) = ${m.month}
         `),
         db.execute(sql`
           SELECT COALESCE(SUM(${orderItems.quantity}), 0)::int AS units
@@ -874,8 +888,8 @@ export async function getMonthComparison(monthKeys: string[]): Promise<MonthComp
               AND EXTRACT(YEAR FROM o.created_at) = ${m.year}
               AND EXTRACT(MONTH FROM o.created_at) = ${m.month}
             UNION ALL
-            SELECT EXTRACT(DAY FROM ss.created_at)::int AS day, 1 AS qty
-            FROM ${storeSales} ss
+            SELECT EXTRACT(DAY FROM ss.created_at)::int AS day, ss.quantity::int AS qty
+            FROM ${STORE_PIECES} ss
             WHERE EXTRACT(YEAR FROM ss.created_at) = ${m.year}
               AND EXTRACT(MONTH FROM ss.created_at) = ${m.month}
           )
@@ -892,8 +906,8 @@ export async function getMonthComparison(monthKeys: string[]): Promise<MonthComp
               AND EXTRACT(YEAR FROM o.created_at) = ${m.year}
               AND EXTRACT(MONTH FROM o.created_at) = ${m.month}
             UNION ALL
-            SELECT ss.shoe_inventory_id AS inv_id, 1 AS qty
-            FROM ${storeSales} ss
+            SELECT ss.shoe_inventory_id AS inv_id, ss.quantity::int AS qty
+            FROM ${STORE_PIECES} ss
             WHERE EXTRACT(YEAR FROM ss.created_at) = ${m.year}
               AND EXTRACT(MONTH FROM ss.created_at) = ${m.month}
           )
@@ -914,8 +928,8 @@ export async function getMonthComparison(monthKeys: string[]): Promise<MonthComp
               AND EXTRACT(YEAR FROM o.created_at) = ${m.year}
               AND EXTRACT(MONTH FROM o.created_at) = ${m.month}
             UNION ALL
-            SELECT ss.shoe_inventory_id AS inv_id, 1 AS qty
-            FROM ${storeSales} ss
+            SELECT ss.shoe_inventory_id AS inv_id, ss.quantity::int AS qty
+            FROM ${STORE_PIECES} ss
             WHERE EXTRACT(YEAR FROM ss.created_at) = ${m.year}
               AND EXTRACT(MONTH FROM ss.created_at) = ${m.month}
           )
@@ -936,8 +950,8 @@ export async function getMonthComparison(monthKeys: string[]): Promise<MonthComp
               AND EXTRACT(YEAR FROM o.created_at) = ${m.year}
               AND EXTRACT(MONTH FROM o.created_at) = ${m.month}
             UNION ALL
-            SELECT si.size AS size, 1 AS qty
-            FROM ${storeSales} ss
+            SELECT si.size AS size, ss.quantity::int AS qty
+            FROM ${STORE_PIECES} ss
             JOIN ${shoeInventory} si ON si.id = ss.shoe_inventory_id
             WHERE EXTRACT(YEAR FROM ss.created_at) = ${m.year}
               AND EXTRACT(MONTH FROM ss.created_at) = ${m.month}

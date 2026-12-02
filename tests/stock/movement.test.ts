@@ -11,6 +11,7 @@ import {
   shoes,
   stautsGroupsTable,
   stockMovements,
+  tillSales,
 } from "@/lib/schema";
 import {
   MovementRefused,
@@ -507,5 +508,61 @@ describe("applyMovement: Movement Ledger", () => {
       { reason: "arrival", delta: 4, quantityBefore: 0, quantityAfter: 4 },
     ]);
     expect(await notifierDirection(inv.id)).toEqual([]);
+  });
+});
+
+describe("applyMovement: Till Sale link", () => {
+  async function seedTillSale() {
+    const [sale] = await db
+      .insert(tillSales)
+      .values({ shopDay: "2026-12-01", saleNumber: 1, total: 0, cash: 0 })
+      .returning();
+    return sale;
+  }
+
+  it("writes the Till Sale's id on every ledger row of the call", async () => {
+    const a = await seedVariant(3);
+    const b = await seedVariant(3);
+    const sale = await seedTillSale();
+
+    await move({
+      reason: "sale",
+      tillSaleId: sale.id,
+      items: [
+        { inventoryId: a.id, quantity: 1 },
+        { inventoryId: b.id, quantity: 2 },
+      ],
+    });
+    await move({
+      reason: "cancel",
+      tillSaleId: sale.id,
+      items: [{ inventoryId: a.id, quantity: 1 }],
+    });
+
+    const rows = await db.select().from(stockMovements);
+    expect(rows).toHaveLength(3);
+    expect(rows.every((r) => r.tillSaleId === sale.id && r.orderId === null)).toBe(true);
+  });
+
+  it("leaves the link empty when no Till Sale is named", async () => {
+    const inv = await seedVariant(1);
+    await move({ reason: "sale", items: [{ inventoryId: inv.id, quantity: 1 }] });
+    const [row] = await db.select().from(stockMovements);
+    expect(row.tillSaleId).toBeNull();
+  });
+
+  it("refuses an order and a Till Sale together, moving nothing", async () => {
+    const inv = await seedVariant(3);
+    const sale = await seedTillSale();
+    await expect(
+      move({
+        reason: "sale",
+        orderId: "DHD-1",
+        tillSaleId: sale.id,
+        items: [{ inventoryId: inv.id, quantity: 1 }],
+      }),
+    ).rejects.toThrow(/order or a Till Sale/);
+    const [row] = await db.select().from(shoeInventory).where(eq(shoeInventory.id, inv.id));
+    expect(row.quantity).toBe(3);
   });
 });

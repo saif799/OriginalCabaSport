@@ -12,6 +12,7 @@ import { db, txClient, type Executor } from "@/lib/db";
 import { accessPins, employees } from "@/lib/schema";
 import { OWNER_NAME, type Actor } from "./actor";
 import {
+  NEW_EMPLOYEE_ACCESS,
   OWNER_PIN_ACCESS,
   employeeAccess,
   type Access,
@@ -106,8 +107,8 @@ export async function listEmployees(exec: Executor = db): Promise<EmployeeRow[]>
 }
 
 /**
- * Adds an Employee with no Page Access. The Till will be ticked for a new
- * Employee once its page exists.
+ * Adds an Employee with the Till ticked and nothing else: adding a seller is
+ * one step, and the Owner ticks any more pages in Settings.
  */
 export async function addEmployee(
   input: { name: string; pin: string },
@@ -119,7 +120,7 @@ export async function addEmployee(
     const pinHash = await hashUnusedPin(tx, input.pin, null);
     const [row] = await tx
       .insert(employees)
-      .values({ name })
+      .values({ name, pages: [...NEW_EMPLOYEE_ACCESS] })
       .returning({ id: employees.id });
     await savePin(tx, row.id, pinHash);
     return row;

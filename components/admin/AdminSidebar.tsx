@@ -12,6 +12,7 @@ import {
   Layers,
   LayoutGrid,
   PackagePlus,
+  ScanBarcode,
   Scale,
   Settings,
   ShoppingBag,
@@ -66,6 +67,7 @@ const navGroups: NavGroup[] = [
   {
     label: "Sales",
     items: [
+      { href: "/admin/till", label: "Till", icon: ScanBarcode },
       { href: "/admin/orders", label: "Orders", icon: Layers },
       { href: "/admin/customers", label: "Customers", icon: Contact },
       { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },

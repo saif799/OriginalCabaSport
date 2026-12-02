@@ -27,10 +27,10 @@ beforeEach(async () => {
 const add = (name: string, pin: string) => addEmployee({ name, pin }, exec());
 
 describe("addEmployee", () => {
-  it("adds an active Employee with no pages yet", async () => {
+  it("adds an active Employee with the Till ticked and nothing else", async () => {
     const { id } = await add("  Amine  ", "111111");
     expect(await listEmployees(exec())).toEqual([
-      { id, name: "Amine", active: true, pages: [] },
+      { id, name: "Amine", active: true, pages: ["till"] },
     ]);
   });
 
@@ -107,12 +107,12 @@ describe("updateEmployee", () => {
 
   it("refuses Settings and Analytics", async () => {
     const { id } = await add("Amine", "111111");
-    for (const page of ["settings", "analytics", "till"]) {
+    for (const page of ["settings", "analytics"]) {
       await expect(
         updateEmployee(id, { pages: ["orders", page] }, exec()),
       ).rejects.toThrow(AccessRefused);
     }
-    expect((await listEmployees(exec()))[0].pages).toEqual([]);
+    expect((await listEmployees(exec()))[0].pages).toEqual(["till"]);
   });
 
   it("changes nothing when one part is refused", async () => {

@@ -1,20 +1,19 @@
 import { requireAdminPage } from "@/lib/auth/guard";
 import { redirect } from "next/navigation";
-import { and, asc, count, desc, eq, getTableColumns, gte, ilike, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, ilike, or, sql, type SQL } from "drizzle-orm";
 
 import AdminPage from "@/components/admin/AdminPage";
 import { db } from "@/lib/db";
 import {
   ordersTable,
-  shoeInventory,
-  shoeModels,
-  shoes,
   stautsGroupsTable,
-  storeSales,
 } from "@/lib/schema";
 import { READY_TO_SHIP_STATUS_ID } from "@/lib/orders/status";
 import { canonicalPhone } from "@/lib/orders/phone";
-import { SHOP_TZ } from "@/lib/shopTime";
+import { listEmployees } from "@/lib/auth/employees";
+import { shopDayOf } from "@/lib/shopTime";
+import { isIsoDay } from "@/lib/stock/history";
+import { countTillSalesToday, listTillSales } from "@/lib/till/read";
 import { getDeliveryRecordsByOrder } from "@/lib/orders/deliveryRecord";
 import { getEchangeLinks } from "@/lib/orders/echange";
 import { OrdersTabs } from "./OrdersTabs";
@@ -40,6 +39,8 @@ type OrdersSearchParams = {
   date?: string;
   from?: string;
   to?: string;
+  seller?: string;
+  free?: string;
 };
 
 const UUID_RE =
@@ -54,8 +55,6 @@ const MONTANT = sql`CAST(NULLIF(${ordersTable.montant}, '') AS NUMERIC)`;
  * function halves the latency of a page change.
  */
 const TOTAL = sql<number>`count(*) over()`.mapWith(Number);
-
-const localSaleDate = sql`(${storeSales.createdAt} AT TIME ZONE ${SHOP_TZ})::date`;
 
 function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
@@ -250,75 +249,40 @@ async function renderStoreSales({
   params,
   page,
   offset,
-  searchPattern,
   query,
 }: TabProps) {
   const dateMode = parseDateMode(params.date);
   const from = params.from ?? "";
   const to = params.to ?? "";
+  const seller = params.seller ?? "";
+  const withFreeLines = params.free === "1";
+  const today = shopDayOf();
 
-  const filters: (SQL | undefined)[] = [
-    searchPattern
-      ? or(
-          ilike(shoeModels.modelName, searchPattern),
-          ilike(shoes.color, searchPattern),
-        )
-      : undefined,
-  ];
+  // The date inputs are shop days, inclusive at both ends.
+  const range =
+    dateMode === "today"
+      ? { from: today, to: today }
+      : dateMode === "custom"
+        ? {
+            from: isIsoDay(from) ? from : null,
+            to: isIsoDay(to) ? to : null,
+          }
+        : {};
 
-  if (dateMode === "today") {
-    filters.push(sql`${localSaleDate} = (now() AT TIME ZONE ${SHOP_TZ})::date`);
-  } else if (dateMode === "custom") {
-    // The date inputs are shop-local days, inclusive at both ends.
-    if (from) filters.push(gte(localSaleDate, sql`${from}::date`));
-    if (to) filters.push(lte(localSaleDate, sql`${to}::date`));
-  }
-
-  const where = and(...filters);
-
-  const [rows, soldTodayRows] = await Promise.all([
-    db
-      .select({
-        id: storeSales.id,
-        createdAt: storeSales.createdAt,
-        inventoryId: storeSales.shoeInventoryId,
-        size: shoeInventory.size,
-        quantity: shoeInventory.quantity,
-        shoeId: shoes.id,
-        color: shoes.color,
-        modelName: shoeModels.modelName,
-        total: TOTAL,
-      })
-      .from(storeSales)
-      .innerJoin(shoeInventory, eq(storeSales.shoeInventoryId, shoeInventory.id))
-      .innerJoin(shoes, eq(shoeInventory.shoeId, shoes.id))
-      .innerJoin(shoeModels, eq(shoes.modelId, shoeModels.id))
-      .where(where)
-      .orderBy(desc(storeSales.createdAt), desc(storeSales.id))
-      .limit(PAGE_SIZE)
-      .offset(offset),
-    db
-      .select({ count: count() })
-      .from(storeSales)
-      .where(sql`${localSaleDate} = (now() AT TIME ZONE ${SHOP_TZ})::date`),
+  const [{ sales, total }, soldToday, employeeRows] = await Promise.all([
+    listTillSales(
+      { ...range, search: query, seller, withFreeLines },
+      { limit: PAGE_SIZE, offset },
+    ),
+    countTillSalesToday(),
+    listEmployees(),
   ]);
 
-  const total = rows[0]?.total ?? 0;
-
-  if (rows.length === 0 && page > 1) {
-    const [{ count: filteredTotal }] = await db
-      .select({ count: count() })
-      .from(storeSales)
-      .innerJoin(shoeInventory, eq(storeSales.shoeInventoryId, shoeInventory.id))
-      .innerJoin(shoes, eq(shoeInventory.shoeId, shoes.id))
-      .innerJoin(shoeModels, eq(shoes.modelId, shoeModels.id))
-      .where(where);
-    clampPage(params, filteredTotal);
-  }
+  if (sales.length === 0 && page > 1) clampPage(params, total);
 
   return (
     <StoreSalesTable
-      data={rows.map(({ total: _total, ...row }) => row)}
+      data={sales}
       total={total}
       page={page}
       pageCount={Math.max(1, Math.ceil(total / PAGE_SIZE))}
@@ -326,7 +290,13 @@ async function renderStoreSales({
       dateMode={dateMode}
       from={from}
       to={to}
-      soldToday={soldTodayRows[0]?.count ?? 0}
+      seller={seller}
+      withFreeLines={withFreeLines}
+      sellers={[
+        { value: "owner", label: "Owner" },
+        ...employeeRows.map((e) => ({ value: e.id, label: e.name })),
+      ]}
+      soldToday={soldToday}
     />
   );
 }

@@ -8,7 +8,7 @@ import {
   shoeModels,
   shoes,
   stockMovements,
-  storeSales,
+  tillSaleLines,
 } from "@/lib/schema";
 import { count, eq, inArray } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
@@ -38,7 +38,7 @@ const REFERENCES: {
   describe: (n: number) => string;
 }[] = [
   { table: orderItems, column: orderItems.shoeInventoryId, describe: (n) => `on ${plural(n, "order line")}` },
-  { table: storeSales, column: storeSales.shoeInventoryId, describe: (n) => plural(n, "store sale") },
+  { table: tillSaleLines, column: tillSaleLines.shoeInventoryId, describe: (n) => plural(n, "Till Sale line") },
   { table: arrivalItems, column: arrivalItems.shoeInventoryId, describe: (n) => `in ${plural(n, "arrivage line")}` },
   { table: stockMovements, column: stockMovements.shoeInventoryId, describe: (n) => plural(n, "Movement Ledger row") },
   { table: LendedShoes, column: LendedShoes.shoeInventoryId, describe: (n) => plural(n, "Borrower ledger row") },

@@ -9,6 +9,7 @@ import {
   shoes,
   stautsGroupsTable,
   stockMovements,
+  tillSales,
 } from "@/lib/schema";
 import {
   applyMovement,
@@ -23,6 +24,7 @@ import {
   type HistoryFilters,
 } from "@/lib/stock/history";
 import { CANCELED_STATUS_ID, DELIVERED_STATUS_ID, RETURNED_STATUS_ID } from "@/lib/orders/status";
+import { eventSubLabel } from "@/lib/stock/eventFamily";
 import { createTestDb, type TestDb } from "../testDb";
 import type { Executor } from "@/lib/db";
 
@@ -237,6 +239,30 @@ describe("getMovementHistory", () => {
       { family: "sold", order: { id: "DHD-1", statusId: DELIVERED_STATUS_ID } },
       { family: "arrived", arrival: { id: arrival.id, reference: "Lot 7" } },
     ]);
+  });
+
+  it("names the Till Sale a movement belongs to, and its void, and reads both as Store", async () => {
+    const white = await seedShoe("White", ["38"], 1);
+    const [sale] = await db
+      .insert(tillSales)
+      .values({ shopDay: "2026-11-30", saleNumber: 12, total: 0, cash: 0 })
+      .returning();
+    const one = [{ inventoryId: white.inv("38"), quantity: 3 }];
+
+    await move({ reason: "sale", items: one, tillSaleId: sale.id });
+    await move({ reason: "cancel", items: one, tillSaleId: sale.id });
+
+    const { events } = await history({ shoeIds: [white.shoeId] });
+
+    const named = { id: sale.id, saleNumber: 12, shopDay: "2026-11-30" };
+    expect(events).toMatchObject([
+      { family: "cancel", tillSale: named, order: null },
+      // Asked for 3 with 1 on the shelf: flagged like any oversold sale.
+      { family: "sold", tillSale: named, order: null, oversold: true },
+    ]);
+    for (const event of events) {
+      expect(eventSubLabel(event.reason, event.order !== null, null)).toBe("Store");
+    }
   });
 
   it("marks a sale that asked for more than the stock held", async () => {
