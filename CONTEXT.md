@@ -120,6 +120,10 @@ Physical Quantity minus everything currently at a Borrower (`storeHeldStock` / `
 ### Holdings
 The units of one size-variant currently at one Borrower's location, computed live as `SUM(lended_shoes.quantity)` for that borrower+variant. `lended_shoes` is an append-only ledger of *where a piece sits*, not a stored balance — lending inserts `+n`, returning inserts `-n`, and a borrower-placed sale inserts `-1`.
 
+### Arrivage
+One delivery of stock from a supplier, recorded at once through Add Stock: lines, each a colour with how many Pieces of each size came in, any Kinds mixed. What arrived is kept as it arrived, whatever the stock does afterwards; each line can also carry its Arrivage Cost.
+_Avoid_: shipment, batch, delivery (a courier parcel's journey), arrival (the Stock Movement an Arrivage makes)
+
 ### Stock Movement
 Any change to Physical Quantity or Storage Location, always carrying a reason (`sale`, `borrower-sale`, `cancel`, `retour`, `echange-return`, `arrival`, `lend`, `return`, or `correction`). `echange-return` is an Échange's Returned Piece coming back once the swap is confirmed — the same effect as `retour`, attributed to the Échange rather than to the order that sold the piece. The single owner of every Stock Movement is `applyMovement` in `lib/stock/movement.ts` — see ADR-0004.
 
@@ -208,11 +212,11 @@ The cancellation of an order where the courier's cancellation API is invoked, bu
 ## Shop Counter
 
 ### Till
-The dashboard page where the shop's counter work is done: ringing up and voiding Till Sales, looking up any item's sizes, counts and price, taking credit repayments, closing the cash drawer and printing labels. It is one page of the dashboard like any other, given to an Employee through Page Access.
+The dashboard page where the shop's counter work is done: ringing up and voiding Till Sales, looking up any item's sizes, counts and price (and its Cost, for whoever may see Cost), taking credit repayments, closing the cash drawer and printing labels. It is one page of the dashboard like any other, given to an Employee through Page Access.
 _Avoid_: POS, caisse (in the code and screens), register
 
 ### Till Sale
-One sale rung up at the shop's till: a basket of one or more Sale Lines, one total and one receipt, paid in cash, on credit, or part of each. It is not an order — an order is a courier parcel, identified by its tracking number — and the pieces it takes out of stock are sold as its own, not as an order's. A rung-up Till Sale never changes: a mistake is a Voided Sale rung up again. The one-piece store sales made before the till existed are Till Sales too: one line each, with no price.
+One sale rung up at the shop's till: a basket of one or more Sale Lines, one total and one receipt, paid in cash, on credit, or part of each. It is not an order — an order is a courier parcel, identified by its tracking number — and the pieces it takes out of stock are sold as its own, not as an order's. A rung-up Till Sale never changes: a mistake is a Voided Sale rung up again. The one-piece store sales made before the till existed are Till Sales too: one line each, with no price. It keeps what was paid in cash, never the cash handed over or the change given back.
 
 A Till Sale is identified by its **Sale Number** — its place in the order its shop day's sales were rung up, read with that day's date ("sale 12 of 30/11/2026"). A number is never reused within its day; a Voided Sale keeps its own.
 _Avoid_: store sale (the pre-till one-piece sale), order, ticket (the printed receipt, not the sale), transaction
@@ -222,24 +226,54 @@ Whoever rang up a Till Sale — the Owner or an Employee — named on it for goo
 _Avoid_: cashier, vendeur, user
 
 ### Sale Line
-One size on a Till Sale and how many Pieces of it, carrying its **List Price** — the resolved price at the moment of sale (ADR-0002), frozen there — beside the **Charged Price** actually asked. Anyone at the till may change the Charged Price; the List Price never moves, so every discount stays visible.
+One size on a Till Sale and how many Pieces of it, carrying its **List Price** — the resolved price at the moment of sale (ADR-0002), frozen there — beside the **Charged Price** actually asked, and its Sold Cost. Anyone at the till may change the Charged Price; the List Price never moves, so every discount stays visible. A size has one line per sale: scanning it again adds a Piece to that line. A line can instead be a Free Line.
 _Avoid_: item, row
 
+### Free Line
+A Sale Line with no item behind it, for a piece the Till can't find (no Label, a code that finds nothing, a name search that finds nothing): a typed name and a Charged Price, with no List Price, no Cost and no size, and how many Pieces. It moves no stock. Anyone at the till may ring one up; it stays flagged on its Till Sale so the Owner can add the missing item through Add Stock.
+_Avoid_: misc, other item, unlisted item (Listed is the storefront rule)
+
 ### Basket Discount
-An amount taken off a Till Sale's total on top of any line's price change — "both for 14 000". A Till Sale's total is its Charged Prices summed, minus its Basket Discount.
+An amount taken off a Till Sale's total on top of any line's price change — "both for 14 000". A Till Sale's total is its Charged Prices summed, minus its Basket Discount. At the Till it is typed as the total to ask, and the discount is what that takes off; a line added afterwards keeps the discount and adds its own price.
 _Avoid_: remise (in the code and screens), rebate
+
+### Basket
+The Sale Lines being rung up at the Till, before Confirm. Until it is confirmed nothing is recorded and no stock moves; on Confirm it becomes a Till Sale and takes its Sale Number. Cancelling a Basket throws it away and records nothing — it is neither a Voided Sale (which undoes a confirmed Till Sale) nor an order's Cancel.
+_Avoid_: cart, draft sale, order
+
+### Paused Basket
+A Basket set aside so the Till can serve someone else, then resumed. Every Till sees the shop's Paused Baskets, whoever paused them, and any of them can be resumed or cancelled; one left at midnight is thrown away with its shop day. It is still not a Till Sale: no Sale Number, no stock moved. Whoever confirms it is its Seller.
+_Avoid_: held sale, parked order, draft
 
 ### Credit Part
 The share of a Till Sale's total the buyer takes away without paying, owed from that moment by the sale's Customer; the rest is paid in cash. A Till Sale with a Credit Part must name its Customer. Cash and credit are the only ways a Till Sale is paid — the till takes no card or transfer.
 _Avoid_: unpaid, balance (a Customer's whole debt, not one sale's share of it)
 
 ### Customer
-A person the shop keeps a record of, picked or added at the till: optional on a Till Sale paid wholly in cash, required on one with a Credit Part. Someone who owes the shop money is a Customer with a debt, not a different kind of record. An online order names no Customer — its buyer is known only by Canonical Phone.
+A person the shop keeps a record of, picked or added at the till: optional on a Till Sale paid wholly in cash, required on one with a Credit Part. A Customer has a name and a phone, both required, and may carry a free note. The phone is a Canonical Phone and no two Customers share one, so a Customer is found by their number. Name, phone and note can be corrected; a Customer is never deleted, so their sales keep their name. Someone who owes the shop money is a Customer with a debt, not a different kind of record. An online order names no Customer — its buyer is known only by Canonical Phone — but the online orders sharing a Customer's phone are shown beside them, matched afresh each time and never linked.
 _Avoid_: client, credit client (as a separate record), Borrower (holds stock without buying it)
+
+### Debt
+What a Customer owes the shop: the Credit Parts of their Till Sales, minus their Repayments, leaving out anything voided. It is always worked out from those records, never stored or typed, so a wrong debt is put right by voiding or adding a record, never by editing a number. A debt starts only at a Credit Part: what was owed on paper before the till stays on paper. A debt has no ceiling — the till shows it when the Customer is picked, and never refuses credit. It has no due date, so it is never overdue, and it is never written off: it stays owed until it is repaid.
+_Avoid_: balance (as a stored figure), credit (the way a sale is paid, not what is owed)
+
+### Repayment
+Cash a Customer hands over at the till to lower their Debt. It goes into that day's drawer, like a Till Sale's cash. It pays the Debt as a whole, never one sale, so no Till Sale is ever "paid off" on its own. It is never more than the Debt: the shop never holds money for a Customer, and a Debt never goes below zero. A Repayment prints nothing. A Customer who hands over more than a sale costs can have the rest taken as a Repayment in the same step, recorded as its own Repayment beside the sale.
+
+A Repayment is never edited. A wrong one is voided by the Owner alone, on any day: it stays on record marked Voided, and the Debt goes back up by its amount.
+_Avoid_: payment (a Till Sale's cash), installment, versement (in the code and screens)
+
+### Customer Statement
+A Customer's Debt shown as its history: every Till Sale with a Credit Part and every Repayment, voided ones included and marked, each with the Debt after it. It is read on screen only — never printed or sent.
+_Avoid_: account, relevé (in the code and screens)
 
 ### Voided Sale
 A Till Sale undone at the counter on the shop day it was made: it stays on record marked Voided, keeps its Sale Number, and every piece goes back to stock — and its Credit Part, if any, is no longer owed. After that day, a piece handed back is a counter return, not a void.
 _Avoid_: deleted sale, cancelled (Cancel is an order status), refund
+
+### Receipt
+The paper a buyer can be handed for one Till Sale. It names the shop, with the address and phone the Owner sets, gives the Sale Number with its date and time, and lists each Sale Line by its Model and size (a Free Line by its typed name) at its Charged Price. It never shows a line's List Price, the Seller, or the Customer's Debt, and a Repayment has no receipt.
+_Avoid_: ticket, reçu (in the code and screens), invoice, facture
 
 ### Product Code
 Six random digits that name one Product (a colour) at the counter, scanned from its Label or typed at the Till. A Product gets its code when it is created, and the code never changes and is never reused. It names a colour, not a size: after a scan the Till asks the size, except for a One Size item. It never leaves the shop. The Product's web link keeps its own id. See ADR-0016.
@@ -264,7 +298,7 @@ Six digits that alone say who is signing in — the Owner or one Employee — so
 _Avoid_: password (the Owner's full-access secret), code
 
 ### Page Access
-The dashboard pages the Owner has ticked for one Employee. A ticked page brings everything on it, actions and the API calls behind them included; a new Employee starts with the Till alone. Settings and Analytics can never be ticked, and anything not tied to a page is the Owner's.
+The dashboard pages the Owner has ticked for one Employee. A ticked page brings everything on it, actions and the API calls behind them included; a new Employee starts with the Till alone. Settings and Analytics can never be ticked, and anything not tied to a page is the Owner's. One action is never brought by its page: voiding a Repayment stays the Owner's.
 _Avoid_: role, permission, rights
 
 ### Session
@@ -276,3 +310,17 @@ Everything that requires a Session: the `/admin` dashboard and every API route e
 
 ### Public API Surface
 The short, explicitly enumerated set of API requests a customer's browser is allowed to make without a Session: submitting a checkout, looking up delivery Coverage, and the auth routes. Membership is per **request** (path *and* method), not per path — the same path can be public for one method and part of the Admin Surface for another.
+
+## Money
+
+### Cost
+What the shop paid its supplier for one Piece, in whole DZD: the purchase price alone, never transport, customs or travel. The catalog keeps one Cost per size, resolved like price — the size's own, else the colour's, else the Model's — and it is the **last** Cost paid: saving an Arrivage line with a Cost makes it the colour's (and a size's, where that size was given its own); it can also be typed on Products. A size with no Cost at any level has **no cost**, and nothing guesses one. The Owner sees Cost, and so does an Employee whose Page Access includes Products, Add Stock or Arrivages: on those pages and in the Till's lookup. See ADR-0017.
+_Avoid_: cost price, buy price, purchase price, landed cost, prix d'achat (in the code and screens)
+
+### Arrivage Cost
+The Cost per Piece typed on one Arrivage line: once for the colour, pre-filled with its current Cost, and changed for any size that cost differently. It may be left blank: those Pieces get no cost and the catalog keeps its own. It stays with the Arrivage but can be corrected there later, and correcting a colour's latest Arrivage corrects the catalog's Cost too. An Arrivage's **Total Cost** is its Pieces times their Arrivage Cost; with any line blank it is incomplete. Arrivages from before Cost existed start blank.
+_Avoid_: purchase price, invoice amount
+
+### Sold Cost
+The Cost a sold line carries, frozen at the moment of sale: on a Sale Line when its Till Sale is rung up, on an online order's line when the order is placed (and again on a line an Order Edit changes), a Borrower's sale included. Changing a Cost afterwards never changes it, so past profit never moves. A line sold with no cost — a Free Line, or an item nobody had given a Cost yet — keeps none for good: its revenue counts, and it is left out of profit. A piece that comes back (cancel, retour, a void, an Échange's Returned Piece) takes its Sold Cost back with it. Lending, a return from a Borrower and a correction carry no Cost, so a lost piece shows in the stock history, never in profit.
+_Avoid_: COGS, margin (what was charged minus the Sold Cost, not the cost itself)

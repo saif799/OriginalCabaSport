@@ -22,3 +22,6 @@ Today's store sale retires into it: each `store_sales` row becomes a one-line Ti
 - A Till Sale never changes once rung up. A mistake is a Voided Sale (same shop day only, number kept) rung up again; after that day it is a counter return, still undecided on the map.
 - Analytics has two kinds of sale to add up: delivered orders' `montant`, and Till Sales' totals. Pre-till Till Sales carry no price and still count as pieces only.
 - An online order names no Customer; the Customer record belongs to the till (and to credit, #33).
+
+## Note: Free Lines (2026-12-01)
+Amended by [Till screen prototype](https://github.com/saif799/OriginalCabaSport/issues/32): a Sale Line can be a **Free Line** — a typed name and price for a piece the Till can't find. It has no item behind it, so it moves no stock and writes no ledger row; "its pieces leave stock through `applyMovement`'s `sale`" holds for every other line. A void of a sale with Free Lines puts back only the lines that have an item. The owner chose this over refusing the sale until the item is added through Add Stock, accepting that stock can drift; Free Lines stay flagged so the Owner can catch up.
