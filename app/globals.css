@@ -77,7 +77,7 @@
 @theme inline {
   /* One typeface across both apps. These are the Tailwind `font-sans` /
    * `font-mono` tokens that /admin renders through; the storefront resolves
-   * its own --sf-font chain instead (which swaps to Cairo under lang="ar").
+   * its own --sf-font chain instead (which swaps to IBM Plex Sans Arabic under lang="ar").
    * They used to name Geist, which no layout ever loaded, so /admin silently
    * fell back to the system UI font. */
   --font-sans: var(--font-dm-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -258,16 +258,35 @@ html[data-app='admin'] {
  * full BCP-47 tag ("ar-DZ"). Specificity (0,1,1) beats the :root block above
  * even though both match the same element.
  *
- * This rule is also the *only* thing that resolves anything onto Cairo, which
- * is what lets app/layout.tsx declare Cairo without preloading it (issue #20):
- * /fr matches nothing here and so fetches none of its files. The tail of the
- * chain must therefore stay Arabic-capable — it is what draws Arabic in the
- * window before Cairo arrives, and that window is now longer. Do not trim it
- * to a bare sans-serif. */
+ * This rule is also the *only* thing that resolves anything onto IBM Plex
+ * Sans Arabic, which is what lets app/layout.tsx declare it without preloading
+ * it (issue #20): /fr matches nothing here and so fetches none of its files.
+ * The tail of the chain must therefore stay Arabic-capable — it is what draws
+ * Arabic in the window before the face arrives, and that window is now longer.
+ * Do not trim it to a bare sans-serif. The second family is the same face's
+ * Latin subset (see app/layout.tsx for why it is split).
+ *
+ * Arabic also sits one weight step heavier than Latin. Arabic letterforms are
+ * smaller on the same font-size and their joins thin out at 400, so the
+ * storefront's 400 floor (tuned for DM Mono) read washed out on /ar. Plex
+ * Arabic ships 400–700, so the step costs no synthesised bold. Tailwind's
+ * font-normal/-medium/-semibold read --font-weight-* at use, so redeclaring
+ * them here re-weights every explicit `font-normal` on the Arabic storefront
+ * as well, without touching a component. DM Mono stops at 500, which is why
+ * /fr cannot take the same step. */
 html[lang|='ar'] {
-  --sf-font: var(--font-cairo), 'Noto Kufi Arabic', 'Segoe UI', sans-serif;
+  --sf-font: var(--font-plex-arabic), var(--font-plex-arabic-latin),
+    'Noto Kufi Arabic', 'Segoe UI', sans-serif;
   --sf-font-display: var(--sf-font);
   --sf-font-body: var(--sf-font);
+  --sf-weight-body: 500;
+  --sf-weight-emphasis: 600;
+}
+html[lang|='ar'] [data-storefront],
+html[lang|='ar'] .sf-portal {
+  --font-weight-normal: 500;
+  --font-weight-medium: 600;
+  --font-weight-semibold: 700;
 }
 
 /* Applying the theme is scoped; defining it (above) is not. */

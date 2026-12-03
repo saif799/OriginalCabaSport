@@ -46,16 +46,16 @@ import {
  * locale is redirected to one, and which one depends on *why* the path has no
  * locale:
  *
- *   "/"          the front door. French is the default language, so it goes to
- *                /fr — unless the visitor explicitly picked a language before,
+ *   "/"          the front door. Arabic is the default language, so it goes to
+ *                /ar — unless the visitor explicitly picked a language before,
  *                in which case the cookie wins. TEMPORARY redirect (307): the
  *                destination varies per visitor, and a permanent one would be
  *                cached by the browser and freeze the first choice forever.
  *
  *   "/product/x" a legacy link. Every bare deep path predates this change, so
  *                it was a *French* URL — an old ad, a shared link, a crawled
- *                result. Those go to /fr, not /ar, because French is what the
- *                link promised. PERMANENT redirect (308) so the SEO signal
+ *                result. Those go to /fr, not to the Arabic default, because
+ *                French is what the link promised. PERMANENT redirect (308) so the SEO signal
  *                transfers.
  *
  * We deliberately do NOT sniff Accept-Language. Algerian browsers overwhelmingly

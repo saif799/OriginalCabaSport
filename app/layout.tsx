@@ -29,33 +29,49 @@ const dmMono = DM_Mono({
 // them rendering Arabic text in a font that cannot draw it. globals.css maps
 // the --sf-font tokens onto it under html[lang="ar"].
 //
+// The face is IBM Plex Sans Arabic: drawn as the Arabic companion to IBM Plex
+// Mono, so it sits beside DM Mono's engineered, monospace voice far better
+// than Cairo's rounded display shapes did, and its 500–700 cuts stay sturdy
+// at 14px on white where Cairo read thin.
+//
 // That reasoning is about CSS *scoping*, and it never required shipping the
 // files to Latin visitors: `preload: false` (issue #20) keeps the @font-face
 // declaration everywhere but drops the unconditional <link rel="preload">, so
-// a locale that never resolves a --sf-font token onto Cairo fetches none of
-// its glyph files. /ar still fetches them, on use.
+// a locale that never resolves a --sf-font token onto it fetches none of its
+// glyph files. /ar still fetches them, on use.
+//
+// Two families, not one with several src entries: next/font/local cannot give
+// a src its own unicode-range, and several same-weight faces in one family
+// without one means the browser only ever uses the last — which is how the
+// old Cairo setup never actually drew Arabic from its Arabic file. Split into
+// families, the --sf-font chain picks per glyph: Arabic from the first, Latin
+// letters and digits (prices, sizes) from the second.
 // Bundled locally via next/font/local so Vercel builds do not depend on
 // external Google Fonts network fetches.
-const cairo = localFont({
+const plexArabic = localFont({
   src: [
-    {
-      path: "../public/fonts/cairo-arabic.woff2",
-      weight: "400 500",
-      style: "normal",
-    },
-    {
-      path: "../public/fonts/cairo-latin-ext.woff2",
-      weight: "400 500",
-      style: "normal",
-    },
-    {
-      path: "../public/fonts/cairo-latin.woff2",
-      weight: "400 500",
-      style: "normal",
-    },
+    { path: "../public/fonts/plex-arabic-arabic-400.woff2", weight: "400", style: "normal" },
+    { path: "../public/fonts/plex-arabic-arabic-500.woff2", weight: "500", style: "normal" },
+    { path: "../public/fonts/plex-arabic-arabic-600.woff2", weight: "600", style: "normal" },
+    { path: "../public/fonts/plex-arabic-arabic-700.woff2", weight: "700", style: "normal" },
   ],
-  variable: "--font-cairo",
+  variable: "--font-plex-arabic",
   preload: false,
+  // next/font would otherwise slot a metric-adjusted Arial right after this
+  // family — and since Arial has Latin glyphs, prices and sizes would draw in
+  // it and never reach plexArabicLatin below.
+  adjustFontFallback: false,
+});
+const plexArabicLatin = localFont({
+  src: [
+    { path: "../public/fonts/plex-arabic-latin-400.woff2", weight: "400", style: "normal" },
+    { path: "../public/fonts/plex-arabic-latin-500.woff2", weight: "500", style: "normal" },
+    { path: "../public/fonts/plex-arabic-latin-600.woff2", weight: "600", style: "normal" },
+    { path: "../public/fonts/plex-arabic-latin-700.woff2", weight: "700", style: "normal" },
+  ],
+  variable: "--font-plex-arabic-latin",
+  preload: false,
+  adjustFontFallback: false,
 });
 
 // The one exception to "one typeface": the hero headline. DM Mono cannot carry
@@ -151,7 +167,7 @@ export default async function RootLayout({
       data-app={isStorefront ? "storefront" : "admin"}
       // Unconditional: /admin resolves --font-sans through --font-dm-mono, so
       // the variables have to exist on <html> for untagged requests too.
-      className={`${dmMono.variable} ${cairo.variable} ${anton.variable}`}
+      className={`${dmMono.variable} ${plexArabic.variable} ${plexArabicLatin.variable} ${anton.variable}`}
     >
       <body className={`font-sans antialiased`}>
         {children}

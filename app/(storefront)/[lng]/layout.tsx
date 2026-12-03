@@ -11,7 +11,7 @@ import { NAMESPACES, isLocale } from "@/i18n.config";
 import { serverI18nConfig } from "@/app/i18n/serverConfig";
 
 /**
- * The --font-dm-mono / --font-cairo variables and `lang`/`dir` are set on
+ * The --font-dm-mono / --font-plex-arabic variables and `lang`/`dir` are set on
  * <html> by the root layout (only for storefront requests) so Radix portals
  * can resolve them too. This layout just switches the theme on:
  * [data-storefront] applies the font, ink colour and white ground defined in

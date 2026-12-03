@@ -7,19 +7,18 @@ import type { I18nConfig } from "next-i18next/proxy";
  *
  * Two "defaults" live here:
  *
- *   DEFAULT_LOCALE ("fr") is the *routing* default — what a visitor gets at `/`.
+ *   DEFAULT_LOCALE ("ar") is the *routing* default — what a visitor gets at `/`.
  *   fallbackLng    ("fr") is the *translation* default — what renders when a
  *                  key has not been written in the active locale yet.
  *
- * They currently agree: French is both the language we lead with and the one
- * catalog guaranteed to be complete. They are still separate constants because
- * they answer different questions — flipping the routing default back to Arabic
- * must not drag the translation fallback with it, or untranslated Arabic keys
- * would render as raw key names.
+ * They disagree on purpose: Arabic is the language we lead with, French is
+ * still the one catalog guaranteed to be complete. Flipping the routing
+ * default must not drag the translation fallback with it, or untranslated
+ * Arabic keys would render as raw key names.
  */
 
 /** Routing default: `/` resolves here unless the visitor picked otherwise. */
-export const DEFAULT_LOCALE = "fr";
+export const DEFAULT_LOCALE = "ar";
 
 export const LOCALES = ["ar", "fr"] as const;
 export type Locale = (typeof LOCALES)[number];
