@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "./toast";
 
 import {
   CustomerPickerBody,
@@ -59,7 +59,14 @@ export function RepaymentDialog({ open, onOpenChange, onCloseAutoFocus, onTaken 
 function RepaymentBody({ onDone }: { onDone: (customerId: string) => void }) {
   const [customer, setCustomer] = useState<PickedCustomer | null>(null);
 
-  if (!customer) return <CustomerPickerBody onPick={setCustomer} />;
+  if (!customer)
+    return (
+      <CustomerPickerBody
+        onPick={setCustomer}
+        title="Take a repayment: find the Customer"
+        description="Type their phone number, in any spelling."
+      />
+    );
   return (
     <AmountStep
       key={customer.id}
@@ -157,9 +164,30 @@ function AmountStep({
         </Button>
       </div>
 
-      <p className="text-lg font-semibold tabular-nums">
-        {debt === null ? "Debt loading…" : debtLabel(debt)}
-      </p>
+      <div className="flex items-center justify-between gap-3">
+        <p
+          className={
+            debt !== null && debt > 0
+              ? "text-lg font-medium tabular-nums text-amber-700"
+              : "text-lg font-medium tabular-nums"
+          }
+        >
+          {debt === null ? "Debt loading…" : debtLabel(debt)}
+        </p>
+        {debt !== null && debt > 0 && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setTyped(String(debt));
+              setRefusal(null);
+            }}
+          >
+            Repay all {formatDA(debt)}
+          </Button>
+        )}
+      </div>
 
       <form
         className="space-y-3"
@@ -181,7 +209,7 @@ function AmountStep({
           }}
         />
         {debt !== null && amount > debt && debt > 0 && (
-          <p className="text-sm text-destructive">
+          <p className="text-sm text-amber-700">
             That is more than the Debt of {formatDA(debt)}.
           </p>
         )}

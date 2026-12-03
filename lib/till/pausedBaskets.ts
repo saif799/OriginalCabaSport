@@ -9,11 +9,12 @@
  * earlier day, and no read ever returns one.
  */
 
-import { asc, desc, eq, and, lt } from "drizzle-orm";
+import { asc, desc, eq, and, inArray, lt } from "drizzle-orm";
 
 import { OWNER_NAME, type Actor } from "@/lib/auth/actor";
 import { db, type Executor } from "@/lib/db";
-import { employees, pausedBaskets, type PausedBasketData } from "@/lib/schema";
+import { customers, employees, pausedBaskets, type PausedBasketData } from "@/lib/schema";
+import { describeSizes } from "@/lib/till/lookup";
 import { shopDayOf } from "@/lib/shopTime";
 
 export type PausedBasket = {
@@ -138,4 +139,77 @@ export async function discardPausedBasket(
     .where(eq(pausedBaskets.id, id))
     .returning({ id: pausedBaskets.id });
   return gone.length > 0;
+}
+
+/** What the Paused list shows of one Basket: enough to tell it from the next. */
+export type PausedBasketSummary = {
+  id: string;
+  pausedAt: Date;
+  pausedBy: string | null;
+  pieces: number;
+  customerName: string | null;
+  /** "Air Force 1 White 42", "Lacets ×2"; a size that no longer exists is left out. */
+  items: string[];
+  /** At today's prices less the Basket Discount; null when a line has no price. */
+  total: number | null;
+};
+
+/**
+ * Today's Paused Baskets with the names a seller recognises them by: whose
+ * they are, what is in them, roughly what they come to. Prices are today's,
+ * the same rule a resume follows; two reads for the whole list.
+ */
+export async function summarizePausedBaskets(
+  baskets: PausedBasket[],
+  exec: Executor = db,
+): Promise<PausedBasketSummary[]> {
+  const e = exec as typeof db;
+  const inventoryIds = [
+    ...new Set(
+      baskets.flatMap((b) =>
+        b.basket.lines.flatMap((line) => ("inventoryId" in line ? [line.inventoryId] : [])),
+      ),
+    ),
+  ];
+  const customerIds = [
+    ...new Set(baskets.flatMap((b) => (b.basket.customerId ? [b.basket.customerId] : []))),
+  ];
+  const [sizes, people] = await Promise.all([
+    describeSizes(inventoryIds, e),
+    customerIds.length
+      ? e
+          .select({ id: customers.id, name: customers.name })
+          .from(customers)
+          .where(inArray(customers.id, customerIds))
+      : Promise.resolve([]),
+  ]);
+  const sizeOf = new Map(sizes.map((s) => [s.inventoryId, s]));
+  const nameOf = new Map(people.map((p) => [p.id, p.name]));
+
+  return baskets.map(({ id, pausedAt, pausedBy, basket }) => {
+    const items: string[] = [];
+    let total: number | null = 0;
+    for (const line of basket.lines) {
+      const times = line.quantity > 1 ? ` ×${line.quantity}` : "";
+      let price = line.chargedPrice;
+      if ("inventoryId" in line) {
+        const size = sizeOf.get(line.inventoryId);
+        if (!size) continue;
+        items.push(`${size.modelName} ${size.color} ${size.size}${times}`);
+        price ??= size.price;
+      } else {
+        items.push(`${line.freeName}${times}`);
+      }
+      total = price === null || total === null ? null : total + price * line.quantity;
+    }
+    return {
+      id,
+      pausedAt,
+      pausedBy,
+      pieces: basket.lines.reduce((n, line) => n + line.quantity, 0),
+      customerName: basket.customerId ? (nameOf.get(basket.customerId) ?? null) : null,
+      items,
+      total: total === null ? null : Math.max(0, total - basket.basketDiscount),
+    };
+  });
 }

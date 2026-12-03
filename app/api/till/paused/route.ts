@@ -1,6 +1,6 @@
 import { currentActor, requireAdmin } from "@/lib/auth/guard";
 import { isUuid, parsePausedBasket } from "@/lib/till/parse";
-import { listPausedBaskets, pauseBasket } from "@/lib/till/pausedBaskets";
+import { listPausedBaskets, pauseBasket, summarizePausedBaskets } from "@/lib/till/pausedBaskets";
 
 /** Every Paused Basket in the shop today, newest first. */
 export async function GET(request: Request) {
@@ -8,15 +8,8 @@ export async function GET(request: Request) {
   if (denied) return denied;
 
   try {
-    const baskets = await listPausedBaskets();
-    return Response.json({
-      baskets: baskets.map((b) => ({
-        id: b.id,
-        pausedAt: b.pausedAt,
-        pausedBy: b.pausedBy,
-        pieces: b.basket.lines.reduce((n, line) => n + line.quantity, 0),
-      })),
-    });
+    const baskets = await summarizePausedBaskets(await listPausedBaskets());
+    return Response.json({ baskets });
   } catch (error) {
     console.error("Failed to list Paused Baskets:", error);
     return Response.json({ error: "Failed to list Paused Baskets" }, { status: 500 });

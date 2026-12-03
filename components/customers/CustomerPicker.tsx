@@ -86,8 +86,13 @@ export function CustomerPicker({
  */
 export function CustomerPickerBody({
   onPick,
+  title,
+  description,
 }: {
   onPick: (customer: PickedCustomer) => void;
+  /** The search step's heading, when the dialog around it is about something else. */
+  title?: string;
+  description?: string;
 }) {
   const [mode, setMode] = useState<Mode>({ kind: "search" });
   const [typed, setTyped] = useState("");
@@ -144,6 +149,8 @@ export function CustomerPickerBody({
 
   return (
     <SearchStep
+      title={title}
+      description={description}
       typed={typed}
       onTyped={setTyped}
       onPick={onPick}
@@ -154,12 +161,16 @@ export function CustomerPickerBody({
 }
 
 function SearchStep({
+  title = "Select or add customer",
+  description = "Type a phone number, in any spelling, to find a Customer.",
   typed,
   onTyped,
   onPick,
   onAdd,
   onEdit,
 }: {
+  title?: string;
+  description?: string;
   typed: string;
   onTyped: (typed: string) => void;
   onPick: (customer: PickedCustomer) => void;
@@ -201,10 +212,8 @@ function SearchStep({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Select or add customer</DialogTitle>
-        <DialogDescription>
-          Type a phone number, in any spelling, to find a Customer.
-        </DialogDescription>
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
 
       <Input
@@ -216,6 +225,13 @@ function SearchStep({
         aria-label="Customer phone"
         value={typed}
         onChange={(e) => onTyped(e.target.value)}
+        onKeyDown={(e) => {
+          // Enter takes the match when there is exactly one: no reach for the
+          // mouse. Several stay for the seller to choose (Tab, or a tap).
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          if (current?.length === 1) onPick(current[0]);
+        }}
       />
 
       <div className="max-h-64 space-y-1 overflow-y-auto" aria-live="polite">
@@ -229,7 +245,7 @@ function SearchStep({
             >
               <button
                 type="button"
-                className="min-w-0 flex-1 px-3 py-2 text-left text-sm"
+                className="min-w-0 flex-1 rounded-md px-3 py-2 text-left text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 onClick={() => onPick(customer)}
               >
                 <span className="block truncate font-medium">{customer.name}</span>
@@ -268,7 +284,7 @@ function SearchStep({
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">
-            Matches appear from the 4th digit.
+            Matches appear from the 4th digit. Enter picks a single match.
           </p>
         )}
       </div>

@@ -6,6 +6,7 @@ import type { TillColour } from "@/lib/till/lookup";
 
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
+  Toaster: () => null,
 }));
 vi.mock("@/components/customers/CustomerPicker", () => ({
   CustomerPicker: ({ open }: { open: boolean }) =>
@@ -43,6 +44,8 @@ const shoe: TillColour = {
 
 let sales: unknown[];
 
+// Confirm is twice in the DOM: the side panel's, and the phone bar's (CSS
+// shows one; jsdom applies none). They run the same action.
 beforeEach(() => {
   sales = [];
   Element.prototype.hasPointerCapture ??= () => false;
@@ -99,8 +102,8 @@ describe("the Till screen", () => {
     expect(screen.getByText("Amine")).toBeTruthy();
     expect(screen.getByText(/30\/11\/2026/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /Free line/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Paused \(0\)/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Today's sales \(0\)/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Paused\s*0/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Today's sales\s*0/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Repayment/ })).toBeTruthy();
     // Their work is not built yet: no button leads nowhere.
     for (const absent of [/Cash closing/, /Labels/]) {
@@ -111,10 +114,10 @@ describe("the Till screen", () => {
   it("puts a scanned One Size item straight into the Basket, and confirms it as the draft the server expects", async () => {
     renderTill();
     await scan("111111");
-    expect(await screen.findByText("Cap")).toBeTruthy();
+    expect(await screen.findByLabelText(/Price of Cap/)).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /Confirm/ }));
+    fireEvent.click(screen.getAllByRole("button", { name: /Confirm/ })[0]);
     await waitFor(() => expect(sales).toHaveLength(1));
     expect(sales[0]).toMatchObject({
       lines: [
@@ -125,21 +128,24 @@ describe("the Till screen", () => {
       creditPart: 0,
       customerId: null,
     });
-    expect(await screen.findByText("Sale 7 of 30/11/2026")).toBeTruthy();
+    expect(await screen.findByText("Sale 7")).toBeTruthy();
+    expect(screen.getByText("of 30/11/2026")).toBeTruthy();
   });
 
   it("asks a size for a colour with several, and the same size twice is one line ×2", async () => {
     renderTill();
+    // The Cockpit asks in its own panel, not a pop-up: tap the size there...
     await scan("222222");
-    const dialog = await screen.findByRole("dialog");
+    expect(await screen.findByText(/Which size\?/)).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^40/ }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Which size\?/)).toBeNull());
 
+    // ...or type it in the scan box and press Enter.
     await scan("222222");
-    await screen.findByRole("dialog");
-    fireEvent.click(screen.getByRole("button", { name: /^40/ }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    void dialog;
+    await screen.findByText(/Which size\?/);
+    await scan("40");
+    await waitFor(() => expect(screen.queryByText(/Which size\?/)).toBeNull());
 
     expect(screen.getAllByText("Air Force 1").length).toBeGreaterThan(0);
     expect(
@@ -150,11 +156,11 @@ describe("the Till screen", () => {
   it("works the discount out from a Total to ask", async () => {
     renderTill();
     await scan("111111");
-    await screen.findByText("Cap");
+    await screen.findByLabelText(/Price of Cap/);
     fireEvent.change(screen.getByLabelText("Total to ask"), { target: { value: "1500" } });
-    expect(await screen.findByText(/Basket Discount −/)).toBeTruthy();
+    expect(await screen.findByText(/^−500/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: /Confirm/ }));
+    fireEvent.click(screen.getAllByRole("button", { name: /Confirm/ })[0]);
     await waitFor(() => expect(sales).toHaveLength(1));
     expect(sales[0]).toMatchObject({ basketDiscount: 500, cash: 1500, creditPart: 0 });
   });
@@ -162,7 +168,7 @@ describe("the Till screen", () => {
   it("F1 charges a price still being typed, not the one from before the keystroke", async () => {
     renderTill();
     await scan("111111");
-    await screen.findByText("Cap");
+    await screen.findByLabelText(/Price of Cap/);
 
     const price = screen.getByLabelText(/Price of Cap/) as HTMLInputElement;
     price.focus();
@@ -180,12 +186,13 @@ describe("the Till screen", () => {
   it("holds Confirm back with the problem listed when credit has no Customer", async () => {
     renderTill();
     await scan("111111");
-    await screen.findByText("Cap");
-    fireEvent.click(screen.getByRole("button", { name: "Credit" }));
-    expect(await screen.findByText(/Credit needs a Customer/)).toBeTruthy();
+    await screen.findByLabelText(/Price of Cap/);
+    fireEvent.click(screen.getByRole("radio", { name: /Credit/ }));
+    // On Confirm itself (once per Confirm: see the note above beforeEach).
+    expect((await screen.findAllByText(/Credit needs a Customer/)).length).toBeGreaterThan(0);
     expect(screen.getByText("needed for credit")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: /Confirm/ }));
+    fireEvent.click(screen.getAllByRole("button", { name: /Confirm/ })[0]);
     expect(sales).toHaveLength(0);
   });
 
@@ -201,7 +208,7 @@ describe("the Till screen", () => {
   it("stops F1 and F3 from reaching the browser, and F1 confirms", async () => {
     renderTill();
     await scan("111111");
-    await screen.findByText("Cap");
+    await screen.findByLabelText(/Price of Cap/);
 
     const f3 = new KeyboardEvent("keydown", { key: "F3", bubbles: true, cancelable: true });
     window.dispatchEvent(f3);

@@ -434,3 +434,24 @@ product content is a `scale-105` zoom on the card image, clipped by its containe
 - **Do** keep `secondary` at its stated value; it passes AA at exactly 4.55:1 and any
   lightening breaks it.
 - **Don't** use pure white or pure black. The ground and the ink are both tinted.
+
+## Admin
+
+Everything above is the storefront. The admin (`/admin/*`) is a working tool on
+shadcn's neutral tokens, and it follows one calm rule set so that colour keeps a
+meaning. First applied to the Till (`components/admin/till/`).
+
+- **Ink by default.** Toolbars, tabs, toggles and secondary buttons are neutral
+  (`outline`/`ghost`); a selected segment is `bg-primary`. No per-button hues.
+- **Green (`emerald-700`) means money in hand or the one commit action** — the price,
+  the cash to take, a discount given, Confirm. Nothing decorative is green.
+- **Amber (`amber-700` ink, `amber-500` borders) means owed or needs attention** —
+  credit, Debt, a short size, an unpriced line, the problem blocking Confirm.
+- **Red (`destructive`) is only for destroying** — throw away, void, remove — and is
+  ink or a hairline, not a filled button, until the confirming question.
+- **Kinds are words, not colours**: a bordered uppercase text label, muted.
+- **Weights 400 and 500 only**, as on the storefront. Hierarchy is size and space.
+- **Radius ≤ 8px** (`rounded-md`); hairline `border` before any shadow; no coloured
+  top-border accents on cards or dialogs.
+- A destructive question restates what it destroys (items, total, who) and names
+  both buttons by what they do ("Void sale" / "Keep sale"), never OK/Cancel.

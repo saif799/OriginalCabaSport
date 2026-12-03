@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "./toast";
 
 import { formatDA } from "@/lib/format";
 import { formatShopDay } from "@/lib/shopTime";
@@ -27,6 +27,12 @@ export type PausedSummary = {
   pausedAt: string;
   pausedBy: string | null;
   pieces: number;
+  /** Who the Basket is for, when a Customer was picked. */
+  customerName: string | null;
+  /** "Air Force 1 White 42", "Lacets ×2": enough to tell two Baskets apart. */
+  items: string[];
+  /** At today's prices, less the Basket Discount; null when a line is unpriced. */
+  total: number | null;
 };
 
 export type Confirmed = {
@@ -35,12 +41,28 @@ export type Confirmed = {
   label: string;
   /** "Repayment 3 000 DA taken · Debt left 2 000 DA", when one rode along. */
   repayment: string | null;
+  /** What the server recorded: the recap the seller reads back. */
+  total: number;
+  cash: number;
+  creditPart: number;
+  /** Cash to take in hand: the sale's cash plus any Repayment that rode along. */
+  cashToTake: number;
+  customerName: string | null;
+  /** The Customer's Debt after this sale, when it is known. */
+  debtAfter: number | null;
 };
 
 /** A sale in Today's sales, with what voiding it would leave overpaid. */
 export type TodaySale = TillSaleView & { repaidBeyondIfVoided?: number };
 
-export type FailedScan = { message: string };
+export type FailedScan = {
+  message: string;
+  /** The code that found nothing, carried into a Free Line so it can be traced. */
+  code?: string;
+};
+
+/** A typed size, as the shop writes it: "42", "42.5", "xl" → "XL". */
+const sizeKey = (size: string) => size.trim().toUpperCase().replace(",", ".");
 
 async function request<T>(
   url: string,
@@ -76,6 +98,8 @@ export function useTill() {
   const colourRef = useRef(colour);
   colourRef.current = colour;
   const [sizePicker, setSizePicker] = useState<TillColour | null>(null);
+  const sizePickerRef = useRef(sizePicker);
+  sizePickerRef.current = sizePicker;
   const [failedScan, setFailedScan] = useState<FailedScan | null>(null);
   const [results, setResults] = useState<TillColour[]>([]);
   const [paused, setPaused] = useState<PausedSummary[]>([]);
@@ -153,9 +177,12 @@ export function useTill() {
 
   // ── The box ────────────────────────────────────────────────────────────
 
-  const failScan = useCallback((message: string) => {
+  const failScan = useCallback((message: string, code?: string) => {
     buzz();
-    setFailedScan({ message });
+    // The last item found must not stand under the error as if this found it.
+    setColour(null);
+    setSizePicker(null);
+    setFailedScan({ message, code });
   }, []);
 
   const addSize = useCallback(
@@ -202,7 +229,7 @@ export function useTill() {
       if (!value) return;
       setResults([]);
       if (!/^\d{6}$/.test(value)) {
-        failScan(`"${value}" is not a Product Code.`);
+        failScan(`"${value}" is not a Product Code: a code is 6 digits.`);
         return;
       }
       try {
@@ -211,7 +238,7 @@ export function useTill() {
         );
         const found = ok ? data.colours[0] : undefined;
         if (found) pickColour(found);
-        else failScan(`No item has the code ${value}.`);
+        else failScan(`No item has the code ${value}.`, value);
       } catch {
         failScan("Could not reach the server. Scan again.");
       }
@@ -219,24 +246,55 @@ export function useTill() {
     [failScan, pickColour],
   );
 
-  /** Live name search; `query` empty clears the list. */
-  const search = useCallback(async (query: string) => {
+  /**
+   * Live name search; `query` empty clears the list. Answers with what it
+   * found, so Enter pressed before the list showed can still act on it; null
+   * when a newer search overtook this one or the server could not be reached.
+   */
+  const search = useCallback(async (query: string): Promise<TillColour[] | null> => {
     const seq = ++searchSeq.current;
     const q = query.trim();
     if (!q || /^\d+$/.test(q)) {
       setResults([]);
-      return;
+      return [];
     }
     try {
       const { ok, data } = await request<{ colours: TillColour[] }>(
         `/api/till/products?q=${encodeURIComponent(q)}`,
       );
       // A slower, older answer must not overwrite a newer one.
-      if (seq === searchSeq.current && ok) setResults(data.colours);
+      if (seq !== searchSeq.current || !ok) return null;
+      setResults(data.colours);
+      return data.colours;
     } catch {
       /* the list just stays as it was */
+      return null;
     }
   }, []);
+
+  /** Enter on a name that matched nothing: say so, and keep the text to fix. */
+  const failName = useCallback(
+    (name: string) =>
+      failScan(`Nothing is called "${name.trim()}". Check the spelling, or sell it as a Free Line.`),
+    [failScan],
+  );
+
+  /**
+   * The size typed for the colour waiting on one ("42", "xl"). False when it
+   * names none of its sizes, so the box can say so.
+   */
+  const pickSizeByName = useCallback(
+    (typed: string): boolean => {
+      const waiting = sizePickerRef.current;
+      if (!waiting) return false;
+      const size = waiting.sizes.find((s) => sizeKey(s.size) === sizeKey(typed));
+      if (!size) return false;
+      addSize(waiting, size);
+      setSizePicker(null);
+      return true;
+    },
+    [addSize],
+  );
 
   const openColourById = useCallback(
     async (id: string) => {
@@ -292,9 +350,28 @@ export function useTill() {
     [update],
   );
 
+  /** Takes a line out, with an Undo that puts it back where it was. */
   const removeLine = useCallback(
-    (key: string) =>
-      update((b) => ({ ...b, lines: b.lines.filter((l) => l.key !== key) })),
+    (key: string) => {
+      const from = basketRef.current;
+      const at = from.lines.findIndex((l) => l.key === key);
+      if (at < 0) return;
+      const line = from.lines[at];
+      update((b) => ({ ...b, lines: b.lines.filter((l) => l.key !== key) }));
+      toast(`Removed ${line.label}${line.detail ? ` · ${line.detail}` : ""}`, {
+        duration: 8_000,
+        action: {
+          label: "Undo",
+          onClick: () =>
+            // Only into the Basket it came out of, and only if it is not back.
+            setBasket((b) =>
+              b.id !== from.id || b.lines.some((l) => l.key === key)
+                ? b
+                : { ...b, lines: [...b.lines.slice(0, at), line, ...b.lines.slice(at)] },
+            ),
+        },
+      });
+    },
     [update],
   );
 
@@ -386,13 +463,33 @@ export function useTill() {
         message?: string;
         problems?: { message: string }[];
         fresh?: { inventoryId: string; listPrice: number | null }[];
-        sale?: { saleNumber: number; shopDay: string };
+        sale?: {
+          saleNumber: number;
+          shopDay: string;
+          total: number;
+          cash: number;
+          creditPart: number;
+        };
         repayment?: { amount: number; debt: number } | null;
         oversold?: { inventoryId: string; requested: number; taken: number }[];
       };
       if (ok && body.sale) {
         chime();
+        const debtBefore = debtRef.current;
+        const repaid = body.repayment?.amount ?? 0;
         setConfirmed({
+          total: body.sale.total,
+          cash: body.sale.cash,
+          creditPart: body.sale.creditPart,
+          cashToTake: body.sale.cash + repaid,
+          customerName: current.customer?.name ?? null,
+          // A Repayment's Debt comes back from the server; a credit sale's is
+          // the Debt shown before Confirm plus what this sale lent.
+          debtAfter: body.repayment
+            ? body.repayment.debt
+            : debtBefore !== null && current.customer
+              ? debtBefore + body.sale.creditPart
+              : null,
           saleNumber: body.sale.saleNumber,
           shopDay: body.sale.shopDay,
           label: `Sale ${body.sale.saleNumber} of ${formatShopDay(body.sale.shopDay)}`,
@@ -453,7 +550,7 @@ export function useTill() {
 
   const cancel = useCallback(() => {
     startNew();
-    toast("Basket cancelled");
+    toast("Basket thrown away");
   }, [startNew]);
 
   const resume = useCallback(
@@ -545,9 +642,9 @@ export function useTill() {
         const { ok, data } = await request<{ error?: string }>(`/api/till/paused/${id}`, {
           method: "DELETE",
         });
-        toast(ok ? "Paused Basket cancelled" : (data.error ?? "Could not cancel it."));
+        toast(ok ? "Paused Basket thrown away" : (data.error ?? "Could not throw it away."));
       } catch {
-        toast.error("Could not cancel it.");
+        toast.error("Could not throw it away.");
       }
       void refresh();
     },
@@ -587,6 +684,8 @@ export function useTill() {
     actions: {
       scan,
       search,
+      failName,
+      pickSizeByName,
       pickColour,
       addSize,
       openColourById,

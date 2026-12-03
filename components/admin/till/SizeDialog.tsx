@@ -1,8 +1,7 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -10,72 +9,122 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { formatDA } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import type { TillColour, TillSize } from "@/lib/till/lookup";
+import { SizeButton } from "./ItemPanel";
+import { KindBadge } from "./KindBadge";
+
+const sizeKey = (size: string) => size.trim().toUpperCase().replace(",", ".");
 
 /**
- * "Which size?" for a colour with several. Each size shows its count, and its
- * price when the size carries one of its own; a size at 0 is marked but still
- * tappable, because a piece in the seller's hand is never refused.
+ * "Which size?" for a colour with several (the Counter layout; the Cockpit
+ * asks in its own panel). Each size shows its count, and its price when the
+ * size carries one of its own; a size at 0 is marked but still tappable,
+ * because a piece in the seller's hand is never refused.
  *
- * It must open with NO button focused. The scanner types the six digits and
- * then Enter: if Enter landed on a size button the scan that opened this
- * pop-up would pick a size for the seller. Focus goes to the dialog itself.
+ * The size can be typed ("42", "xl") and Enter, so the hand never leaves the
+ * keyboard. It must open with NO button focused: the scanner types six digits
+ * and then Enter, and an Enter landing on a size button would pick a size for
+ * the seller. Focus goes to the typing box, where an empty Enter does nothing
+ * and six digits are a new scan.
  */
 export function SizeDialog({
   colour,
   onPick,
   onClose,
+  onScan,
 }: {
   colour: TillColour | null;
   onPick: (size: TillSize) => void;
   /** Called as the dialog closes: put focus back in the scan box. */
   onClose: () => void;
+  /** Six digits typed here: the next item, scanned while this was open. */
+  onScan?: (code: string) => void;
 }) {
-  const content = useRef<HTMLDivElement>(null);
+  const typing = useRef<HTMLInputElement>(null);
+  const [typed, setTyped] = useState("");
+  const [miss, setMiss] = useState<string | null>(null);
+
+  const submit = () => {
+    const value = typed.trim();
+    if (!value || !colour) return;
+    if (/^\d{6}$/.test(value) && onScan) {
+      setTyped("");
+      onScan(value);
+      return;
+    }
+    const size = colour.sizes.find((s) => sizeKey(s.size) === sizeKey(value));
+    if (size) {
+      setTyped("");
+      setMiss(null);
+      onPick(size);
+    } else {
+      setMiss(`No size "${value}" for this colour.`);
+    }
+  };
 
   return (
-    <Dialog open={colour !== null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog
+      open={colour !== null}
+      onOpenChange={(open) => {
+        if (open) return;
+        setTyped("");
+        setMiss(null);
+        onClose();
+      }}
+    >
       <DialogContent
-        ref={content}
-        tabIndex={-1}
-        className="outline-none sm:max-w-md"
+        className="outline-none sm:max-w-lg"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
-          content.current?.focus();
+          typing.current?.focus();
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
         }}
+        // The Till listens for digits on the window; typing here is a size.
+        onKeyDown={(event) => event.stopPropagation()}
       >
         <DialogHeader>
-          <DialogTitle>
+          <DialogTitle className="flex items-center gap-2">
             {colour?.modelName} — {colour?.color}
+            {colour && <KindBadge kind={colour.kind} />}
           </DialogTitle>
-          <DialogDescription>Pick a size to add to the Basket.</DialogDescription>
+          <DialogDescription>
+            Which size? Read it off the box or tag.{" "}
+            {colour && (colour.price === null ? "Unpriced" : formatDA(colour.price))}
+          </DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-3 gap-2">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit();
+          }}
+        >
+          <Input
+            ref={typing}
+            autoComplete="off"
+            aria-label="Type the size"
+            placeholder={
+              colour?.sizes[0] ? `Type the size (e.g. ${colour.sizes[0].size}) and press Enter` : "Type the size"
+            }
+            value={typed}
+            onChange={(event) => {
+              setTyped(event.target.value);
+              setMiss(null);
+            }}
+          />
+          {miss && <p className="mt-1.5 text-sm text-amber-700">{miss}</p>}
+        </form>
+        <div className="flex flex-wrap gap-2">
           {colour?.sizes.map((size) => (
-            <Button
+            <SizeButton
               key={size.inventoryId}
-              type="button"
-              variant="outline"
-              // The pop-up never takes focus, so no key reaches a size by accident.
-              className={cn(
-                "h-auto flex-col gap-0.5 py-2",
-                size.quantity <= 0 && "border-dashed border-amber-500 text-amber-700",
-              )}
-              onClick={() => onPick(size)}
-            >
-              <span className="text-base font-semibold">{size.size}</span>
-              <span className="text-xs text-muted-foreground">
-                {size.quantity <= 0 ? "0 — none held" : `${size.quantity} in stock`}
-              </span>
-              {size.ownPrice && size.price !== null && (
-                <span className="text-xs font-medium">{formatDA(size.price)}</span>
-              )}
-            </Button>
+              colour={colour}
+              size={size}
+              onPick={() => onPick(size)}
+            />
           ))}
         </div>
         {colour && colour.sizes.length === 0 && (
