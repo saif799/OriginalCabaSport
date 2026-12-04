@@ -2,17 +2,18 @@
   "form": {
     "heading": "Vos coordonnées et livraison",
     "nameLabel": "Nom complet",
-    "namePlaceholder": "Nom et prénom",
     "phoneLabel": "Téléphone",
-    "phonePlaceholder": "Téléphone — 0X XX XX XX XX",
+    "phonePlaceholder": "05XX XX XX XX",
+    "phoneHint": "10 chiffres, commence par 05, 06 ou 07",
     "wilaya": "Wilaya",
-    "commune": "Commune"
+    "commune": "Commune",
+    "choose": "Choisir…"
   },
   "errors": {
     "sizeOutOfStock": "Cette pointure n'est plus en stock.",
     "sizeOutOfStock_taille": "Cette taille n'est plus en stock.",
     "nameRequired": "Veuillez entrer votre nom complet.",
-    "phoneInvalid": "Numéro de téléphone invalide (ex: 05/06/07XXXXXXXX).",
+    "phoneInvalid": "Numéro de téléphone invalide : 10 chiffres, commençant par 05, 06 ou 07.",
     "wilayaRequired": "Veuillez sélectionner une wilaya.",
     "communeRequired": "Veuillez sélectionner une commune.",
     "submitFailed": "Impossible de passer la commande. Veuillez réessayer.",
@@ -25,19 +26,21 @@
     "deskShort": "Bureau de livraison",
     "deskUnavailableCommune": "Bureau indisponible dans cette commune",
     "deskUnavailableWilaya": "Bureau indisponible dans cette wilaya",
-    "feeHint": "À domicile {{homeFee}} · Bureau {{deskFee}}"
+    "feeHint": "À domicile <0>{{homeFee}}</0> · Bureau <1>{{deskFee}}</1>"
   },
   "summary": {
     "heading": "Récapitulatif",
     "price": "Prix",
     "delivery": "Livraison",
     "total": "Total",
+    "totalBeforeFee": "<0>{{price}}</0> + livraison",
     "calculating": "Calcul en cours…",
     "empty": "—"
   },
   "cta": {
     "loading": "Commande en cours…",
-    "order": "Commander — {{total}}",
+    "order": "Commander — <0>{{total}}</0>",
+    "orderBeforeFee": "Commander — <0>{{price}}</0> + livraison",
     "chooseSize": "Choisissez une pointure",
     "chooseSize_taille": "Choisissez une taille",
     "orderShort": "Commander",
@@ -48,13 +51,19 @@
   },
   "reassurance": {
     "cod": "Paiement à la livraison",
-    "exchange": "Échange de pointure"
+    "exchange": "Échange de pointure",
+    "exchange_taille": "Échange de taille",
+    "nextStep": "Nous vous appelons pour confirmer l'adresse — rien à payer maintenant.",
+    "shop": "Notre magasin est à El Eulma (Sétif) — passez nous voir",
+    "instagram": "Suivez la boutique sur Instagram"
   },
   "sticky": {
     "size": "Pointure <0>{{size}}</0>",
     "size_taille": "Taille <0>{{size}}</0>",
     "noSize": "Pointure —",
-    "noSize_taille": "Taille —"
+    "noSize_taille": "Taille —",
+    "total": "Total",
+    "priceBeforeFee": "Prix hors livraison"
   },
   "whatsappMessage": {
     "withSize": "Bonjour ! Je suis intéressé par {{product}}, pointure {{size}} ({{total}}).",

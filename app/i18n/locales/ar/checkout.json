@@ -2,17 +2,18 @@
   "form": {
     "heading": "معلوماتك و التوصيل",
     "nameLabel": "الاسم و اللقب",
-    "namePlaceholder": "الاسم و اللقب",
     "phoneLabel": "رقم الهاتف",
-    "phonePlaceholder": "رقم الهاتف — 0X XX XX XX XX",
+    "phonePlaceholder": "05XX XX XX XX",
+    "phoneHint": "10 أرقام تبدأ بـ 05 أو 06 أو 07",
     "wilaya": "الولاية",
-    "commune": "البلدية"
+    "commune": "البلدية",
+    "choose": "اختر…"
   },
   "errors": {
     "sizeOutOfStock": "هذا المقاس لم يعد متوفراً.",
     "sizeOutOfStock_taille": "هذا المقاس لم يعد متوفراً.",
     "nameRequired": "الرجاء إدخال الاسم و اللقب.",
-    "phoneInvalid": "رقم الهاتف غير صحيح (مثال: 05/06/07XXXXXXXX).",
+    "phoneInvalid": "رقم الهاتف غير صحيح: يجب أن يتكون من 10 أرقام ويبدأ بـ 05 أو 06 أو 07.",
     "wilayaRequired": "الرجاء اختيار الولاية.",
     "communeRequired": "الرجاء اختيار البلدية.",
     "submitFailed": "تعذر إرسال الطلب. حاول مرة أخرى.",
@@ -25,19 +26,21 @@
     "deskShort": "مكتب التوصيل",
     "deskUnavailableCommune": "المكتب غير متوفر في هذه البلدية",
     "deskUnavailableWilaya": "المكتب غير متوفر في هذه الولاية",
-    "feeHint": "إلى المنزل {{homeFee}} · المكتب {{deskFee}}"
+    "feeHint": "إلى المنزل <0>{{homeFee}}</0> · المكتب <1>{{deskFee}}</1>"
   },
   "summary": {
     "heading": "الملخص",
     "price": "السعر",
     "delivery": "التوصيل",
     "total": "المجموع",
+    "totalBeforeFee": "<0>{{price}}</0> + التوصيل",
     "calculating": "جاري الحساب…",
     "empty": "—"
   },
   "cta": {
     "loading": "جاري إرسال الطلب…",
-    "order": "اطلب الآن — {{total}}",
+    "order": "اطلب الآن — <0>{{total}}</0>",
+    "orderBeforeFee": "اطلب الآن — <0>{{price}}</0> + التوصيل",
     "chooseSize": "اختر المقاس",
     "chooseSize_taille": "اختر المقاس",
     "orderShort": "اطلب الآن",
@@ -48,13 +51,19 @@
   },
   "reassurance": {
     "cod": "الدفع عند الاستلام",
-    "exchange": "إمكانية تبديل المقاس"
+    "exchange": "إمكانية تبديل المقاس",
+    "exchange_taille": "إمكانية تبديل المقاس",
+    "nextStep": "سنتصل بك لتأكيد العنوان — لا تدفع شيئاً الآن.",
+    "shop": "محلنا في العلمة، ولاية سطيف — يمكنك زيارته",
+    "instagram": "تابع المحل على إنستغرام"
   },
   "sticky": {
     "size": "المقاس <0>{{size}}</0>",
     "size_taille": "المقاس <0>{{size}}</0>",
     "noSize": "المقاس —",
-    "noSize_taille": "المقاس —"
+    "noSize_taille": "المقاس —",
+    "total": "المجموع",
+    "priceBeforeFee": "السعر دون التوصيل"
   },
   "whatsappMessage": {
     "withSize": "السلام عليكم! مهتم بـ {{product}}، المقاس {{size}} ({{total}}).",

@@ -40,7 +40,7 @@ export default function ProductPrice({
 
   const scale = {
     sm: { current: "text-base md:text-lg", old: "text-xs md:text-sm" },
-    md: { current: "text-lg md:text-xl", old: "text-sm" },
+    md: { current: "text-xl", old: "text-sm" },
     lg: { current: "text-xl md:text-2xl", old: "text-sm md:text-base" },
   }[size];
 

@@ -1,19 +1,30 @@
 import Link from "next/link";
 import { Instagram, Facebook } from "lucide-react";
-import { BRAND } from "@/lib/storefront/seo";
+import { BRAND, SOCIAL } from "@/lib/storefront/seo";
 import { getT } from "@/app/i18n/server";
 import { localePath, type Locale } from "@/i18n.config";
 import LanguageSwitcher from "@/components/storefront/LanguageSwitcher";
 import { navLinks } from "@/lib/storefront/catalogs";
 import { getNavKinds } from "@/lib/storefront/navKinds";
 
-// TODO: replace with the real social URLs before launch.
+const ON_FOOTER = {
+  "--sf-text": "var(--sf-footer-fg)",
+  "--sf-muted": "var(--sf-footer-muted)",
+  "--sf-line": "var(--sf-footer-muted)",
+} as React.CSSProperties;
+
+// URLs are filled in SOCIAL (lib/storefront/seo.ts); WhatsApp shares the
+// order form's number. An unset one is dropped rather than linked to "#".
 const socialLinks = [
-  { label: "Instagram", href: "#", icon: Instagram },
-  { label: "Facebook", href: "#", icon: Facebook },
-  { label: "TikTok", href: "#", icon: TikTokIcon },
-  { label: "WhatsApp", href: "#", icon: WhatsAppIcon },
-];
+  { label: "Instagram", href: SOCIAL.instagram, icon: Instagram },
+  { label: "Facebook", href: SOCIAL.facebook, icon: Facebook },
+  { label: "TikTok", href: SOCIAL.tiktok, icon: TikTokIcon },
+  {
+    label: "WhatsApp",
+    href: BRAND.whatsapp ? `https://wa.me/${BRAND.whatsapp}` : "",
+    icon: WhatsAppIcon,
+  },
+].filter((link) => link.href);
 
 function TikTokIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -66,26 +77,42 @@ export default async function StoreFooter({ lng }: { lng: Locale }) {
         {/* Mirrored from the header: the switcher is the only thing that ever
             writes the locale cookie, so it needs to be findable from the
             bottom of a long page too. */}
-        <LanguageSwitcher />
+        {/* Re-inked through the footer tokens, the same way StoreHeader's
+            ON_DARK re-skins it over the hero: its own --sf-text/--sf-muted
+            would be near-black on this ground. */}
+        <span style={ON_FOOTER}>
+          <LanguageSwitcher />
+        </span>
 
-        <p className="sf-body text-center text-lg font-normal text-(--sf-footer-fg)">
-          {t("footer.follow")}
-        </p>
+        {socialLinks.length > 0 && (
+          <>
+            <p className="sf-body text-center text-lg font-normal text-(--sf-footer-fg)">
+              {t("footer.follow")}
+            </p>
 
-        <div className="flex gap-8">
-          {socialLinks.map(({ label, href, icon: Icon }) => (
-            <a
-              key={label}
-              href={href}
-              aria-label={label}
-              className="text-(--sf-footer-muted) transition-colors hover:text-(--sf-footer-fg)"
-            >
-              <Icon className="h-6 w-6 lg:h-8 lg:w-8" strokeWidth={1.5} />
-            </a>
-          ))}
-        </div>
+            <div className="flex gap-8">
+              {socialLinks.map(({ label, href, icon: Icon }) => (
+                <a
+                  key={label}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={label}
+                  // -m-2 p-2: a ~40px tap target without moving the icons.
+                  className="-m-2 p-2 text-(--sf-footer-muted) transition-colors hover:text-(--sf-footer-fg)"
+                >
+                  <Icon
+                    aria-hidden
+                    className="h-6 w-6 lg:h-8 lg:w-8"
+                    strokeWidth={1.5}
+                  />
+                </a>
+              ))}
+            </div>
+          </>
+        )}
 
-        <p className="sf-body text-sm font-normal text-(--sf-footer-muted)">
+        <p className="sf-body text-sm font-normal text-pretty text-(--sf-footer-muted)">
           {BRAND.full} © {year} {t("footer.rights")}
         </p>
       </div>

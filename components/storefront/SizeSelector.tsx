@@ -3,6 +3,7 @@
 import { CheckCircle2 } from "lucide-react";
 import ProductPrice from "@/components/storefront/ProductPrice";
 import Ltr from "@/components/storefront/Ltr";
+import StepBadge from "@/components/storefront/StepBadge";
 import { Trans, useT } from "@/app/i18n/client";
 import { sizeWordContext } from "@/lib/storefront/catalogs";
 import type { SizeScale } from "@/lib/catalog/kinds";
@@ -20,7 +21,7 @@ type SizeOption = {
  * fills with ink. Out of stock uses the uniform 50% disabled treatment.
  * All of that lives in the shared `.sf-chip` recipe in globals.css.
  *
- * The whole block is framed as "step 1" — a bordered card with a numbered
+ * The whole block is framed as "step 1" — a hairline card with a numbered
  * badge and a status line beneath the chips — because it gates step 2
  * (the order form dims until a size is picked). See OrderForm.
  *
@@ -65,25 +66,22 @@ export default function SizeSelector({
 
   return (
     <div
-      className="sf-body space-y-4 border border-(--sf-text) bg-(--sf-surface) p-5"
+      className="sf-body space-y-4 border border-(--sf-line) bg-(--sf-surface) p-5"
       style={{ borderRadius: "var(--sf-radius)" }}
     >
       <div className="flex items-baseline gap-3">
-        <span
-          className="flex h-[22px] min-w-[22px] translate-y-[3px] items-center justify-center bg-(--sf-ink) text-xs font-medium text-(--sf-ink-fg)"
-          style={{ borderRadius: "var(--sf-radius-sm)" }}
-        >
-          1
-        </span>
-        <h2 className="text-sm font-medium text-(--sf-text) md:text-xl">
+        <StepBadge step={1} />
+        <h2 className="text-lg font-medium text-(--sf-text) md:text-xl">
           {t("size.heading", { context })}
         </h2>
       </div>
 
       {/* Sizes are catalog data in Latin script: the whole run stays LTR so
           the chips read left-to-right (39, 40, 41… or S, M, L…) in both
-          locales. */}
-      <div className="flex flex-wrap gap-2 py-1" dir="ltr">
+          locales. Under an RTL page the run is pushed to the card's start
+          (its right edge) so it lines up with the heading above it; Tailwind's
+          rtl: variant still matches here through the <html dir="rtl"> ancestor. */}
+      <div className="flex flex-wrap gap-2 py-1 rtl:justify-end" dir="ltr">
         {sizes.map((s) => {
           const outOfStock = s.quantity === 0;
           const isActive = s.inventoryId === selectedInventoryId;

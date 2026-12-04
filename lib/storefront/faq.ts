@@ -1,6 +1,7 @@
 import { BRAND } from "@/lib/storefront/seo";
 import { getT } from "@/app/i18n/server";
 import { FAQ_IDS, type Locale } from "@/i18n.config";
+import type { Kind } from "@/lib/catalog/kinds";
 
 /**
  * Shared between the homepage FAQ section, the per-product FAQ accordion and
@@ -23,6 +24,10 @@ export type StorefrontFaq = {
 
 export async function getStorefrontFaqs(
   lng: Locale,
+  /** A product page passes its Kind: an answer about shoes ("the pair",
+   *  "pointure") has a `_clothes` / `_accessories` twin. Without one, and
+   *  for any answer with no twin, the base (Shoes) text is used. */
+  kind?: Kind,
 ): Promise<StorefrontFaq[]> {
   const { t } = await getT(lng, "faq");
 
@@ -33,6 +38,7 @@ export async function getStorefrontFaqs(
   const values = {
     brand: BRAND.name,
     brandFull: BRAND.full,
+    context: kind === "shoes" ? undefined : kind,
   };
 
   return FAQ_IDS.map((id) => ({

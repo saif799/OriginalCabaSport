@@ -277,7 +277,7 @@ a color dropped next to it.
 
 ## Typography
 
-One typeface: **DM Mono** (Google Fonts, SIL Open Font License), with
+One typeface for Latin: **DM Mono** (Google Fonts, SIL Open Font License), with
 `ui-monospace, SFMono-Regular, Menlo, monospace` behind it. There is no display face
 and no body face. Prices, headings, nav, buttons and paragraphs are all the same
 monospace, and this is the single strongest identity signal in the system — the thing
@@ -302,6 +302,16 @@ the tracking values matter more here than in a typical system:
   product card and the micro-caps on the Volt stamp are the two uppercase levels in the
   system, and uppercase set solid looks broken rather than emphatic.
 - **Line height moves inversely to size** — 1.0 at display, 1.55–1.6 at body.
+
+**Arabic is the one exception.** DM Mono has no Arabic, so under `lang="ar"` the
+`--sf-font` chain swaps to **IBM Plex Sans Arabic** (its Latin subset behind it, then
+Noto Kufi Arabic / Segoe UI as Arabic-capable fallbacks) — see the `html[lang|='ar']`
+rule in `app/globals.css`. Arabic sits one weight step heavier (body 500, emphasis 600),
+because Arabic letterforms are smaller at the same size and their joins thin out at 400;
+Plex Arabic ships real 400–700, so nothing is synthesised. Catalog data (model, colour,
+sizes, prices) stays Latin inside `<Ltr>` isolates on both locales. Never apply the
+negative headline tracking to Arabic text: it breaks the joins. Put it on the Latin
+isolate instead, as the product title does.
 
 `price` is its own level rather than an alias of `headline-sm`, because prices are the
 one thing on the page that must align vertically down a grid of cards. Monospace gives

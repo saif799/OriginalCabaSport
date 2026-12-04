@@ -63,14 +63,18 @@ describe("ordering a One Size Product", () => {
 
     expect(screen.queryByText("size.heading_taille")).toBeNull();
     expect(screen.queryByText("One Size")).toBeNull();
-    expect(screen.getByRole("button", { name: "cta.order" })).toBeDefined();
+    // No wilaya yet, so no fee: the CTA shows the price "+ delivery", never
+    // the bare price as if it were the total.
+    expect(
+      screen.getByRole("button", { name: "cta.orderBeforeFee" }),
+    ).toBeDefined();
     expect(screen.getByRole("button", { name: "cta.orderShort" })).toBeDefined();
   });
 
   it("names no size on the sticky bar or in the WhatsApp message", () => {
     panel({});
 
-    expect(screen.queryByText(/sticky\./)).toBeNull();
+    expect(screen.queryByText(/sticky\.(noS|s)ize/)).toBeNull();
     expect(whatsappText()).toBe("whatsappMessage.withoutSize");
   });
 

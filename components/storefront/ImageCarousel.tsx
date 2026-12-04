@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import ProductMedia from "./ProductMedia";
+import Ltr from "./Ltr";
 import { cn } from "@/lib/utils";
 import { useT } from "@/app/i18n/client";
 import type { Kind } from "@/lib/catalog/kinds";
@@ -22,31 +23,49 @@ type ImageRow = { url: string; altText: string | null };
  * Active thumbnail is signalled purely by border weight + the border going to
  * pure black — no scale, no opacity, no overlay, no accent colour. Hovering a
  * thumbnail scrubs the main image, matching the reference behaviour.
+ *
+ * `stamp` (the authenticity stamp) is pinned to the plate's top-start corner.
+ * Below lg, where there are no arrows, a quiet "2 / 5" in the bottom-end corner
+ * says where the swipe has got to. A photo that fails to load leaves the bare
+ * plate with the product name on it rather than the browser's broken icon.
  */
 export default function ImageCarousel({
   images,
   productName,
   kind,
+  stamp,
 }: {
   images: ImageRow[];
   productName: string;
   /** Words the fallback alt text. */
   kind: Kind;
+  /** Pinned to the main plate's top-start corner. */
+  stamp?: React.ReactNode;
 }) {
   const { t } = useT("product");
   const [activeIndex, setActiveIndex] = useState(0);
   const touchStartX = useRef<number | null>(null);
   const touchDeltaX = useRef(0);
+  const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
+  const markFailed = (url: string) =>
+    setFailed((prev) => (prev.has(url) ? prev : new Set(prev).add(url)));
+
+  const stampSlot = stamp ? (
+    <div className="pointer-events-none absolute start-3 top-3 z-10 flex">{stamp}</div>
+  ) : null;
 
   if (images.length === 0) {
     return (
-      <ProductMedia
-        imageUrl={null}
-        imageAlt={productName}
-        label={productName}
-        fit="contain"
-        priority
-      />
+      <div className="relative">
+        <ProductMedia
+          imageUrl={null}
+          imageAlt={productName}
+          label={productName}
+          fit="contain"
+          priority
+        />
+        {stampSlot}
+      </div>
     );
   }
 
@@ -85,16 +104,37 @@ export default function ImageCarousel({
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
-        <Image
-          src={active.url}
-          alt={active.altText ?? t("carousel.altFallback", { context: kind, name: productName })}
-          fill
-          className="object-contain"
-          sizes="(max-width: 768px) 100vw, 50vw"
-          priority
-        />
+        {failed.has(active.url) ? (
+          <div className="flex h-full w-full items-center justify-center">
+            <span className="sf-heading px-3 text-center text-xs font-normal text-(--sf-muted)">
+              {productName}
+            </span>
+          </div>
+        ) : (
+          <Image
+            src={active.url}
+            alt={active.altText ?? t("carousel.altFallback", { context: kind, name: productName })}
+            fill
+            className="object-contain"
+            sizes="(max-width: 768px) 100vw, 50vw"
+            priority
+            onError={() => markFailed(active.url)}
+          />
+        )}
+        {stampSlot}
         {images.length > 1 && (
           <>
+            {/* Position, below lg only: the arrows and the rail say it above.
+                Decorative for assistive tech — the thumbnails carry
+                aria-pressed. */}
+            <span
+              aria-hidden="true"
+              className="sf-body absolute end-3 bottom-3 text-xs font-normal tabular-nums text-(--sf-text) lg:hidden"
+            >
+              <Ltr>
+                {activeIndex + 1} / {images.length}
+              </Ltr>
+            </span>
             <button
               type="button"
               onClick={() => setActiveIndex((i) => (i - 1 + images.length) % images.length)}
@@ -138,13 +178,17 @@ export default function ImageCarousel({
                   )}
                   style={{ borderRadius: "var(--sf-radius-sm)" }}
                 >
-                  <Image
-                    src={img.url}
-                    alt=""
-                    width={80}
-                    height={80}
-                    className="h-full w-full object-contain"
-                  />
+                  {/* A failed thumbnail leaves its empty surface tile. */}
+                  {!failed.has(img.url) && (
+                    <Image
+                      src={img.url}
+                      alt=""
+                      width={80}
+                      height={80}
+                      className="h-full w-full object-contain"
+                      onError={() => markFailed(img.url)}
+                    />
+                  )}
                 </button>
               );
             })}

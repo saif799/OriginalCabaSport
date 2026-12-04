@@ -43,6 +43,19 @@ export const BRAND = {
 } as const;
 
 /**
+ * The shop's social profiles, shown as icons in the storefront footer. OWNER:
+ * paste each full profile URL between the quotes (e.g. the address bar of the
+ * profile page). A link left "" is not rendered, so nothing ever points at a
+ * dead "#". WhatsApp is not here: it is built from BRAND.whatsapp
+ * (NEXT_PUBLIC_WHATSAPP_NUMBER), the same number the order form uses.
+ */
+export const SOCIAL: { instagram: string; facebook: string; tiktok: string } = {
+  instagram: "",
+  facebook: "",
+  tiktok: "",
+};
+
+/**
  * Absolute origin for canonicals, sitemap entries and JSON-LD @id values.
  * These must be the *public* domain — a localhost canonical tells Google the
  * page is unreachable — so production has to set NEXT_PUBLIC_SITE_URL (or a
@@ -243,7 +256,12 @@ export function organizationJsonLd(input: {
         availableLanguage: ["fr", "ar"],
       },
     ],
-    sameAs: [`https://wa.me/${BRAND.whatsapp}`],
+    // Only the profiles the owner has filled in SOCIAL; an empty one is no
+    // profile at all.
+    sameAs: [
+      `https://wa.me/${BRAND.whatsapp}`,
+      ...Object.values(SOCIAL).filter((url) => url !== ""),
+    ],
     makesOffer: {
       "@type": "Offer",
       itemOffered: {

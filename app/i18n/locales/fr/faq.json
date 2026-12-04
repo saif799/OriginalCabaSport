@@ -12,19 +12,29 @@
     },
     "cashOnDelivery": {
       "q": "Puis-je payer à la réception ?",
-      "a": "Oui, le paiement se fait à la livraison (cash à domicile ou au bureau selon le mode choisi). Aucun paiement en ligne n'est demandé, vous ne payez qu'une fois la paire entre vos mains."
+      "a": "Oui, le paiement se fait à la livraison (cash à domicile ou au bureau selon le mode choisi). Aucun paiement en ligne n'est demandé, vous ne payez qu'une fois la paire entre vos mains.",
+      "a_clothes": "Oui, le paiement se fait à la livraison (cash à domicile ou au bureau selon le mode choisi). Aucun paiement en ligne n'est demandé, vous ne payez qu'une fois l'article entre vos mains.",
+      "a_accessories": "Oui, le paiement se fait à la livraison (cash à domicile ou au bureau selon le mode choisi). Aucun paiement en ligne n'est demandé, vous ne payez qu'une fois l'article entre vos mains."
     },
     "authenticity": {
       "q": "Les chaussures sont-elles authentiques ?",
-      "a": "Oui. {{brand}} ne vend que des chaussures de basketball 100% authentiques : chaque paire est vérifiée avant expédition, sans exception."
+      "q_clothes": "Les vêtements sont-ils authentiques ?",
+      "q_accessories": "Les accessoires sont-ils authentiques ?",
+      "a": "Oui. {{brand}} ne vend que des chaussures de basketball 100% authentiques : chaque paire est vérifiée avant expédition, sans exception.",
+      "a_clothes": "Oui. Chaque vêtement vendu par {{brand}} est 100% authentique et vérifié avant expédition, sans exception.",
+      "a_accessories": "Oui. Chaque accessoire vendu par {{brand}} est 100% authentique et vérifié avant expédition, sans exception."
     },
     "exchange": {
       "q": "Puis-je échanger ma pointure après réception ?",
-      "a": "Contactez-nous par WhatsApp dès la réception si la pointure ne convient pas — nous trouverons une solution et organisons l'échange."
+      "q_clothes": "Puis-je échanger la taille après réception ?",
+      "q_accessories": "Puis-je échanger la taille après réception ?",
+      "a": "Contactez-nous par WhatsApp dès la réception si la pointure ne convient pas — nous trouverons une solution et organisons l'échange.",
+      "a_clothes": "Contactez-nous par WhatsApp dès la réception si la taille ne convient pas — nous trouverons une solution et organisons l'échange.",
+      "a_accessories": "Contactez-nous par WhatsApp dès la réception si la taille ne convient pas — nous trouverons une solution et organisons l'échange."
     },
     "location": {
       "q": "Où êtes-vous situé ?",
-      "a": "{{brandFull}} est une boutique en ligne algérienne spécialisée dans les chaussures de basketball authentiques. Nous expédions depuis l'Algérie vers l'ensemble du territoire, sans boutique physique à visiter."
+      "a": "{{brandFull}} est une boutique algérienne spécialisée dans les chaussures de basketball authentiques, avec un magasin à El Eulma (Sétif) que vous pouvez visiter. Nous expédions depuis l'Algérie vers l'ensemble du territoire."
     }
   }
 }

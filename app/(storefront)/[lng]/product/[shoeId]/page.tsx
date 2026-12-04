@@ -72,7 +72,12 @@ export async function generateMetadata({ params }: Props) {
   };
 }
 
-/** The system's one Volt highlight — see Hero.tsx — reused for the eyebrow. */
+/**
+ * The system's one Volt highlight — see Hero.tsx. It rides the image plate's
+ * top-start corner (passed into ImageCarousel), not the title block: above the
+ * h1 it read as a kicker, and in the price row it would sit beside the Volt
+ * discount chip. On the plate it vouches for the thing in the photograph.
+ */
 function AuthenticBadge({ label }: { label: string }) {
   return (
     <span
@@ -99,7 +104,7 @@ export default async function ProductPage({ params }: Props) {
 
   const productName = `${product.modelName} — ${product.color}`;
   const inStock = product.sizes.some((size) => size.quantity > 0);
-  const faqs = await getStorefrontFaqs(locale);
+  const faqs = await getStorefrontFaqs(locale, product.kind);
 
   // One string, rendered as the visible paragraph below and handed to the
   // Product JSON-LD above — Google wants those to be the same text.
@@ -173,14 +178,12 @@ export default async function ProductPage({ params }: Props) {
 
       {/* Title + price above the gallery on mobile, beside it on desktop. */}
       <div className="mb-4 lg:hidden">
-        <div className="flex flex-wrap items-center gap-2">
-          <AuthenticBadge label={t("product:authenticBadge")} />
-          <Ltr className="sf-body text-xs font-normal uppercase tracking-[0.12em] text-(--sf-muted)">
-            {product.modelName.toUpperCase()}
-          </Ltr>
-        </div>
-        <h1 className="sf-heading mt-2 text-lg font-medium text-(--sf-text)">
-          <Ltr>{productName}</Ltr>
+        {/* headline-md. The tracking sits on the isolate, not the h1: the
+            unlayered .sf-heading rule would beat a utility on the same
+            element, and the name is Latin catalog data, so the negative
+            tracking never reaches Arabic joins. */}
+        <h1 className="sf-heading text-2xl leading-[1.15] font-medium text-balance text-(--sf-text)">
+          <Ltr className="tracking-[-0.025em]">{productName}</Ltr>
         </h1>
         <ProductPrice
           price={product.price}
@@ -202,18 +205,14 @@ export default async function ProductPage({ params }: Props) {
           images={product.images}
           productName={productName}
           kind={product.kind}
+          stamp={<AuthenticBadge label={t("product:authenticBadge")} />}
         />
 
         <div className="flex flex-col gap-5">
           <div className="hidden lg:block">
-            <div className="flex flex-wrap items-center gap-3">
-              <AuthenticBadge label={t("product:authenticBadge")} />
-              <Ltr className="sf-body text-sm text-(--sf-muted)">
-                {product.modelName.toUpperCase()}
-              </Ltr>
-            </div>
-            <h1 className="sf-heading mt-2 text-2xl font-medium text-(--sf-text)">
-              <Ltr>{productName}</Ltr>
+            {/* headline-lg; tracking on the isolate, as on mobile above. */}
+            <h1 className="sf-heading text-3xl leading-[1.1] font-medium text-balance text-(--sf-text)">
+              <Ltr className="tracking-[-0.03em]">{productName}</Ltr>
             </h1>
             <ProductPrice
               price={product.price}
@@ -232,14 +231,16 @@ export default async function ProductPage({ params }: Props) {
             price={product.price}
             compareAtPrice={product.compareAtPrice}
           />
+          <TrustBand lng={locale} />
+          <ProductFaq lng={locale} kind={product.kind} />
           {/* The only prose on the page that describes the product itself.
               Without it a crawler sees a name, a price and a size picker —
-              nothing that matches an "authentic <model> in Algeria" query. */}
-          <p className="sf-body text-sm font-normal text-(--sf-muted)">
+              nothing that matches an "authentic <model> in Algeria" query.
+              It closes the column, after the FAQ, so it stays in the document
+              without interrupting the order → reassurance sequence. */}
+          <p className="sf-body text-sm font-normal text-pretty text-(--sf-muted)">
             {prose}
           </p>
-          <TrustBand lng={locale} />
-          <ProductFaq lng={locale} />
         </div>
       </div>
     </main>

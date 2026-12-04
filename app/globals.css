@@ -212,6 +212,9 @@ html[data-app='admin'] {
   --sf-footer-muted: #b5bdb8;
 
   --sf-danger: #ef4444;
+  /* DESIGN.md "error" (Brick): the message beneath a field. 6.1:1 on --sf-bg,
+   * where --sf-danger is only 3.7:1, too faint for 12px text. */
+  --sf-error: #ad372f;
 
   /* ── Geometry ─────────────────────────────────────────────────────── */
   --sf-radius: 0.375rem;      /* 6px — chrome (buttons, inputs)            */
@@ -464,7 +467,10 @@ html[lang|='ar'] .sf-portal {
   color: var(--sf-placeholder);
 }
 [data-storefront] [data-slot='select-value'][data-placeholder],
-[data-storefront] [data-slot='select-trigger'] [data-placeholder] {
+[data-storefront] [data-slot='select-trigger'] [data-placeholder],
+/* Radix marks the trigger itself, not the value span, so an empty select
+ * would otherwise inherit the trigger's --sf-text and read as filled. */
+[data-storefront] [data-slot='select-trigger'][data-placeholder] {
   color: var(--sf-placeholder);
 }
 

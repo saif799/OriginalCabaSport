@@ -62,6 +62,7 @@ export default function ProductOrderPanel({
           color={color}
           sizeScale={sizeScale}
           selectedSize={selectedSize}
+          headlinePrice={price}
           onMissingSize={scrollToSizeSelector}
         />
       </div>
