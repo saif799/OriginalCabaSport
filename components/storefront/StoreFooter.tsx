@@ -52,7 +52,12 @@ export default async function StoreFooter({ lng }: { lng: Locale }) {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="flex flex-col items-center justify-center gap-8 bg-(--sf-footer) py-12">
+    // ON_FOOTER on the whole slab, not just the switcher: the storefront focus
+    // ring is drawn in --sf-text, which has to be light on this ground too.
+    <footer
+      style={ON_FOOTER}
+      className="flex flex-col items-center justify-center gap-8 bg-(--sf-footer) py-12"
+    >
       <div className="flex flex-col items-center gap-6">
         <p className="sf-heading text-2xl font-medium text-(--sf-footer-fg)">
           {BRAND.name}
@@ -77,12 +82,10 @@ export default async function StoreFooter({ lng }: { lng: Locale }) {
         {/* Mirrored from the header: the switcher is the only thing that ever
             writes the locale cookie, so it needs to be findable from the
             bottom of a long page too. */}
-        {/* Re-inked through the footer tokens, the same way StoreHeader's
-            ON_DARK re-skins it over the hero: its own --sf-text/--sf-muted
-            would be near-black on this ground. */}
-        <span style={ON_FOOTER}>
-          <LanguageSwitcher />
-        </span>
+        {/* Re-inked by the footer's ON_FOOTER tokens, the same way
+            StoreHeader's ON_DARK re-skins it over the hero: its own
+            --sf-text/--sf-muted would be near-black on this ground. */}
+        <LanguageSwitcher />
 
         {socialLinks.length > 0 && (
           <>
@@ -112,7 +115,7 @@ export default async function StoreFooter({ lng }: { lng: Locale }) {
           </>
         )}
 
-        <p className="sf-body text-sm font-normal text-pretty text-(--sf-footer-muted)">
+        <p className="sf-body w-4/5 max-w-xl text-center text-sm font-normal text-pretty text-(--sf-footer-muted)">
           {BRAND.full} © {year} {t("footer.rights")}
         </p>
       </div>

@@ -28,9 +28,9 @@
       "q": "Puis-je échanger ma pointure après réception ?",
       "q_clothes": "Puis-je échanger la taille après réception ?",
       "q_accessories": "Puis-je échanger la taille après réception ?",
-      "a": "Contactez-nous par WhatsApp dès la réception si la pointure ne convient pas — nous trouverons une solution et organisons l'échange.",
-      "a_clothes": "Contactez-nous par WhatsApp dès la réception si la taille ne convient pas — nous trouverons une solution et organisons l'échange.",
-      "a_accessories": "Contactez-nous par WhatsApp dès la réception si la taille ne convient pas — nous trouverons une solution et organisons l'échange."
+      "a": "Contactez-nous par WhatsApp dès la réception si la pointure ne convient pas : nous trouverons une solution et organiserons l'échange.",
+      "a_clothes": "Contactez-nous par WhatsApp dès la réception si la taille ne convient pas : nous trouverons une solution et organiserons l'échange.",
+      "a_accessories": "Contactez-nous par WhatsApp dès la réception si la taille ne convient pas : nous trouverons une solution et organiserons l'échange."
     },
     "location": {
       "q": "Où êtes-vous situé ?",

@@ -141,6 +141,7 @@ export default function SizeSelector({
           className="h-4 w-4 shrink-0"
           strokeWidth={1.8}
           style={{ color: statusColor }}
+          aria-hidden
         />
         <span className="text-sm font-medium" style={{ color: statusColor }}>
           {!selected ? (

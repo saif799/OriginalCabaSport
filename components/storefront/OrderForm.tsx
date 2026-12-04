@@ -362,7 +362,7 @@ export default function OrderForm({
         </h2>
       </div>
 
-      <div className="space-y-3" >
+      <div className="space-y-3">
         <div>
           <label htmlFor="nom_client" className={FIELD_LABEL}>
             {t("form.nameLabel")}
@@ -439,7 +439,10 @@ export default function OrderForm({
             >
               <SelectTrigger
                 id="code_wilaya"
-                className="h-14 w-full"
+                // shadcn sizes the trigger with data-[size=default]:h-9, which
+                // outranks a bare h-14; matched so it stands as tall as the
+                // commune field beside it.
+                className="h-14 w-full data-[size=default]:h-14"
                 aria-invalid={fieldErrors.code_wilaya ? true : undefined}
                 aria-describedby={
                   fieldErrors.code_wilaya ? "code_wilaya-error" : undefined
@@ -546,10 +549,10 @@ export default function OrderForm({
               onKeyDown={handleModeKeyDown}
               onClick={() => handleStopDeskChange(0)}
               className={cn(
-                "flex h-full flex-1 items-center justify-center text-sm font-medium",
+                "flex h-full flex-1 items-center justify-center text-sm font-medium transition-colors",
                 stopDesk === 0
                   ? "bg-(--sf-ink) text-(--sf-ink-fg)"
-                  : "text-(--sf-text)",
+                  : "text-(--sf-text) hover:bg-(--sf-hover)",
               )}
               style={{ borderRadius: "var(--sf-radius-sm)" }}
             >
@@ -570,12 +573,12 @@ export default function OrderForm({
               onKeyDown={handleModeKeyDown}
               onClick={() => handleStopDeskChange(1)}
               className={cn(
-                "flex h-full flex-1 items-center justify-center text-sm font-medium",
+                "flex h-full flex-1 items-center justify-center text-sm font-medium transition-colors",
                 !deskAvailable
                   ? "cursor-not-allowed text-(--sf-muted)"
                   : stopDesk === 1
                     ? "bg-(--sf-ink) text-(--sf-ink-fg)"
-                    : "text-(--sf-text)",
+                    : "text-(--sf-text) hover:bg-(--sf-hover)",
               )}
               style={{ borderRadius: "var(--sf-radius-sm)" }}
             >
@@ -703,33 +706,31 @@ export default function OrderForm({
           )}
         </button>
 
-        <div className="flex items-center justify-center gap-4">
-          <span className="flex items-center gap-1.5 text-xs text-(--sf-muted)">
-            <Wallet
-              className="h-3.5 w-3.5"
-              strokeWidth={1.8}
-            />
-            {t("reassurance.cod")}
-          </span>
-          <span className="flex items-center gap-1.5 text-xs text-(--sf-muted)">
-            <RotateCcw
-              className="h-3.5 w-3.5"
-              strokeWidth={1.8}
-            />
-            {t("reassurance.exchange", { context: sizeContext })}
-          </span>
+        {/* The CTA's own fine print, held tight under it: how it is paid,
+            what if the size is wrong, and what happens after the tap (no
+            address is asked here, so say who asks for it, and that nothing is
+            paid yet). */}
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            <span className="flex items-center gap-1.5 text-xs text-(--sf-muted)">
+              <Wallet className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />
+              {t("reassurance.cod")}
+            </span>
+            <span className="flex items-center gap-1.5 text-xs text-(--sf-muted)">
+              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />
+              {t("reassurance.exchange", { context: sizeContext })}
+            </span>
+          </div>
+          <p className="text-center text-xs text-balance text-(--sf-muted)">
+            {t("reassurance.nextStep")}
+          </p>
         </div>
-        {/* What happens after the tap: no address is asked here, so say who
-            asks for it, and that nothing is paid yet. */}
-        <p className="text-center text-xs text-(--sf-muted)">
-          {t("reassurance.nextStep")}
-        </p>
 
         <a
           href={whatsappUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center justify-center gap-2 border border-(--sf-line) py-3.5 text-sm text-(--sf-text)"
+          className="flex items-center justify-center gap-2 border border-(--sf-line) py-3.5 text-sm text-(--sf-text) transition-colors hover:bg-(--sf-hover)"
           style={{ borderRadius: "var(--sf-radius)" }}
         >
           {t("cta.whatsapp")}
@@ -738,19 +739,21 @@ export default function OrderForm({
         {/* Evidence, not another claim: a shop you can walk into, and the
             shop's own feed — the feed only once the owner has put a real
             profile URL in SOCIAL. */}
-        <p className="text-center text-xs text-(--sf-muted)">
-          {t("reassurance.shop")}
-        </p>
-        {SOCIAL.instagram && (
-          <a
-            href={SOCIAL.instagram}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block text-center text-xs text-(--sf-muted) underline underline-offset-4 hover:text-(--sf-text)"
-          >
-            {t("reassurance.instagram")}
-          </a>
-        )}
+        <div className="space-y-1">
+          <p className="text-center text-xs text-balance text-(--sf-muted)">
+            {t("reassurance.shop")}
+          </p>
+          {SOCIAL.instagram && (
+            <a
+              href={SOCIAL.instagram}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block text-center text-xs text-(--sf-muted) underline underline-offset-4 hover:text-(--sf-text)"
+            >
+              {t("reassurance.instagram")}
+            </a>
+          )}
+        </div>
       </div>
 
       {/* Mirrors the CTA above while it is out of view on mobile. `inert`

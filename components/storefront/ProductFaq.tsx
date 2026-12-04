@@ -27,8 +27,10 @@ export default async function ProductFaq({
       <Accordion type="single" collapsible>
         {faqs.map((faq) => (
           <AccordionItem key={faq.id} value={`faq-${faq.id}`}>
-            {/* Logical padding/alignment so the trigger flips with the page. */}
-            <AccordionTrigger className="ps-2 text-start text-base font-normal text-(--sf-text) data-[state=open]:font-medium">
+            {/* Logical alignment so the trigger flips with the page; no inset,
+                so question, answer and heading share one edge. The chevron is
+                re-inked from shadcn's muted-foreground to the palette's. */}
+            <AccordionTrigger className="text-start text-base font-normal text-(--sf-text) data-[state=open]:font-medium [&>svg]:text-(--sf-muted)">
               {faq.question}
             </AccordionTrigger>
             <AccordionContent className="text-start text-sm font-normal text-(--sf-muted)">

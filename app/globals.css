@@ -310,6 +310,37 @@ html[lang|='ar'] .sf-portal {
   background-color: var(--sf-bg);
 }
 
+/* Browser surfaces, drawn from the palette rather than left to the UA:
+ * selection inverts to ink, the caret is the text ink, native controls take
+ * the ink, and scrollbars are a hairline thumb on no track (scrollbar-color is
+ * inherited, so this reaches the sheet and popover lists in portals too).
+ *
+ * Focus is DESIGN.md's tight near-black ring. In @layer base, so a component
+ * that draws its own ring (inputs, select triggers, shadcn buttons — their
+ * `outline-none` utility outranks this) keeps it, and only the plain buttons
+ * and links that had the UA's ring get this one. */
+@layer base {
+  [data-storefront] ::selection,
+  .sf-portal ::selection {
+    background-color: var(--sf-ink);
+    color: var(--sf-ink-fg);
+  }
+  [data-storefront],
+  .sf-portal {
+    caret-color: var(--sf-text);
+    accent-color: var(--sf-ink);
+    scrollbar-color: var(--sf-line) transparent;
+  }
+  html[data-app='storefront'] {
+    scrollbar-color: var(--sf-line) var(--sf-bg);
+  }
+  [data-storefront] :focus-visible,
+  .sf-portal :focus-visible {
+    outline: 1px solid var(--sf-text);
+    outline-offset: 2px;
+  }
+}
+
 /* Safety net for components shared with /admin (FilterTool is the live case):
  * they carry their own `font-light`, which would drop below the storefront's
  * weight floor. Scoped to the storefront subtree, so /admin keeps its own
@@ -492,9 +523,13 @@ html[lang|='ar'] .sf-portal {
   color: var(--sf-text);
   font-family: var(--sf-font);
 }
+/* Floating lists separate from the page by their hairline alone (DESIGN.md
+ * "Elevation & Depth": hairline first; shadows are for the glass chrome and
+ * the float glow only), so shadcn's shadow-md is dropped here. */
 .sf-portal[data-slot='select-content'],
 .sf-portal[data-slot='popover-content'] {
   border-radius: var(--sf-radius);
+  box-shadow: none;
 }
 .sf-portal [data-slot='select-item'] {
   border-radius: var(--sf-radius-sm);
