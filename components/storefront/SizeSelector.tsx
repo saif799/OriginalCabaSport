@@ -1,9 +1,11 @@
 "use client";
 
-import { CheckCircle2 } from "lucide-react";
+import { useId, useState } from "react";
+import { CheckCircle2, Ruler } from "lucide-react";
 import ProductPrice from "@/components/storefront/ProductPrice";
 import Ltr from "@/components/storefront/Ltr";
 import StepBadge from "@/components/storefront/StepBadge";
+import { SizeGuideTable, sizeGuideRows } from "@/components/storefront/SizeGuide";
 import { Trans, useT } from "@/app/i18n/client";
 import { sizeWordContext } from "@/lib/storefront/catalogs";
 import type { SizeScale } from "@/lib/catalog/kinds";
@@ -52,6 +54,12 @@ export default function SizeSelector({
   const { t } = useT("product");
   const context = sizeWordContext(sizeScale);
   const selected = sizes.find((s) => s.inventoryId === selectedInventoryId);
+  const guideRows = sizeGuideRows(
+    sizeScale,
+    sizes.map((s) => s.size),
+  );
+  const [guideOpen, setGuideOpen] = useState(false);
+  const guideId = useId();
 
   // Per-size price overrides are rare (see the 3-level resolution in
   // lib/helpers). Repeating the headline price here on every selection was a
@@ -69,12 +77,38 @@ export default function SizeSelector({
       className="sf-body space-y-4 border border-(--sf-line) bg-(--sf-surface) p-5"
       style={{ borderRadius: "var(--sf-radius)" }}
     >
-      <div className="flex items-baseline gap-3">
+      <div className="flex flex-wrap items-baseline gap-x-3">
         <StepBadge step={1} />
         <h2 className="text-lg font-medium text-(--sf-text) md:text-xl">
           {t("size.heading", { context })}
         </h2>
+        {/* Quiet on purpose: a link-weight disclosure at the heading's end,
+            not a second button competing with the chips. Absent when there is
+            no standard data for the scale (see sizeGuideRows). */}
+        {guideRows.length > 0 && (
+          <button
+            type="button"
+            aria-expanded={guideOpen}
+            aria-controls={guideId}
+            onClick={() => setGuideOpen((open) => !open)}
+            className="ms-auto flex min-h-11 shrink-0 items-center gap-1.5 self-center text-xs text-(--sf-text) underline decoration-(--sf-muted) underline-offset-4 transition-colors duration-[120ms] hover:decoration-(--sf-text) focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-(--sf-text)"
+          >
+            <Ruler className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />
+            {t("sizeGuide.toggle")}
+          </button>
+        )}
       </div>
+
+      {/* Always in the DOM (hidden when shut) so aria-controls names a real
+          element. */}
+      {guideRows.length > 0 && (
+        <SizeGuideTable
+          id={guideId}
+          hidden={!guideOpen}
+          rows={guideRows}
+          selectedSize={selected?.size ?? null}
+        />
+      )}
 
       {/* Sizes are catalog data in Latin script: the whole run stays LTR so
           the chips read left-to-right (39, 40, 41… or S, M, L…) in both

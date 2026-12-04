@@ -22,6 +22,7 @@ import { sizeWordContext } from "@/lib/storefront/catalogs";
 import type { SizeScale } from "@/lib/catalog/kinds";
 import Ltr from "@/components/storefront/Ltr";
 import StepBadge from "@/components/storefront/StepBadge";
+import CommuneCombobox from "@/components/storefront/CommuneCombobox";
 import { Trans, useLocalePath, useT } from "@/app/i18n/client";
 
 type SizeOption = {
@@ -220,6 +221,13 @@ export default function OrderForm({
       : t("whatsappMessage.withoutSize", { product: productLabel }),
   );
   const whatsappUrl = `https://wa.me/${BRAND.whatsapp}?text=${whatsappMessage}`;
+
+  // Radix sets `dir` on its portalled list from its own context (default
+  // LTR), not from <html>, so the page direction is handed to it explicitly.
+  const [pageDir, setPageDir] = useState<"ltr" | "rtl">("ltr");
+  useEffect(() => {
+    setPageDir(document.documentElement.dir === "rtl" ? "rtl" : "ltr");
+  }, []);
 
   const handleWilayaChange = (value: string) => {
     setCodeWilaya(value);
@@ -424,7 +432,11 @@ export default function OrderForm({
             <label htmlFor="code_wilaya" className={FIELD_LABEL}>
               {t("form.wilaya")}
             </label>
-            <Select value={codeWilaya} onValueChange={handleWilayaChange}>
+            <Select
+              value={codeWilaya}
+              onValueChange={handleWilayaChange}
+              dir={pageDir}
+            >
               <SelectTrigger
                 id="code_wilaya"
                 className="h-14 w-full"
@@ -435,13 +447,21 @@ export default function OrderForm({
               >
                 <SelectValue placeholder={t("form.choose")} />
               </SelectTrigger>
-              {/* Coverage rows are catalog data (courier spellings), shown
-                  exactly as the API returns them — so the list stays LTR. */}
-              <SelectContent className="sf-portal" dir="ltr">
+              {/* The list follows the page direction; the code leads (it is
+                  what Algerians know a wilaya by, and typing it jumps there),
+                  and the name is the courier's own Latin spelling — no Arabic
+                  names exist in the coverage data — fenced in an isolate. */}
+              <SelectContent className="sf-portal">
                 <SelectGroup>
                   {wilayas.map((w) => (
                     <SelectItem key={w.wilayaId} value={String(w.wilayaId)}>
-                      {w.wilayaId} - {w.name}
+                      <span className="inline-flex min-w-0 items-baseline gap-1.5">
+                        <Ltr className="inline-block min-w-[2ch] font-mono text-end tabular-nums">
+                          {w.wilayaId}
+                        </Ltr>
+                        <span aria-hidden>-</span>
+                        <Ltr className="truncate">{w.name}</Ltr>
+                      </span>
                     </SelectItem>
                   ))}
                 </SelectGroup>
@@ -454,37 +474,32 @@ export default function OrderForm({
             )}
           </div>
           <div className="min-w-0 basis-1/2">
-            <label htmlFor="commune" className={FIELD_LABEL}>
+            <label
+              id="commune-label"
+              htmlFor="commune"
+              className={FIELD_LABEL}
+            >
               {t("form.commune")}
             </label>
-            <Select
+            {/* Searchable: a wilaya can hold dozens of communes. Picks from
+                any commune the courier serves; the mode toggle adapts below. */}
+            <CommuneCombobox
+              id="commune"
+              label={t("form.commune")}
+              labelId="commune-label"
               value={commune}
-              onValueChange={(value) => {
+              options={communeNames}
+              placeholder={t("form.choose")}
+              searchPlaceholder={t("form.communeSearch")}
+              emptyText={t("form.communeEmpty")}
+              disabled={!codeWilaya}
+              invalid={!!fieldErrors.commune}
+              describedBy={fieldErrors.commune ? "commune-error" : undefined}
+              onChange={(value) => {
                 setCommune(value);
                 clearFieldError("commune");
               }}
-              disabled={!codeWilaya}
-            >
-              <SelectTrigger
-                id="commune"
-                className="h-14 w-full"
-                aria-invalid={fieldErrors.commune ? true : undefined}
-                aria-describedby={
-                  fieldErrors.commune ? "commune-error" : undefined
-                }
-              >
-                <SelectValue placeholder={t("form.choose")} />
-              </SelectTrigger>
-              <SelectContent className="sf-portal" dir="ltr">
-                <SelectGroup>
-                  {communeNames.map((name) => (
-                    <SelectItem key={name} value={name}>
-                      {name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
+            />
             {fieldErrors.commune && (
               <p id="commune-error" className={FIELD_ERROR}>
                 {fieldErrors.commune}

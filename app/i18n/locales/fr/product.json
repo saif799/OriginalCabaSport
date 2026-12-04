@@ -28,6 +28,14 @@
     "low_taille_other": "Taille <0>{{size}}</0> — plus que {{count}} en stock",
     "priceFor_taille": "Prix pour la taille <0>{{size}}</0>"
   },
+  "sizeGuide": {
+    "toggle": "Guide des pointures",
+    "caption": "Tableau de conversion des pointures",
+    "eu": "EU",
+    "us": "US homme",
+    "cm": "CM",
+    "note": "Approximatif, varie selon la marque"
+  },
   "carousel": {
     "previous": "Image précédente",
     "next": "Image suivante",

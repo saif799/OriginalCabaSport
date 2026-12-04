@@ -7,7 +7,9 @@
     "phoneHint": "10 أرقام تبدأ بـ 05 أو 06 أو 07",
     "wilaya": "الولاية",
     "commune": "البلدية",
-    "choose": "اختر…"
+    "choose": "اختر…",
+    "communeSearch": "ابحث بالحروف اللاتينية…",
+    "communeEmpty": "لا توجد بلدية بهذا الاسم"
   },
   "errors": {
     "sizeOutOfStock": "هذا المقاس لم يعد متوفراً.",

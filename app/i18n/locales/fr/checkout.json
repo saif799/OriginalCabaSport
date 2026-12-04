@@ -7,7 +7,9 @@
     "phoneHint": "10 chiffres, commence par 05, 06 ou 07",
     "wilaya": "Wilaya",
     "commune": "Commune",
-    "choose": "Choisir…"
+    "choose": "Choisir…",
+    "communeSearch": "Rechercher une commune…",
+    "communeEmpty": "Aucune commune à ce nom"
   },
   "errors": {
     "sizeOutOfStock": "Cette pointure n'est plus en stock.",
