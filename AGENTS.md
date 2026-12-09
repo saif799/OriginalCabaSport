@@ -11,3 +11,7 @@ Default label vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `read
 ### Domain docs
 
 Single-context layout (`CONTEXT.md` + `docs/adr/`). See `docs/agents/domain.md`.
+
+### Storefront design
+
+The storefront look ("Original Zone") is locked and documented in `DESIGN.md`. Read it before touching `app/(storefront)/`, `components/storefront/`, `components/zone/` or `components/zone-final/`.

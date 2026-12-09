@@ -46,7 +46,7 @@ One Next.js app with two surfaces for Original Caba Sport (OCS), an Algerian sho
 - Name: **Original Caba Sport**, short wordmark **OCS**; written together as "Original Caba Sport (OCS)".
 - Tagline (fr): "Chaussures de basketball 100% authentiques en Algérie".
 - Bilingual storefront prose lives in `app/i18n/locales/{ar,fr}/`, never hardcoded French.
-- Existing visual system is recorded in [DESIGN.md](DESIGN.md) ("Court Line").
+- The storefront's visual system is recorded in [DESIGN.md](DESIGN.md) ("Original Zone", locked; it supersedes "Court Line"). Read it before any storefront UI work.
 
 ## Evidence on Hand
 
