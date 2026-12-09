@@ -26,7 +26,7 @@ export default async function ZfGrid({ lng, items }: { lng: Locale; items: WallI
           <h2 id="zf-new" className="oz-heading zf-h2">
             {t("zone.featured.heading")}
           </h2>
-          <Link href={localePath(lng, "/products-final")} className="group oz-label zf-more">
+          <Link href={localePath(lng, "/products")} className="group oz-label zf-more">
             <span className="oz-link">{t("zone.featured.viewAll")}</span>
             <ArrowRight className="zf-arrow size-4" strokeWidth={1.75} aria-hidden />
           </Link>

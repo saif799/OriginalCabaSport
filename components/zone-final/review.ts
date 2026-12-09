@@ -1,5 +1,5 @@
 /**
- * The locked look of /zone-final and /products-final: DEFAULT_LOOK is the one
+ * The locked look of the landing page and the catalogs: DEFAULT_LOOK is the one
  * the owner picked. Every value hangs off a [data-zf-*] attribute on the page
  * root (see lookAttributes), which zone-final.css and airzone/ key on.
  *

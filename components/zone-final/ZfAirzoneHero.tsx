@@ -28,7 +28,7 @@ export default async function ZfAirzoneHero({
       title={t("hero.title")}
       eyebrow="Original Zone"
       cta={t("hero.cta")}
-      href={localePath(lng, "/products-final")}
+      href={localePath(lng, "/products")}
       dir={lng === "ar" ? "rtl" : "ltr"}
       prevLabel={t("zoneFinal.carousel.prev")}
       nextLabel={t("zoneFinal.carousel.next")}

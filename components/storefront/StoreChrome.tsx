@@ -4,16 +4,16 @@ import { usePathname } from "next/navigation";
 
 /**
  * Renders the storefront's shared header or footer — except on routes that
- * draw their own. /[lng]/home (Original Zone) carries its own header, footer
- * and full-bleed hero, so the shared ones step aside there.
+ * draw their own: the landing page and the three Catalogs (Original Zone)
+ * carry their own header and footer (and the landing a full-bleed hero), so
+ * the shared ones step aside there.
  *
  * A client wrapper rather than a route group because the storefront layout
- * holds the I18nProvider, the JSON-LD and the trackers that /home still needs;
- * moving every other route under a group to exclude one page is the larger
- * change. The server components passed as children still render on the
+ * holds the I18nProvider, the JSON-LD and the trackers those pages still need;
+ * moving every other route under a group is the larger change. The server components passed as children still render on the
  * server.
  */
-const OWN_CHROME = /^\/(ar|fr)\/(home|zone-alt|zone-alt-b|zone-alt-c|zone-alt-d|zone-03|zone-final|products-final)\/?$/;
+const OWN_CHROME = /^\/(ar|fr)(\/(products|clothes|accessories))?\/?$/;
 
 export function hasOwnChrome(pathname: string): boolean {
   return OWN_CHROME.test(pathname);

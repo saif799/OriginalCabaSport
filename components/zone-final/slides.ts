@@ -48,8 +48,8 @@ export const ZF_SLIDES: readonly ZfSlide[] = [
     key: "basketball",
     headline: ["Basketball.", "Own the court."],
     // The catalog has no basketball/sneaker split yet: both open the shoes
-    // catalog. Points at the /products-final experiment while it is reviewed.
-    href: "/products-final",
+    // catalog.
+    href: "/products",
     wide: {
       src: "/hero/hero-desktop-1920.webp",
       srcSet:
@@ -65,21 +65,21 @@ export const ZF_SLIDES: readonly ZfSlide[] = [
   {
     key: "sneakers",
     headline: ["Sneakers.", "Every day."],
-    href: "/products-final",
+    href: "/products",
     wide: unsplash("photo-1580906853305-5702e648164e", "50% 60%"),
     tall: unsplash("photo-1580906853305-5702e648164e", "58% 60%"),
   },
   {
     key: "clothes",
     headline: ["Clothes.", "Built to move."],
-    href: "/products-final?kind=clothes",
+    href: "/clothes",
     wide: unsplash("photo-1769971435874-a8a91d2516fb", "62% 40%"),
     tall: unsplash("photo-1762491116815-7ae20aaafa2e", "50% 30%"),
   },
   {
     key: "accessories",
     headline: ["Accessories.", "Finish the fit."],
-    href: "/products-final?kind=accessories",
+    href: "/accessories",
     wide: unsplash("photo-1729281852474-748f2c1af388", "50% 45%"),
     tall: unsplash("photo-1729281852474-748f2c1af388", "50% 50%"),
   },

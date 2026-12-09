@@ -17,6 +17,7 @@ import {
   selectedSizesOn,
   sizeSections,
   sizeTokenScale,
+  CATALOG_PATHS,
 } from "@/lib/storefront/catalogs";
 import ZfCard from "./ZfCard";
 
@@ -63,14 +64,11 @@ export default function ZfCatalog({
   products,
   models,
   otherKinds,
-  basePath,
 }: {
   kind: Kind;
   products: StorefrontProduct[];
   models: string[];
   otherKinds: OtherKindProducts[];
-  /** Locale-free path of this page. */
-  basePath: string;
 }) {
   const { t } = useT("catalog");
   const { t: tHome } = useT("home");
@@ -197,7 +195,7 @@ export default function ZfCatalog({
     more: (count: number) => tHome("zoneFinal.card.more", { count }),
   };
 
-  const kindPath = (k: Kind) => (k === "shoes" ? basePath : `${basePath}?kind=${k}`);
+  const kindPath = (k: Kind) => CATALOG_PATHS[k];
 
   return (
     <div className="zf-shop">

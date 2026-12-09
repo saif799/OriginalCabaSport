@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getT } from "@/app/i18n/server";
 import { localePath, type Locale } from "@/i18n.config";
 import { BRAND, SOCIAL } from "@/lib/storefront/seo";
+import { CATALOG_PATHS } from "@/lib/storefront/catalogs";
 import Ltr from "@/components/storefront/Ltr";
 
 /**
@@ -14,10 +15,9 @@ export default async function ZfFooter({ lng }: { lng: Locale }) {
   const { t } = await getT(lng, "home");
   const wa = `https://wa.me/${BRAND.whatsapp}`;
   const catalogs = [
-    // The /products-final experiment while it is reviewed.
-    { href: localePath(lng, "/products-final"), label: t("zone.nav.shoes") },
-    { href: localePath(lng, "/products-final?kind=clothes"), label: t("zone.nav.clothes") },
-    { href: localePath(lng, "/products-final?kind=accessories"), label: t("zone.nav.accessories") },
+    { href: localePath(lng, CATALOG_PATHS.shoes), label: t("zone.nav.shoes") },
+    { href: localePath(lng, CATALOG_PATHS.clothes), label: t("zone.nav.clothes") },
+    { href: localePath(lng, CATALOG_PATHS.accessories), label: t("zone.nav.accessories") },
   ];
 
   return (

@@ -3,7 +3,7 @@ import { Cairo } from "next/font/google";
 
 /**
  * The two faces the locked look draws with, on the page root of /zone-final
- * and /products-final: Archivo (Display and Body, preloaded) and Cairo for
+ * and the catalogs: Archivo (Display and Body, preloaded) and Cairo for
  * Arabic copy (arabic subset only; Latin inside Arabic copy stays on Plex).
  * Cairo is preload:false, so /fr never fetches it. next/font serves it from
  * this site at build time; nothing loads from Google at runtime.
