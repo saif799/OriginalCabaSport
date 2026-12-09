@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
 import Ltr from "@/components/storefront/Ltr";
+import { useZfPortal } from "@/components/zone-final/portal";
 
 /** Phone-width: the bottom sheet, not the popover. Guarded because jsdom
  *  (the component tests) has no matchMedia; the shared useIsMobile is not. */
@@ -79,6 +80,7 @@ type Props = {
  */
 export default function CommuneCombobox(props: Props) {
   const [open, setOpen] = useState(false);
+  const portal = useZfPortal();
   const isMobile = usePhoneWidth();
 
   const choose = (name: string) => {
@@ -100,11 +102,12 @@ export default function CommuneCombobox(props: Props) {
     return (
       <Drawer open={open} onOpenChange={setOpen}>
         <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-        <DrawerContent className="sf-portal flex h-[85dvh] max-h-[85dvh] flex-col">
-          <DrawerHeader className="shrink-0 border-b border-(--sf-line) px-4 pb-3">
-            <DrawerTitle className="sf-heading text-start text-lg font-medium">
-              {props.label}
-            </DrawerTitle>
+        <DrawerContent
+          {...portal.attrs}
+          className={cn("sf-portal flex h-[85dvh] max-h-[85dvh] flex-col", portal.fonts)}
+        >
+          <DrawerHeader className="shrink-0 border-b border-(--oz-line) px-4 pb-3">
+            <DrawerTitle className="oz-heading text-start text-xl">{props.label}</DrawerTitle>
           </DrawerHeader>
           {list}
         </DrawerContent>
@@ -116,8 +119,9 @@ export default function CommuneCombobox(props: Props) {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent
+        {...portal.attrs}
         align="start"
-        className="sf-portal w-(--radix-popover-trigger-width) min-w-64 p-0"
+        className={cn("sf-portal w-(--radix-popover-trigger-width) min-w-64 p-0", portal.fonts)}
       >
         {list}
       </PopoverContent>
@@ -163,7 +167,7 @@ const Trigger = forwardRef<
       aria-labelledby={`${labelId} ${id}`}
       aria-invalid={invalid ? true : undefined}
       aria-describedby={describedBy}
-      className="flex h-14 w-full min-w-0 items-center justify-between gap-2 border px-3 text-sm outline-none disabled:cursor-not-allowed disabled:opacity-50"
+      className="flex h-12 w-full min-w-0 items-center justify-between gap-2 border px-3 outline-none disabled:cursor-not-allowed disabled:opacity-50"
       {...rest}
       // After the spread: the Popover/Drawer trigger passes its own data-slot.
       data-slot="select-trigger"
@@ -173,7 +177,7 @@ const Trigger = forwardRef<
         {value ? <Ltr>{value}</Ltr> : placeholder}
       </span>
       <ChevronDown
-        className="size-4 shrink-0 text-(--sf-muted)"
+        className="size-4 shrink-0 text-(--oz-mute)"
         strokeWidth={1.5}
         aria-hidden
       />
@@ -193,8 +197,8 @@ function CommuneList({
     <Command
       filter={filterCommunes}
       className={cn(
-        "bg-transparent text-(--sf-text)",
-        "**:data-[slot=command-input-wrapper]:h-12 **:data-[slot=command-input-wrapper]:border-(--sf-line)",
+        "bg-transparent text-(--oz-ink)",
+        "**:data-[slot=command-input-wrapper]:h-12 **:data-[slot=command-input-wrapper]:border-(--oz-line)",
         sheet && "min-h-0 flex-1",
       )}
     >
@@ -202,7 +206,7 @@ function CommuneList({
         autoFocus
         placeholder={searchPlaceholder}
         // 16px: iOS zooms the page into any smaller input on focus.
-        className="text-base placeholder:text-(--sf-placeholder)"
+        className="text-base placeholder:text-(--oz-mute)"
         enterKeyHint="search"
         autoComplete="off"
         autoCorrect="off"
@@ -215,7 +219,7 @@ function CommuneList({
             : "max-h-72",
         )}
       >
-        <CommandEmpty className="py-6 text-center text-sm text-(--sf-muted)">
+        <CommandEmpty className="py-6 text-center text-sm text-(--oz-mute)">
           {emptyText}
         </CommandEmpty>
         <CommandGroup>
@@ -224,13 +228,12 @@ function CommuneList({
               key={name}
               value={name}
               onSelect={() => onPick(name)}
-              className="min-h-11 justify-between px-3 py-2.5 text-sm data-[selected=true]:bg-(--sf-hover) data-[selected=true]:text-(--sf-text)"
-              style={{ borderRadius: "var(--sf-radius-sm)" }}
+              className="min-h-11 justify-between rounded-none px-3 py-2.5 text-sm data-[selected=true]:bg-(--oz-stone) data-[selected=true]:text-(--oz-ink)"
             >
               <Ltr>{name}</Ltr>
               {name === value && (
                 <Check
-                  className="size-4 text-(--sf-accent)"
+                  className="size-4 text-(--oz-ink)"
                   strokeWidth={1.8}
                   aria-hidden
                 />

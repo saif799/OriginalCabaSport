@@ -1,0 +1,839 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Original Zone, product page (/[lng]/product/[shoeId]).
+
+   Sits inside ZfShell, so every value comes from the [data-oz] tokens
+   (globals.css) and the locked look's [data-zf-*] tokens (zone-final.css):
+   bone ground, ink, stone plates, hairlines, square corners, compact rhythm.
+   Chips, buttons and the price speak the catalog's language (.zf-chip,
+   .oz-btn, .zf-card-price); nothing here introduces a colour of its own.
+
+   This file is unlayered, so it beats Tailwind utilities and the shadcn
+   defaults on the same elements; it never sets `display` on an element that
+   toggles the `hidden` attribute.
+   ═════════════════════════════════════════════════════════════════════════ */
+
+.zf-pdp {
+  padding-top: calc(var(--oz-bar-h) + var(--oz-nav-h) + var(--zf-sec-y) * 0.5);
+  padding-bottom: var(--zf-sec-y);
+}
+
+/* ── Breadcrumb ─────────────────────────────────────────────────────────── */
+
+.zf-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0 0 1rem;
+  color: var(--oz-mute);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+.zf-crumbs a {
+  flex: none;
+}
+@media (hover: hover) {
+  .zf-crumbs a:hover {
+    color: var(--oz-ink);
+  }
+}
+.zf-crumbs-here {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--oz-ink);
+}
+
+/* ── Layout ─────────────────────────────────────────────────────────────────
+   One title in the document: on a phone it sits above the gallery, on a wide
+   screen beside it, by grid areas rather than a second (hidden) h1. */
+
+.zf-pdp-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'head'
+    'media'
+    'info';
+  gap: 1rem;
+}
+.zf-pdp-head {
+  grid-area: head;
+  min-width: 0;
+}
+.zf-pdp-media {
+  grid-area: media;
+  min-width: 0;
+}
+.zf-pdp-info {
+  grid-area: info;
+  min-width: 0;
+}
+@media (min-width: 1024px) {
+  .zf-pdp-grid {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'media head'
+      'media info';
+    column-gap: 3rem;
+    row-gap: 1.25rem;
+  }
+  /* The gallery holds still while the order column scrolls past it (the
+     announcement bar has slid away by then: only the nav is left above). */
+  .zf-pdp-media {
+    position: sticky;
+    top: calc(var(--oz-nav-h) + 1rem);
+    align-self: start;
+  }
+}
+
+/* ── Title, colour, price (the product card's three lines, at page scale) ── */
+
+.zf-pdp-title {
+  margin: 0;
+  font-family: var(--oz-display);
+  font-weight: var(--zf-dw);
+  font-variation-settings: 'wdth' 72;
+  font-size: clamp(1.875rem, 8vw, 2.75rem);
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.zf-pdp-colour {
+  display: block;
+  margin-top: 0.375rem;
+  font-family: var(--oz-ui);
+  font-weight: 500;
+  font-variation-settings: 'wdth' 100;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--oz-mute);
+}
+.zf-pdp-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.625rem;
+  margin-top: 0.625rem;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.zf-pdp-price .zf-was {
+  font-size: 0.9375rem;
+}
+.zf-pdp-price-sm {
+  margin-top: 0.25rem;
+  font-size: 1.125rem;
+}
+.zf-pdp-off {
+  color: var(--oz-sale);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+/* ── Sections of the order column ───────────────────────────────────────── */
+
+.zf-pdp-sec {
+  padding-block: 1.25rem;
+  border-top: 1px solid var(--oz-line);
+}
+.zf-pdp-info > .zf-pdp-sec:first-child,
+.zf-pdp-panel > .zf-pdp-sec:first-child {
+  border-top: 0;
+  padding-top: 0.25rem;
+}
+.zf-pdp-hrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+  margin-bottom: 0.875rem;
+}
+.zf-pdp-h {
+  margin: 0;
+  font-size: 1.25rem;
+}
+@media (min-width: 768px) {
+  .zf-pdp-h {
+    font-size: 1.375rem;
+  }
+}
+html[lang|='ar'] .zf-pdp-h {
+  font-size: 1.125rem;
+}
+
+/* The step number: a hairline square, ink numeral. Wayfinding, not a button. */
+.zf-step {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  padding: 0 0.25rem;
+  border: 1px solid var(--oz-ink);
+  border-radius: var(--zf-r-chip);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Sizes ──────────────────────────────────────────────────────────────── */
+
+.zf-pdp-guide-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  margin-inline-start: auto;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--oz-ink);
+}
+.zf-pdp-guide-btn > span {
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--oz-line);
+  transition: border-color 0.3s var(--oz-ease);
+}
+@media (hover: hover) {
+  .zf-pdp-guide-btn:hover > span {
+    border-color: var(--oz-ink);
+  }
+}
+.zf-pdp-guide-btn[aria-expanded='true'] > span {
+  border-color: var(--oz-ink);
+}
+
+.zf-pdp-guide {
+  margin-bottom: 0.875rem;
+  border-block: 1px solid var(--oz-line);
+}
+.zf-pdp-guide table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.zf-pdp-guide th {
+  padding: 0.625rem 0.5rem 0.5rem;
+  text-align: start;
+  color: var(--oz-mute);
+}
+.zf-pdp-guide td {
+  padding: 0.4375rem 0.5rem;
+  border-top: 1px solid var(--oz-line);
+}
+.zf-pdp-guide tr[aria-current] td {
+  background: var(--oz-stone);
+  font-weight: 700;
+}
+.zf-pdp-guide-note {
+  margin: 0;
+  padding: 0.5rem 0.5rem 0.625rem;
+  border-top: 1px solid var(--oz-line);
+  color: var(--oz-mute);
+  font-size: 0.75rem;
+}
+
+/* Sizes are Latin catalog data: the run is LTR in both locales, pushed to the
+   page's start edge under RTL so it lines up with the heading. */
+.zf-pdp-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+html[dir='rtl'] .zf-pdp-sizes {
+  justify-content: flex-end;
+}
+.zf-chip.zf-pdp-size {
+  min-height: 3rem;
+  min-width: 3rem;
+  padding: 0 0.625rem;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.zf-chip.zf-pdp-size:disabled {
+  border-style: dashed;
+  color: var(--oz-mute);
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+@media (hover: hover) {
+  .zf-chip.zf-pdp-size:disabled:hover {
+    border-color: var(--oz-line);
+  }
+}
+
+.zf-pdp-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.875rem 0 0;
+  color: var(--oz-mute);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.zf-pdp-status[data-on] {
+  color: var(--oz-ink);
+}
+.zf-pdp-sizeprice {
+  margin-top: 0.75rem;
+}
+.zf-pdp-sizeprice > p {
+  margin: 0;
+  color: var(--oz-mute);
+  font-size: 0.75rem;
+}
+
+/* ── Order form ─────────────────────────────────────────────────────────── */
+
+.zf-form {
+  display: grid;
+  gap: 0.875rem;
+}
+.zf-field-label {
+  display: block;
+  padding-bottom: 0.4375rem;
+  color: var(--oz-mute);
+}
+.zf-field-msg {
+  margin: 0;
+  padding-top: 0.375rem;
+  color: var(--oz-mute);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+/* The message carries the error, never a red border. --oz-sale is the
+   palette's one red: 6.8:1 on the bone ground. */
+.zf-field-err {
+  color: var(--oz-sale);
+  font-weight: 600;
+}
+.zf-form-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+/* Fields: square, hairline, 48px, 16px text (no zoom-on-focus on iOS). The
+   storefront skin in globals.css already draws the hairline and the ink focus
+   ring from the mapped --sf-* tokens; this sets the size and the corners. */
+.zf-pdp [data-slot='input'],
+.zf-pdp [data-slot='select-trigger'] {
+  height: 3rem;
+  border-radius: var(--zf-r-btn);
+  background-color: transparent;
+  font-size: 1rem;
+}
+[data-zf][data-zf-outline='ruled'] .zf-pdp [data-slot='input'],
+[data-zf][data-zf-outline='ruled'] .zf-pdp [data-slot='select-trigger'] {
+  border-width: 1.5px;
+  border-color: var(--oz-ink);
+}
+
+.zf-mode-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.4375rem;
+}
+.zf-mode-head > .zf-field-label {
+  padding-bottom: 0;
+}
+.zf-mode-fees {
+  color: var(--oz-mute);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+.zf-mode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--oz-line);
+  border-radius: var(--zf-r-btn);
+  overflow: hidden;
+}
+.zf-mode > button {
+  min-height: 3rem;
+  padding: 0.25rem 0.5rem;
+  color: var(--oz-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  transition:
+    background-color 0.2s var(--oz-ease),
+    color 0.2s var(--oz-ease);
+}
+.zf-mode > button + button {
+  border-inline-start: 1px solid var(--oz-line);
+}
+.zf-mode > button[aria-checked='true'] {
+  background: var(--oz-ink);
+  color: var(--oz-on-ink);
+}
+.zf-mode > button:disabled {
+  color: var(--oz-mute);
+  cursor: not-allowed;
+}
+@media (hover: hover) {
+  .zf-mode > button:not(:disabled):not([aria-checked='true']):hover {
+    background: var(--oz-stone);
+  }
+}
+.zf-mode > button:focus-visible {
+  outline-color: var(--oz-ink);
+  outline-offset: 2px;
+}
+/* The reason sits under the option it explains: the desk half. */
+.zf-mode-why {
+  margin-inline-start: 50%;
+  padding-inline-start: 0.25rem;
+}
+
+.zf-sum {
+  display: grid;
+  gap: 0.375rem;
+  padding-top: 0.25rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.zf-sum-h {
+  margin: 0 0 0.25rem;
+  color: var(--oz-mute);
+}
+.zf-sum-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.zf-sum-row > :first-child {
+  color: var(--oz-mute);
+}
+.zf-sum-total {
+  margin-top: 0.375rem;
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--oz-line);
+  font-size: 1rem;
+  font-weight: 700;
+}
+.zf-sum-total > :first-child {
+  color: var(--oz-ink);
+}
+
+.zf-form-error {
+  margin: 0;
+  color: var(--oz-sale);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* CTA: the catalog's .oz-btn, full width; its label can carry a price and a
+   "+ livraison", so it may wrap rather than run off a phone. */
+.oz-btn.zf-pdp-cta {
+  width: 100%;
+  min-height: 3.5rem;
+  padding-block: 0.75rem;
+  gap: 0.625rem;
+  white-space: normal;
+  text-align: center;
+}
+.zf-pdp .oz-btn:disabled {
+  pointer-events: none;
+}
+/* Before a size is picked the CTA still works (it scrolls back to the
+   sizes), so it reads as an outline action, not a dead grey one. */
+.oz-btn.zf-btn-line {
+  background-color: transparent;
+  border-color: var(--oz-ink);
+  color: var(--oz-ink);
+}
+.oz-btn.zf-btn-line:hover {
+  background-color: var(--oz-ink);
+  color: var(--oz-on-ink);
+}
+.oz-btn.zf-btn-off {
+  background-color: var(--oz-stone);
+  border-color: var(--oz-stone);
+  color: var(--oz-mute);
+}
+.oz-btn.zf-btn-quiet {
+  background-color: transparent;
+  border-color: var(--oz-line);
+  color: var(--oz-ink);
+}
+.oz-btn.zf-btn-quiet:hover {
+  border-color: var(--oz-ink);
+}
+/* An ink fill would swallow the currentColor focus outline. */
+.zf-pdp .oz-btn-ink:focus-visible,
+.zf-pdp .zf-btn-line:focus-visible,
+.zf-pdp .zf-chip[aria-pressed='true']:focus-visible {
+  outline-color: var(--oz-ink);
+}
+
+.zf-reassure {
+  display: grid;
+  gap: 0.375rem;
+  color: var(--oz-mute);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-align: center;
+}
+.zf-reassure-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem 1rem;
+}
+.zf-reassure-row > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.zf-reassure p {
+  margin: 0;
+  text-wrap: balance;
+}
+.zf-reassure a {
+  color: var(--oz-mute);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (hover: hover) {
+  .zf-reassure a:hover {
+    color: var(--oz-ink);
+  }
+}
+
+/* Sticky order bar (phones): mirrors the CTA while it is off-screen. Solid
+   paper and a hairline, as the header is once it leaves the hero. */
+.zf-pdp-bar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.625rem var(--zf-pad) max(0.625rem, env(safe-area-inset-bottom));
+  background: var(--oz-paper);
+  border-top: 1px solid var(--oz-line);
+  transition: transform 0.3s var(--oz-ease);
+}
+.zf-pdp-bar[data-away] {
+  transform: translateY(100%);
+}
+@media (min-width: 1024px) {
+  .zf-pdp-bar {
+    display: none;
+  }
+}
+.zf-pdp-bar-info {
+  display: grid;
+  flex: 1;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.zf-pdp-bar-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.375rem;
+  line-height: 1.2;
+}
+.zf-pdp-bar-price > :first-child,
+.zf-pdp-bar-meta {
+  color: var(--oz-mute);
+  font-size: 0.6875rem;
+}
+.zf-pdp-bar-price > :last-child {
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.zf-pdp-bar-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zf-pdp-bar .oz-btn {
+  flex: none;
+  max-width: 60%;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.875rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+  white-space: normal;
+  text-align: center;
+}
+html[lang|='ar'] .zf-pdp-bar .oz-btn {
+  font-size: 0.8125rem;
+  letter-spacing: 0;
+}
+
+/* ── Trust, FAQ, prose ──────────────────────────────────────────────────── */
+
+.zf-pdp-trust {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block: 1px solid var(--oz-line);
+}
+[data-zf][data-zf-outline='ruled'] .zf-pdp-trust {
+  border-block: 1.5px solid var(--oz-ink);
+}
+.zf-pdp-trust li {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.875rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.zf-pdp-trust li:first-child {
+  padding-inline-start: 0;
+}
+.zf-pdp-trust li + li {
+  border-inline-start: 1px solid var(--oz-line);
+}
+.zf-pdp-trust svg {
+  flex: none;
+}
+
+.zf-pdp-faq {
+  padding-top: 1.5rem;
+}
+.zf-pdp-faq [data-slot='accordion-item'] {
+  border-color: var(--oz-line);
+}
+.zf-pdp-faq [data-slot='accordion-item']:first-child {
+  border-top: 1px solid var(--oz-line);
+}
+.zf-pdp-faq [data-slot='accordion-trigger'] {
+  padding-block: 0.875rem;
+  border-radius: 0;
+  color: var(--oz-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: start;
+  text-decoration-line: none;
+}
+.zf-pdp-faq [data-slot='accordion-trigger'] svg {
+  color: var(--oz-mute);
+}
+.zf-pdp-faq [data-slot='accordion-trigger']:focus-visible {
+  box-shadow: none;
+  outline: 2px solid var(--oz-ink);
+  outline-offset: -2px;
+}
+.zf-pdp-faq [data-slot='accordion-content'] > div {
+  padding-bottom: 1rem;
+  color: var(--oz-mute);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  text-align: start;
+}
+
+.zf-pdp-prose {
+  margin: 0;
+  padding-top: 1.25rem;
+  color: var(--oz-mute);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+/* ── Gallery ────────────────────────────────────────────────────────────── */
+
+.zf-gal {
+  display: grid;
+  gap: 0.5rem;
+}
+@media (min-width: 1024px) {
+  .zf-gal[data-thumbs] {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    align-items: start;
+    gap: 0.75rem;
+  }
+}
+/* Product photographs are never cropped on the product page: contained on
+   the stone plate, as the card's plate but uncropped. */
+.zf-gal-main {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  background: var(--oz-stone);
+  border: var(--zf-ol-w) solid var(--zf-ol-c);
+  border-radius: var(--zf-r-img);
+  touch-action: pan-y;
+}
+.zf-gal-main img {
+  object-fit: contain;
+}
+.zf-gal-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 1rem;
+  color: var(--oz-mute);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+.zf-gal-stamp {
+  position: absolute;
+  top: 0.625rem;
+  inset-inline-start: 0.625rem;
+  z-index: 1;
+  display: flex;
+  pointer-events: none;
+}
+.zf-gal-badge {
+  display: inline-flex;
+  padding: 0.3rem 0.45rem;
+  border-radius: var(--zf-r-chip);
+  background: var(--zf-accent);
+  color: var(--zf-on-accent);
+  font-size: 0.625rem;
+}
+.zf-gal-count {
+  position: absolute;
+  bottom: 0.625rem;
+  inset-inline-end: 0.625rem;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--oz-line);
+  border-radius: var(--zf-r-chip);
+  background: var(--oz-paper);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 1024px) {
+  .zf-gal-count {
+    visibility: hidden;
+  }
+}
+.zf-gal-nav {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-top: -1.375rem;
+  border: 1px solid var(--oz-line);
+  border-radius: var(--zf-r-btn);
+  background: var(--oz-paper);
+  color: var(--oz-ink);
+  transition: border-color 0.2s var(--oz-ease);
+}
+.zf-gal-nav:hover {
+  border-color: var(--oz-ink);
+}
+.zf-gal-prev {
+  inset-inline-start: 0.625rem;
+}
+.zf-gal-next {
+  inset-inline-end: 0.625rem;
+}
+@media (min-width: 768px) {
+  .zf-gal-nav {
+    display: grid;
+  }
+}
+/* Directional glyphs, not layout: mirrored in RTL. */
+html[dir='rtl'] .zf-gal-nav svg {
+  transform: scaleX(-1);
+}
+
+/* Thumbnails: one scrolling row under the photo on a phone (bleeding to the
+   screen edges, like the catalog's quick sizes), a rail at its start side on
+   a wide screen. */
+.zf-gal-thumbs {
+  display: flex;
+  gap: 0.375rem;
+  margin-inline: calc(-1 * var(--zf-pad));
+  padding-inline: var(--zf-pad);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.zf-gal-thumbs::-webkit-scrollbar {
+  display: none;
+}
+.zf-gal-thumb {
+  position: relative;
+  flex: none;
+  width: 4rem;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border: 1px solid var(--oz-line);
+  border-radius: var(--zf-r-img);
+  background: var(--oz-stone);
+  transition: border-color 0.2s var(--oz-ease);
+}
+.zf-gal-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+@media (hover: hover) {
+  .zf-gal-thumb:hover {
+    border-color: var(--oz-ink);
+  }
+}
+.zf-gal-thumb[aria-pressed='true'] {
+  border-color: var(--oz-ink);
+  outline: 1px solid var(--oz-ink);
+  outline-offset: -2px;
+}
+.zf-gal-thumb:focus-visible {
+  outline: 2px solid var(--oz-ink);
+  outline-offset: 2px;
+}
+@media (min-width: 1024px) {
+  .zf-gal-thumbs {
+    order: -1;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .zf-gal-thumb {
+    width: 100%;
+  }
+}
+
+/* ── Portalled surfaces (wilaya list, commune popover/sheet) ────────────────
+   They mount on <body>, outside the page root, so they carry the root's
+   data-oz/data-zf attributes and font classes themselves (zfPortal in
+   components/zone-final/portal.ts); the storefront's .sf-portal skin then
+   draws from the mapped --sf-* tokens. The phone sheet keeps its grab handle
+   (it is how the sheet is dragged away), squared and in hairline grey. */
+.sf-portal[data-zf][data-slot='drawer-content'] {
+  border-radius: 0;
+}
+.sf-portal[data-zf][data-slot='drawer-content'] > div:first-child {
+  border-radius: 0;
+  background: var(--oz-line);
+  height: 0.25rem;
+  width: 3rem;
+}
+.sf-portal[data-zf] [data-slot='command-input-wrapper'] {
+  border-color: var(--oz-line);
+}

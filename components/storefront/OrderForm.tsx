@@ -23,6 +23,7 @@ import type { SizeScale } from "@/lib/catalog/kinds";
 import Ltr from "@/components/storefront/Ltr";
 import StepBadge from "@/components/storefront/StepBadge";
 import CommuneCombobox from "@/components/storefront/CommuneCombobox";
+import { useZfPortal } from "@/components/zone-final/portal";
 import { Trans, useLocalePath, useT } from "@/app/i18n/client";
 
 type SizeOption = {
@@ -41,27 +42,28 @@ type Field = (typeof FIELDS)[number];
 type FieldErrors = Partial<Record<Field, string>>;
 
 /** One caption style for every field label, the delivery-mode label included. */
-const FIELD_LABEL =
-  "block pb-1.5 text-[11px] font-medium tracking-wider text-(--sf-muted) uppercase";
-const FIELD_ERROR = "pt-1.5 text-xs text-(--sf-error)";
+const FIELD_LABEL = "oz-label zf-field-label";
+const FIELD_ERROR = "zf-field-msg zf-field-err";
 
 const prefersReducedMotion = () =>
   typeof window !== "undefined" &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Before a size is picked the CTA is still live — it scrolls back to the size
- *  picker — so it reads as an outline action, not a greyed-out dead button. */
-const CHOOSE_SIZE_CTA =
-  "border border-(--sf-text) bg-transparent text-(--sf-text) hover:bg-(--sf-hover)";
+/** The CTA's three states, in the catalog's .oz-btn language. Before a size
+ *  is picked the CTA is still live — it scrolls back to the size picker — so
+ *  it reads as an outline action, not a greyed-out dead button. */
+const ctaTone = (ready: boolean, soldOut: boolean) =>
+  ready ? "oz-btn-ink" : soldOut ? "zf-btn-off" : "zf-btn-line";
 
 /**
- * Design system §8.2. Fields are 56px tall (`h-14`), each with a visible
- * caption label above it and its error message beneath it (DESIGN.md
- * "Inputs": the message carries the error, never a red border). This is "step
- * 2", after SizeSelector's step 1 (a One Size Product has no step 1, so no
- * step number either); the submit CTA carries the running total so the price
- * is never a surprise on tap. A sticky mobile bar mirrors the same total + CTA
- * while the inline CTA is out of view.
+ * Step 2 of the product page (Original Zone; styles in
+ * components/zone-final/zf-product.css). Fields are 48px, square and
+ * hairlined, each with a visible caption label above it and its message
+ * beneath it (the message carries the error, never a red border). This is
+ * "step 2", after SizeSelector's step 1 (a One Size Product has no step 1, so
+ * no step number either); the submit CTA carries the running total so the
+ * price is never a surprise on tap. A sticky phone bar mirrors the same total
+ * + CTA while the inline CTA is out of view.
  */
 export default function OrderForm({
   shoeId,
@@ -87,6 +89,7 @@ export default function OrderForm({
   onMissingSize: () => void;
 }) {
   const { t } = useT("checkout");
+  const portal = useZfPortal();
   const localeHref = useLocalePath();
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -347,442 +350,340 @@ export default function OrderForm({
   };
 
   return (
-    <form
-      ref={formRef}
-      onSubmit={handleSubmit}
-      noValidate
-      className="sf-body space-y-3"
-    >
-      <div className="flex items-baseline gap-3 pb-1">
-        {!oneSize && (
-          <StepBadge step={2} />
-        )}
-        <h2 className="text-lg font-medium md:text-xl">
-          {t("form.heading")}
-        </h2>
+    <form ref={formRef} onSubmit={handleSubmit} noValidate className="zf-form">
+      <div className="zf-pdp-hrow" style={{ marginBottom: 0 }}>
+        {!oneSize && <StepBadge step={2} />}
+        <h2 className="oz-heading zf-pdp-h">{t("form.heading")}</h2>
       </div>
 
-      <div className="space-y-3">
-        <div>
-          <label htmlFor="nom_client" className={FIELD_LABEL}>
-            {t("form.nameLabel")}
+      <div>
+        <label htmlFor="nom_client" className={FIELD_LABEL}>
+          {t("form.nameLabel")}
+        </label>
+        <Input
+          id="nom_client"
+          autoComplete="name"
+          enterKeyHint="next"
+          value={nomClient}
+          onChange={(e) => {
+            setNomClient(e.target.value);
+            clearFieldError("nom_client");
+          }}
+          aria-invalid={fieldErrors.nom_client ? true : undefined}
+          aria-describedby={fieldErrors.nom_client ? "nom_client-error" : undefined}
+        />
+        {fieldErrors.nom_client && (
+          <p id="nom_client-error" className={FIELD_ERROR}>
+            {fieldErrors.nom_client}
+          </p>
+        )}
+      </div>
+
+      <div>
+        <label htmlFor="telephone" className={FIELD_LABEL}>
+          {t("form.phoneLabel")}
+        </label>
+        <Input
+          id="telephone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel-national"
+          enterKeyHint="next"
+          // Digits are an LTR run even on an RTL page; alignment still
+          // follows the page direction.
+          dir="ltr"
+          className="text-start"
+          value={telephone}
+          onChange={(e) => {
+            setTelephone(e.target.value);
+            clearFieldError("telephone");
+          }}
+          placeholder={t("form.phonePlaceholder")}
+          aria-invalid={fieldErrors.telephone ? true : undefined}
+          aria-describedby={fieldErrors.telephone ? "telephone-error" : "telephone-hint"}
+        />
+        {/* The format hint stays put while typing; an error takes its place
+            (the error names the same format). */}
+        {fieldErrors.telephone ? (
+          <p id="telephone-error" className={FIELD_ERROR}>
+            {fieldErrors.telephone}
+          </p>
+        ) : (
+          <p id="telephone-hint" className="zf-field-msg">
+            {t("form.phoneHint")}
+          </p>
+        )}
+      </div>
+
+      <div className="zf-form-pair">
+        <div className="min-w-0">
+          <label htmlFor="code_wilaya" className={FIELD_LABEL}>
+            {t("form.wilaya")}
           </label>
-          <Input
-            id="nom_client"
-            className="h-14"
-            autoComplete="name"
-            enterKeyHint="next"
-            value={nomClient}
-            onChange={(e) => {
-              setNomClient(e.target.value);
-              clearFieldError("nom_client");
-            }}
-            aria-invalid={fieldErrors.nom_client ? true : undefined}
-            aria-describedby={
-              fieldErrors.nom_client ? "nom_client-error" : undefined
-            }
-          />
-          {fieldErrors.nom_client && (
-            <p id="nom_client-error" className={FIELD_ERROR}>
-              {fieldErrors.nom_client}
+          <Select value={codeWilaya} onValueChange={handleWilayaChange} dir={pageDir}>
+            <SelectTrigger
+              id="code_wilaya"
+              className="w-full"
+              aria-invalid={fieldErrors.code_wilaya ? true : undefined}
+              aria-describedby={fieldErrors.code_wilaya ? "code_wilaya-error" : undefined}
+            >
+              <SelectValue placeholder={t("form.choose")} />
+            </SelectTrigger>
+            {/* The list follows the page direction; the code leads (it is
+                what Algerians know a wilaya by, and typing it jumps there),
+                and the name is the courier's own Latin spelling — no Arabic
+                names exist in the coverage data — fenced in an isolate. It is
+                portalled onto <body>, so it carries the look itself. */}
+            <SelectContent {...portal.attrs} className={cn("sf-portal", portal.fonts)}>
+              <SelectGroup>
+                {wilayas.map((w) => (
+                  <SelectItem key={w.wilayaId} value={String(w.wilayaId)}>
+                    <span className="inline-flex min-w-0 items-baseline gap-1.5">
+                      <Ltr className="inline-block min-w-[2ch] text-end tabular-nums">
+                        {w.wilayaId}
+                      </Ltr>
+                      <span aria-hidden>-</span>
+                      <Ltr className="truncate">{w.name}</Ltr>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          {fieldErrors.code_wilaya && (
+            <p id="code_wilaya-error" className={FIELD_ERROR}>
+              {fieldErrors.code_wilaya}
             </p>
           )}
         </div>
-
-        <div>
-          <label htmlFor="telephone" className={FIELD_LABEL}>
-            {t("form.phoneLabel")}
+        <div className="min-w-0">
+          <label id="commune-label" htmlFor="commune" className={FIELD_LABEL}>
+            {t("form.commune")}
           </label>
-          <Input
-            id="telephone"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel-national"
-            enterKeyHint="next"
-            // Digits are an LTR run even on an RTL page; alignment still
-            // follows the page direction.
-            dir="ltr"
-            className="h-14 text-start"
-            value={telephone}
-            onChange={(e) => {
-              setTelephone(e.target.value);
-              clearFieldError("telephone");
+          {/* Searchable: a wilaya can hold dozens of communes. Picks from
+              any commune the courier serves; the mode toggle adapts below. */}
+          <CommuneCombobox
+            id="commune"
+            label={t("form.commune")}
+            labelId="commune-label"
+            value={commune}
+            options={communeNames}
+            placeholder={t("form.choose")}
+            searchPlaceholder={t("form.communeSearch")}
+            emptyText={t("form.communeEmpty")}
+            disabled={!codeWilaya}
+            invalid={!!fieldErrors.commune}
+            describedBy={fieldErrors.commune ? "commune-error" : undefined}
+            onChange={(value) => {
+              setCommune(value);
+              clearFieldError("commune");
             }}
-            placeholder={t("form.phonePlaceholder")}
-            aria-invalid={fieldErrors.telephone ? true : undefined}
-            aria-describedby={
-              fieldErrors.telephone ? "telephone-error" : "telephone-hint"
-            }
           />
-          {/* The format hint stays put while typing; an error takes its place
-              (the error names the same format). */}
-          {fieldErrors.telephone ? (
-            <p id="telephone-error" className={FIELD_ERROR}>
-              {fieldErrors.telephone}
+          {fieldErrors.commune && (
+            <p id="commune-error" className={FIELD_ERROR}>
+              {fieldErrors.commune}
             </p>
+          )}
+        </div>
+      </div>
+
+      <div>
+        <div className="zf-mode-head">
+          <span className={FIELD_LABEL}>{t("delivery.modeLabel")}</span>
+          <span className="zf-mode-fees">
+            {codeWilaya && deskAvailable && hasTarif ? (
+              <Trans
+                t={t}
+                i18nKey="delivery.feeHint"
+                values={{
+                  homeFee: formatDZD(homeFee),
+                  deskFee: formatDZD(deskFee),
+                }}
+                components={[<Ltr key="home" />, <Ltr key="desk" />]}
+              />
+            ) : (
+              ""
+            )}
+          </span>
+        </div>
+        <div role="radiogroup" aria-label={t("delivery.modeLabel")} className="zf-mode">
+          <button
+            ref={(el) => {
+              modeRefs.current[0] = el;
+            }}
+            type="button"
+            role="radio"
+            aria-checked={stopDesk === 0}
+            tabIndex={stopDesk === 0 ? 0 : -1}
+            onKeyDown={handleModeKeyDown}
+            onClick={() => handleStopDeskChange(0)}
+          >
+            {t("delivery.home")}
+          </button>
+          <button
+            ref={(el) => {
+              modeRefs.current[1] = el;
+            }}
+            type="button"
+            role="radio"
+            aria-checked={stopDesk === 1}
+            tabIndex={stopDesk === 1 ? 0 : -1}
+            disabled={!deskAvailable}
+            aria-describedby={codeWilaya && !deskAvailable ? "desk-unavailable" : undefined}
+            onKeyDown={handleModeKeyDown}
+            onClick={() => handleStopDeskChange(1)}
+          >
+            {t("delivery.desk")}
+          </button>
+        </div>
+        {/* The reason sits under the option it explains: the second half of
+            the group, which is the desk side in either direction. */}
+        {codeWilaya && !deskAvailable && (
+          <p id="desk-unavailable" className="zf-field-msg zf-mode-why">
+            {commune
+              ? t("delivery.deskUnavailableCommune")
+              : t("delivery.deskUnavailableWilaya")}
+          </p>
+        )}
+      </div>
+
+      <div className="zf-sum">
+        <h3 className="oz-label zf-sum-h">{t("summary.heading")}</h3>
+        <div className="zf-sum-row">
+          <span>{t("summary.price")}</span>
+          <Ltr>{selectedSize ? formatDZD(productPrice) : t("summary.empty")}</Ltr>
+        </div>
+        <div className="zf-sum-row">
+          <span>{t("summary.delivery")}</span>
+          {codeWilaya ? (
+            hasTarif ? (
+              <Ltr>{formatDZD(fee)}</Ltr>
+            ) : (
+              <span>{t("summary.calculating")}</span>
+            )
           ) : (
-            <p id="telephone-hint" className="pt-1.5 text-xs text-(--sf-muted)">
-              {t("form.phoneHint")}
-            </p>
+            <Ltr>{t("summary.empty")}</Ltr>
           )}
         </div>
-
-        <div className="flex justify-between gap-3">
-          <div className="min-w-0 basis-1/2">
-            <label htmlFor="code_wilaya" className={FIELD_LABEL}>
-              {t("form.wilaya")}
-            </label>
-            <Select
-              value={codeWilaya}
-              onValueChange={handleWilayaChange}
-              dir={pageDir}
-            >
-              <SelectTrigger
-                id="code_wilaya"
-                // shadcn sizes the trigger with data-[size=default]:h-9, which
-                // outranks a bare h-14; matched so it stands as tall as the
-                // commune field beside it.
-                className="h-14 w-full data-[size=default]:h-14"
-                aria-invalid={fieldErrors.code_wilaya ? true : undefined}
-                aria-describedby={
-                  fieldErrors.code_wilaya ? "code_wilaya-error" : undefined
-                }
-              >
-                <SelectValue placeholder={t("form.choose")} />
-              </SelectTrigger>
-              {/* The list follows the page direction; the code leads (it is
-                  what Algerians know a wilaya by, and typing it jumps there),
-                  and the name is the courier's own Latin spelling — no Arabic
-                  names exist in the coverage data — fenced in an isolate. */}
-              <SelectContent className="sf-portal">
-                <SelectGroup>
-                  {wilayas.map((w) => (
-                    <SelectItem key={w.wilayaId} value={String(w.wilayaId)}>
-                      <span className="inline-flex min-w-0 items-baseline gap-1.5">
-                        <Ltr className="inline-block min-w-[2ch] font-mono text-end tabular-nums">
-                          {w.wilayaId}
-                        </Ltr>
-                        <span aria-hidden>-</span>
-                        <Ltr className="truncate">{w.name}</Ltr>
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-            {fieldErrors.code_wilaya && (
-              <p id="code_wilaya-error" className={FIELD_ERROR}>
-                {fieldErrors.code_wilaya}
-              </p>
-            )}
-          </div>
-          <div className="min-w-0 basis-1/2">
-            <label
-              id="commune-label"
-              htmlFor="commune"
-              className={FIELD_LABEL}
-            >
-              {t("form.commune")}
-            </label>
-            {/* Searchable: a wilaya can hold dozens of communes. Picks from
-                any commune the courier serves; the mode toggle adapts below. */}
-            <CommuneCombobox
-              id="commune"
-              label={t("form.commune")}
-              labelId="commune-label"
-              value={commune}
-              options={communeNames}
-              placeholder={t("form.choose")}
-              searchPlaceholder={t("form.communeSearch")}
-              emptyText={t("form.communeEmpty")}
-              disabled={!codeWilaya}
-              invalid={!!fieldErrors.commune}
-              describedBy={fieldErrors.commune ? "commune-error" : undefined}
-              onChange={(value) => {
-                setCommune(value);
-                clearFieldError("commune");
-              }}
-            />
-            {fieldErrors.commune && (
-              <p id="commune-error" className={FIELD_ERROR}>
-                {fieldErrors.commune}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div>
-          <div className="flex items-baseline justify-between gap-3 pb-1.5">
-            <span className={cn(FIELD_LABEL, "pb-0")}>
-              {t("delivery.modeLabel")}
+        <div className="zf-sum-row zf-sum-total">
+          <span>{t("summary.total")}</span>
+          {!selectedSize ? (
+            <Ltr>{t("summary.empty")}</Ltr>
+          ) : feeKnown ? (
+            <Ltr>{formatDZD(total)}</Ltr>
+          ) : (
+            <span>
+              <Trans
+                t={t}
+                i18nKey="summary.totalBeforeFee"
+                values={{ price: formatDZD(productPrice) }}
+                components={[<Ltr key="price" />]}
+              />
             </span>
-            <span className="text-[11px] text-(--sf-muted)">
-              {codeWilaya && deskAvailable && hasTarif ? (
+          )}
+        </div>
+      </div>
+
+      {/* By the CTA, not the heading: that is where the customer is looking
+          after a tap, and the effect above scrolls it in after a tap on the
+          sticky bar. */}
+      {formError && (
+        <p ref={formErrorRef} role="alert" className="zf-form-error">
+          {formError}
+        </p>
+      )}
+
+      <button
+        ref={ctaRef}
+        type="submit"
+        disabled={loading || soldOut}
+        className={cn("oz-btn zf-pdp-cta", ctaTone(ready, soldOut))}
+      >
+        {loading ? (
+          t("cta.loading")
+        ) : soldOut ? (
+          t("cta.soldOut")
+        ) : ready ? (
+          <>
+            {/* One flex item, so the button's gap separates the label from
+                the arrow — not the price from the label. */}
+            <span>
+              {feeKnown ? (
                 <Trans
                   t={t}
-                  i18nKey="delivery.feeHint"
-                  values={{
-                    homeFee: formatDZD(homeFee),
-                    deskFee: formatDZD(deskFee),
-                  }}
-                  components={[<Ltr key="home" />, <Ltr key="desk" />]}
+                  i18nKey="cta.order"
+                  values={{ total: formatDZD(total) }}
+                  components={[<Ltr key="total" />]}
                 />
               ) : (
-                ""
+                <Trans
+                  t={t}
+                  i18nKey="cta.orderBeforeFee"
+                  values={{ price: formatDZD(productPrice) }}
+                  components={[<Ltr key="price" />]}
+                />
               )}
             </span>
-          </div>
-          <div
-            role="radiogroup"
-            aria-label={t("delivery.modeLabel")}
-            className="flex h-14 items-center gap-1 border border-(--sf-line) p-1"
-            style={{ borderRadius: "var(--sf-radius)" }}
-          >
-            <button
-              ref={(el) => {
-                modeRefs.current[0] = el;
-              }}
-              type="button"
-              role="radio"
-              aria-checked={stopDesk === 0}
-              tabIndex={stopDesk === 0 ? 0 : -1}
-              onKeyDown={handleModeKeyDown}
-              onClick={() => handleStopDeskChange(0)}
-              className={cn(
-                "flex h-full flex-1 items-center justify-center text-sm font-medium transition-colors",
-                stopDesk === 0
-                  ? "bg-(--sf-ink) text-(--sf-ink-fg)"
-                  : "text-(--sf-text) hover:bg-(--sf-hover)",
-              )}
-              style={{ borderRadius: "var(--sf-radius-sm)" }}
-            >
-              {t("delivery.home")}
-            </button>
-            <button
-              ref={(el) => {
-                modeRefs.current[1] = el;
-              }}
-              type="button"
-              role="radio"
-              aria-checked={stopDesk === 1}
-              tabIndex={stopDesk === 1 ? 0 : -1}
-              disabled={!deskAvailable}
-              aria-describedby={
-                codeWilaya && !deskAvailable ? "desk-unavailable" : undefined
-              }
-              onKeyDown={handleModeKeyDown}
-              onClick={() => handleStopDeskChange(1)}
-              className={cn(
-                "flex h-full flex-1 items-center justify-center text-sm font-medium transition-colors",
-                !deskAvailable
-                  ? "cursor-not-allowed text-(--sf-muted)"
-                  : stopDesk === 1
-                    ? "bg-(--sf-ink) text-(--sf-ink-fg)"
-                    : "text-(--sf-text) hover:bg-(--sf-hover)",
-              )}
-              style={{ borderRadius: "var(--sf-radius-sm)" }}
-            >
-              {t("delivery.desk")}
-            </button>
-          </div>
-          {/* The reason sits under the option it explains: the second half of
-              the group, which is the desk side in either direction. */}
-          {codeWilaya && !deskAvailable && (
-            <p
-              id="desk-unavailable"
-              className="ms-[50%] ps-1 pt-1.5 text-xs text-(--sf-muted)"
-            >
-              {commune
-                ? t("delivery.deskUnavailableCommune")
-                : t("delivery.deskUnavailableWilaya")}
-            </p>
-          )}
-        </div>
-
-        <div className="pt-2">
-          <h3 className="pb-3 text-sm font-medium text-(--sf-text)">
-            {t("summary.heading")}
-          </h3>
-          <div className="space-y-1 text-sm">
-            <div className="flex justify-between">
-              <span className="text-(--sf-muted)">{t("summary.price")}</span>
-              <Ltr>
-                {selectedSize ? formatDZD(productPrice) : t("summary.empty")}
-              </Ltr>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-(--sf-muted)">{t("summary.delivery")}</span>
-              {codeWilaya ? (
-                hasTarif ? (
-                  <Ltr>{formatDZD(fee)}</Ltr>
-                ) : (
-                  <span>{t("summary.calculating")}</span>
-                )
-              ) : (
-                <Ltr>{t("summary.empty")}</Ltr>
-              )}
-            </div>
-            <div className="my-4 border-t border-(--sf-line)" />
-            <div className="flex justify-between font-medium">
-              <span>{t("summary.total")}</span>
-              {!selectedSize ? (
-                <Ltr>{t("summary.empty")}</Ltr>
-              ) : feeKnown ? (
-                <Ltr>{formatDZD(total)}</Ltr>
-              ) : (
-                <span>
-                  <Trans
-                    t={t}
-                    i18nKey="summary.totalBeforeFee"
-                    values={{ price: formatDZD(productPrice) }}
-                    components={[<Ltr key="price" />]}
-                  />
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* By the CTA, not the heading: that is where the customer is looking
-            after a tap, and the effect above scrolls it in after a tap on the
-            sticky bar. */}
-        {formError && (
-          <p
-            ref={formErrorRef}
-            role="alert"
-            className="text-center text-xs text-(--sf-error)"
-          >
-            {formError}
-          </p>
+            {/* Points "forward"; .oz-btn mirrors it in RTL. */}
+            <ArrowRight className="size-4 shrink-0" strokeWidth={1.8} aria-hidden />
+          </>
+        ) : (
+          t("cta.chooseSize", { context: sizeContext })
         )}
+      </button>
 
-        <button
-          ref={ctaRef}
-          type="submit"
-          disabled={loading || soldOut}
-          className={cn(
-            "flex w-full items-center justify-center gap-2 py-4 text-sm font-medium transition-colors disabled:pointer-events-none md:text-lg",
-            ready
-              ? "bg-(--sf-ink) text-(--sf-ink-fg) hover:bg-(--sf-text)"
-              : soldOut
-                ? "bg-(--sf-line) text-(--sf-muted)"
-                : CHOOSE_SIZE_CTA,
-          )}
-          style={{ borderRadius: "var(--sf-radius)" }}
-        >
-          {loading ? (
-            t("cta.loading")
-          ) : soldOut ? (
-            t("cta.soldOut")
-          ) : ready ? (
-            <>
-              {/* One flex item, so the button's gap-2 separates the label from
-                  the arrow — not the price from the label. */}
-              <span>
-                {feeKnown ? (
-                  <Trans
-                    t={t}
-                    i18nKey="cta.order"
-                    values={{ total: formatDZD(total) }}
-                    components={[<Ltr key="total" />]}
-                  />
-                ) : (
-                  <Trans
-                    t={t}
-                    i18nKey="cta.orderBeforeFee"
-                    values={{ price: formatDZD(productPrice) }}
-                    components={[<Ltr key="price" />]}
-                  />
-                )}
-              </span>
-              {/* Points "forward", which is leftward in RTL. */}
-              <ArrowRight
-                className="h-4 w-4 rtl:-scale-x-100"
-                strokeWidth={1.8}
-              />
-            </>
-          ) : (
-            t("cta.chooseSize", { context: sizeContext })
-          )}
-        </button>
-
-        {/* The CTA's own fine print, held tight under it: how it is paid,
-            what if the size is wrong, and what happens after the tap (no
-            address is asked here, so say who asks for it, and that nothing is
-            paid yet). */}
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-            <span className="flex items-center gap-1.5 text-xs text-(--sf-muted)">
-              <Wallet className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />
-              {t("reassurance.cod")}
-            </span>
-            <span className="flex items-center gap-1.5 text-xs text-(--sf-muted)">
-              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />
-              {t("reassurance.exchange", { context: sizeContext })}
-            </span>
-          </div>
-          <p className="text-center text-xs text-balance text-(--sf-muted)">
-            {t("reassurance.nextStep")}
-          </p>
+      {/* The CTA's own fine print, held tight under it: how it is paid,
+          what if the size is wrong, and what happens after the tap (no
+          address is asked here, so say who asks for it, and that nothing is
+          paid yet). */}
+      <div className="zf-reassure">
+        <div className="zf-reassure-row">
+          <span>
+            <Wallet className="size-3.5" strokeWidth={1.5} aria-hidden />
+            {t("reassurance.cod")}
+          </span>
+          <span>
+            <RotateCcw className="size-3.5" strokeWidth={1.5} aria-hidden />
+            {t("reassurance.exchange", { context: sizeContext })}
+          </span>
         </div>
-
-        <a
-          href={whatsappUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center justify-center gap-2 border border-(--sf-line) py-3.5 text-sm text-(--sf-text) transition-colors hover:bg-(--sf-hover)"
-          style={{ borderRadius: "var(--sf-radius)" }}
-        >
-          {t("cta.whatsapp")}
-        </a>
-
-        {/* Evidence, not another claim: a shop you can walk into, and the
-            shop's own feed — the feed only once the owner has put a real
-            profile URL in SOCIAL. */}
-        <div className="space-y-1">
-          <p className="text-center text-xs text-balance text-(--sf-muted)">
-            {t("reassurance.shop")}
-          </p>
-          {SOCIAL.instagram && (
-            <a
-              href={SOCIAL.instagram}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block text-center text-xs text-(--sf-muted) underline underline-offset-4 hover:text-(--sf-text)"
-            >
-              {t("reassurance.instagram")}
-            </a>
-          )}
-        </div>
+        <p>{t("reassurance.nextStep")}</p>
       </div>
 
-      {/* Mirrors the CTA above while it is out of view on mobile. `inert`
-          keeps the hidden bar out of the tab order and the accessibility tree. */}
-      <div
-        inert={ctaInView}
-        className={cn(
-          "sf-glass fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t px-4 py-3 transition-transform duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] motion-reduce:transition-none lg:hidden",
-          ctaInView && "translate-y-full",
-        )}
+      <a
+        href={whatsappUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="oz-btn zf-btn-quiet w-full"
       >
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-[11px] text-(--sf-muted)">
-              {selectedSize && feeKnown
-                ? t("sticky.total")
-                : t("sticky.priceBeforeFee")}
+        {t("cta.whatsapp")}
+      </a>
+
+      {/* Evidence, not another claim: a shop you can walk into, and the
+          shop's own feed — the feed only once the owner has put a real
+          profile URL in SOCIAL. */}
+      <div className="zf-reassure">
+        <p>{t("reassurance.shop")}</p>
+        {SOCIAL.instagram && (
+          <a href={SOCIAL.instagram} target="_blank" rel="noopener noreferrer">
+            {t("reassurance.instagram")}
+          </a>
+        )}
+      </div>
+
+      {/* Mirrors the CTA above while it is out of view on a phone. `inert`
+          keeps the hidden bar out of the tab order and the accessibility tree. */}
+      <div inert={ctaInView} data-away={ctaInView || undefined} className="zf-pdp-bar">
+        <div className="zf-pdp-bar-info">
+          <div className="zf-pdp-bar-price">
+            <span>
+              {selectedSize && feeKnown ? t("sticky.total") : t("sticky.priceBeforeFee")}
             </span>
-            <Ltr className="sf-heading text-lg font-medium text-(--sf-accent)">
-              {formatDZD(
-                !selectedSize
-                  ? headlinePrice
-                  : feeKnown
-                    ? total
-                    : productPrice,
-              )}
+            <Ltr>
+              {formatDZD(!selectedSize ? headlinePrice : feeKnown ? total : productPrice)}
             </Ltr>
           </div>
-          <span className="truncate text-[11px] text-(--sf-muted)">
+          <span className="zf-pdp-bar-meta">
             {!oneSize && (
               <>
                 {selectedSize ? (
@@ -806,15 +707,7 @@ export default function OrderForm({
           type="button"
           disabled={loading || soldOut}
           onClick={() => formRef.current?.requestSubmit()}
-          className={cn(
-            "shrink-0 px-5 py-3.5 text-sm font-medium transition-colors disabled:pointer-events-none",
-            ready
-              ? "bg-(--sf-ink) text-(--sf-ink-fg) hover:bg-(--sf-text)"
-              : soldOut
-                ? "bg-(--sf-line) text-(--sf-muted)"
-                : CHOOSE_SIZE_CTA,
-          )}
-          style={{ borderRadius: "var(--sf-radius)" }}
+          className={cn("oz-btn", ctaTone(ready, soldOut))}
         >
           {loading
             ? "…"

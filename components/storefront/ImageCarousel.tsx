@@ -4,28 +4,24 @@ import type React from "react";
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import ProductMedia from "./ProductMedia";
 import Ltr from "./Ltr";
-import { cn } from "@/lib/utils";
 import { useT } from "@/app/i18n/client";
 import type { Kind } from "@/lib/catalog/kinds";
 
 type ImageRow = { url: string; altText: string | null };
 
 /**
- * Design system §6 — thumbnail strip + main image.
+ * The product page gallery (Original Zone; styles in
+ * components/zone-final/zf-product.css): the main photo on a square stone
+ * plate, thumbnails in a row under it on a phone and a rail at its start side
+ * from lg up, where the whole block goes sticky (the page grid does that).
  *
- * Layout flips from thumbs-above / image-below on mobile to thumbs-left /
- * image-right at lg:, where the block goes sticky. Both the thumbnails and the
- * main image use `object-contain`: product photography is never cropped on the
- * product page (only cards crop).
- *
- * Active thumbnail is signalled purely by border weight + the border going to
- * pure black — no scale, no opacity, no overlay, no accent colour. Hovering a
- * thumbnail scrubs the main image, matching the reference behaviour.
+ * Photos are `object-contain`: product photography is never cropped on the
+ * product page (only cards crop). The active thumbnail is an ink frame, no
+ * scale or overlay; hovering a thumbnail scrubs the main photo.
  *
  * `stamp` (the authenticity stamp) is pinned to the plate's top-start corner.
- * Below lg, where there are no arrows, a quiet "2 / 5" in the bottom-end corner
+ * Below lg, where there is no rail, a quiet "2 / 5" in the bottom-end corner
  * says where the swipe has got to. A photo that fails to load leaves the bare
  * plate with the product name on it rather than the browser's broken icon.
  */
@@ -50,26 +46,26 @@ export default function ImageCarousel({
   const markFailed = (url: string) =>
     setFailed((prev) => (prev.has(url) ? prev : new Set(prev).add(url)));
 
-  const stampSlot = stamp ? (
-    <div className="pointer-events-none absolute start-3 top-3 z-10 flex">{stamp}</div>
-  ) : null;
+  const stampSlot = stamp ? <div className="zf-gal-stamp">{stamp}</div> : null;
+  const fallback = (
+    <div className="zf-gal-fallback">
+      <Ltr>{productName}</Ltr>
+    </div>
+  );
 
   if (images.length === 0) {
     return (
-      <div className="relative">
-        <ProductMedia
-          imageUrl={null}
-          imageAlt={productName}
-          label={productName}
-          fit="contain"
-          priority
-        />
-        {stampSlot}
+      <div className="zf-gal">
+        <div className="zf-gal-main">
+          {fallback}
+          {stampSlot}
+        </div>
       </div>
     );
   }
 
   const active = images[activeIndex];
+  const many = images.length > 1;
 
   const SWIPE_THRESHOLD = 40;
 
@@ -95,42 +91,31 @@ export default function ImageCarousel({
   };
 
   return (
-    <div className="lg:sticky lg:top-24 lg:flex lg:flex-row-reverse lg:items-start lg:gap-3">
-      {/* Main image */}
+    <div className="zf-gal" data-thumbs={many || undefined}>
       <div
-        className="relative w-full touch-pan-y overflow-hidden bg-(--sf-surface)"
-        style={{ aspectRatio: "var(--sf-media-ratio)", borderRadius: "var(--sf-radius-media)" }}
+        className="zf-gal-main"
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
         {failed.has(active.url) ? (
-          <div className="flex h-full w-full items-center justify-center">
-            <span className="sf-heading px-3 text-center text-xs font-normal text-(--sf-muted)">
-              {productName}
-            </span>
-          </div>
+          fallback
         ) : (
           <Image
             src={active.url}
             alt={active.altText ?? t("carousel.altFallback", { context: kind, name: productName })}
             fill
-            className="object-contain"
-            sizes="(max-width: 768px) 100vw, 50vw"
+            sizes="(max-width: 1023px) 100vw, 55vw"
             priority
             onError={() => markFailed(active.url)}
           />
         )}
         {stampSlot}
-        {images.length > 1 && (
+        {many && (
           <>
-            {/* Position, below lg only: the arrows and the rail say it above.
-                Decorative for assistive tech — the thumbnails carry
-                aria-pressed. */}
-            <span
-              aria-hidden="true"
-              className="sf-body absolute end-3 bottom-3 text-xs font-normal tabular-nums text-(--sf-text) lg:hidden"
-            >
+            {/* Position, below lg only: the rail says it above. Decorative for
+                assistive tech — the thumbnails carry aria-pressed. */}
+            <span aria-hidden="true" className="zf-gal-count">
               <Ltr>
                 {activeIndex + 1} / {images.length}
               </Ltr>
@@ -138,63 +123,48 @@ export default function ImageCarousel({
             <button
               type="button"
               onClick={() => setActiveIndex((i) => (i - 1 + images.length) % images.length)}
-              className="sf-float absolute start-3 top-1/2 hidden -translate-y-1/2 p-2 md:block"
+              className="zf-gal-nav zf-gal-prev"
               aria-label={t("carousel.previous")}
             >
-              {/* Directional glyph, not layout: mirrored in RTL. */}
-              <ChevronLeft className="h-4 w-4 rtl:-scale-x-100" strokeWidth={1.5} />
+              <ChevronLeft className="size-4" strokeWidth={1.5} aria-hidden />
             </button>
             <button
               type="button"
               onClick={() => setActiveIndex((i) => (i + 1) % images.length)}
-              className="sf-float absolute end-3 top-1/2 hidden -translate-y-1/2 p-2 md:block"
+              className="zf-gal-nav zf-gal-next"
               aria-label={t("carousel.next")}
             >
-              <ChevronRight className="h-4 w-4 rtl:-scale-x-100" strokeWidth={1.5} />
+              <ChevronRight className="size-4" strokeWidth={1.5} aria-hidden />
             </button>
           </>
         )}
       </div>
 
-      {/* Thumbnail strip — horizontal above the image on mobile, a vertical
-       * rail to the left of it at lg:. */}
-      {images.length > 1 && (
-        <div className="relative order-first lg:order-none lg:shrink-0">
-          <div className="sf-scrollbar-hide flex gap-2 overflow-x-auto pb-1 pt-3 lg:flex-col lg:overflow-visible lg:pt-0">
-            {images.map((img, idx) => {
-              const isActive = idx === activeIndex;
-              return (
-                <button
-                  key={img.url}
-                  type="button"
-                  aria-label={t("carousel.goTo", { index: idx + 1 })}
-                  aria-pressed={isActive}
-                  onClick={() => setActiveIndex(idx)}
-                  onMouseOver={() => setActiveIndex(idx)}
-                  onFocus={() => setActiveIndex(idx)}
-                  className={cn(
-                    "aspect-square w-16 shrink-0 overflow-hidden border border-(--sf-line) bg-(--sf-surface) lg:w-20",
-                    isActive && "border-[1.5px] border-(--sf-text) lg:border-2",
-                  )}
-                  style={{ borderRadius: "var(--sf-radius-sm)" }}
-                >
-                  {/* A failed thumbnail leaves its empty surface tile. */}
-                  {!failed.has(img.url) && (
-                    <Image
-                      src={img.url}
-                      alt=""
-                      width={80}
-                      height={80}
-                      className="h-full w-full object-contain"
-                      onError={() => markFailed(img.url)}
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          {/* Affordance for the horizontally scrollable strip on mobile. */}
-          <div className="pointer-events-none absolute bottom-0 end-0 top-0 w-10 bg-gradient-to-l from-(--sf-bg) to-transparent rtl:bg-gradient-to-r lg:hidden" />
+      {many && (
+        <div className="zf-gal-thumbs">
+          {images.map((img, idx) => (
+            <button
+              key={img.url}
+              type="button"
+              aria-label={t("carousel.goTo", { index: idx + 1 })}
+              aria-pressed={idx === activeIndex}
+              onClick={() => setActiveIndex(idx)}
+              onMouseOver={() => setActiveIndex(idx)}
+              onFocus={() => setActiveIndex(idx)}
+              className="zf-gal-thumb"
+            >
+              {/* A failed thumbnail leaves its empty stone tile. */}
+              {!failed.has(img.url) && (
+                <Image
+                  src={img.url}
+                  alt=""
+                  width={80}
+                  height={80}
+                  onError={() => markFailed(img.url)}
+                />
+              )}
+            </button>
+          ))}
         </div>
       )}
     </div>

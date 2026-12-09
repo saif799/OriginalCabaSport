@@ -41,9 +41,9 @@ export default function ProductOrderPanel({
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="zf-pdp-panel">
       {!oneSize && (
-        <div ref={sizeSelectorRef}>
+        <div ref={sizeSelectorRef} className="zf-pdp-sec">
           <SizeSelector
             sizeScale={sizeScale}
             sizes={sizes}
@@ -55,7 +55,7 @@ export default function ProductOrderPanel({
         </div>
       )}
 
-      <div className="border-t border-(--sf-line) pt-5">
+      <div className="zf-pdp-sec">
         <OrderForm
           shoeId={shoeId}
           modelName={modelName}

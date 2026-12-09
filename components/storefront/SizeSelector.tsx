@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { CheckCircle2, Ruler } from "lucide-react";
-import ProductPrice from "@/components/storefront/ProductPrice";
+import ZfPrice from "@/components/zone-final/ZfPrice";
 import Ltr from "@/components/storefront/Ltr";
 import StepBadge from "@/components/storefront/StepBadge";
 import { SizeGuideTable, sizeGuideRows } from "@/components/storefront/SizeGuide";
@@ -18,14 +18,14 @@ type SizeOption = {
 };
 
 /**
- * Design system §8.1 — the size chip. A 56px square, 4px radius, white with a
- * 1px token border and explicitly NO shadow; selected drops the border and
- * fills with ink. Out of stock uses the uniform 50% disabled treatment.
- * All of that lives in the shared `.sf-chip` recipe in globals.css.
+ * The size picker of the product page (Original Zone). Each size is the
+ * catalog's `.zf-chip` at a 48px square: hairline, square, ink when pressed;
+ * a sold-out size is dashed, muted and struck through. Styles live in
+ * components/zone-final/zf-product.css.
  *
- * The whole block is framed as "step 1" — a hairline card with a numbered
- * badge and a status line beneath the chips — because it gates step 2
- * (the order form dims until a size is picked). See OrderForm.
+ * The block is framed as "step 1" — a numbered heading and a status line
+ * beneath the chips — because it gates step 2 (the order form's CTA asks
+ * for a size until one is picked). See OrderForm.
  *
  * The status line uses <Trans> rather than a plain t() call because the size
  * has to sit inside an LTR isolate *within* the sentence, and Arabic puts it
@@ -70,18 +70,11 @@ export default function SizeSelector({
     headlinePrice != null &&
     selected.resolvedPrice !== headlinePrice;
 
-  const statusColor = selected ? "var(--sf-accent)" : "var(--sf-text)";
-
   return (
-    <div
-      className="sf-body space-y-4 border border-(--sf-line) bg-(--sf-surface) p-5"
-      style={{ borderRadius: "var(--sf-radius)" }}
-    >
-      <div className="flex flex-wrap items-baseline gap-x-3">
+    <div>
+      <div className="zf-pdp-hrow">
         <StepBadge step={1} />
-        <h2 className="text-lg font-medium text-(--sf-text) md:text-xl">
-          {t("size.heading", { context })}
-        </h2>
+        <h2 className="oz-heading zf-pdp-h">{t("size.heading", { context })}</h2>
         {/* Quiet on purpose: a link-weight disclosure at the heading's end,
             not a second button competing with the chips. Absent when there is
             no standard data for the scale (see sizeGuideRows). */}
@@ -91,10 +84,10 @@ export default function SizeSelector({
             aria-expanded={guideOpen}
             aria-controls={guideId}
             onClick={() => setGuideOpen((open) => !open)}
-            className="ms-auto flex min-h-11 shrink-0 items-center gap-1.5 self-center text-xs text-(--sf-text) underline decoration-(--sf-muted) underline-offset-4 transition-colors duration-[120ms] hover:decoration-(--sf-text) focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-(--sf-text)"
+            className="zf-pdp-guide-btn"
           >
-            <Ruler className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />
-            {t("sizeGuide.toggle")}
+            <Ruler className="size-3.5" strokeWidth={1.5} aria-hidden />
+            <span>{t("sizeGuide.toggle")}</span>
           </button>
         )}
       </div>
@@ -112,10 +105,10 @@ export default function SizeSelector({
 
       {/* Sizes are catalog data in Latin script: the whole run stays LTR so
           the chips read left-to-right (39, 40, 41… or S, M, L…) in both
-          locales. Under an RTL page the run is pushed to the card's start
-          (its right edge) so it lines up with the heading above it; Tailwind's
-          rtl: variant still matches here through the <html dir="rtl"> ancestor. */}
-      <div className="flex flex-wrap gap-2 py-1 rtl:justify-end" dir="ltr">
+          locales. Under an RTL page the run is pushed to the page's start
+          (its right edge) so it lines up with the heading above it. The
+          chips are the catalog's .zf-chip: hairline square, ink when pressed. */}
+      <div className="zf-pdp-sizes" dir="ltr">
         {sizes.map((s) => {
           const outOfStock = s.quantity === 0;
           const isActive = s.inventoryId === selectedInventoryId;
@@ -125,10 +118,9 @@ export default function SizeSelector({
               type="button"
               disabled={outOfStock}
               aria-pressed={isActive}
-              data-active={isActive}
               onClick={() => !outOfStock && onSelect(s)}
-              // min-w, not a fixed square: "XXXL" is wider than "42".
-              className="sf-chip h-[3.2rem] min-w-[3.2rem] px-1.5 text-base font-medium md:h-14 md:min-w-14 md:text-xl"
+              // min-width, not a fixed square: "XXXL" is wider than "42".
+              className="zf-chip zf-pdp-size"
             >
               {s.size}
             </button>
@@ -136,14 +128,9 @@ export default function SizeSelector({
         })}
       </div>
 
-      <div className="flex items-center gap-2 border-t border-(--sf-line) pt-3">
-        <CheckCircle2
-          className="h-4 w-4 shrink-0"
-          strokeWidth={1.8}
-          style={{ color: statusColor }}
-          aria-hidden
-        />
-        <span className="text-sm font-medium" style={{ color: statusColor }}>
+      <p className="zf-pdp-status" data-on={selected ? "" : undefined}>
+        <CheckCircle2 className="size-4 shrink-0" strokeWidth={1.8} aria-hidden />
+        <span>
           {!selected ? (
             t("size.prompt", { context })
           ) : selected.quantity <= 3 ? (
@@ -167,11 +154,11 @@ export default function SizeSelector({
             />
           )}
         </span>
-      </div>
+      </p>
 
       {sizePriceDiffers && (
-        <div className="space-y-1">
-          <p className="text-xs text-(--sf-muted)">
+        <div className="zf-pdp-sizeprice">
+          <p>
             <Trans
               t={t}
               i18nKey="size.priceFor"
@@ -180,11 +167,7 @@ export default function SizeSelector({
               components={[<Ltr key="size" />]}
             />
           </p>
-          <ProductPrice
-            price={selected!.resolvedPrice}
-            compareAtPrice={compareAtPrice}
-            size="md"
-          />
+          <ZfPrice price={selected!.resolvedPrice} compareAtPrice={compareAtPrice} small />
         </div>
       )}
     </div>

@@ -1,6 +1,5 @@
 "use client";
 
-import { cn } from "@/lib/utils";
 import Ltr from "@/components/storefront/Ltr";
 import { useT } from "@/app/i18n/client";
 import type { SizeScale } from "@/lib/catalog/kinds";
@@ -56,14 +55,11 @@ export function sizeGuideRows(
   return rows;
 }
 
-const HEAD =
-  "py-1.5 text-start text-[11px] font-medium tracking-wider text-(--sf-muted) uppercase";
-
 /**
  * The conversion table SizeSelector discloses under its heading. Hairlines
- * only, DM Mono tabular figures, each number in its own LTR isolate; the
- * picked size's row takes the active treatment (Pine) so the customer can
- * read their size across.
+ * only, tabular figures, each number in its own LTR isolate; the picked
+ * size's row sits on a stone band in bold so the customer can read their size
+ * across. Styles: `.zf-pdp-guide` in components/zone-final/zf-product.css.
  */
 export function SizeGuideTable({
   id,
@@ -78,51 +74,42 @@ export function SizeGuideTable({
 }) {
   const { t } = useT("product");
   return (
-    <div id={id} hidden={hidden} className="border-y border-(--sf-line) py-2">
-      <table className="w-full border-collapse text-sm">
+    <div id={id} hidden={hidden} className="zf-pdp-guide">
+      <table>
         <caption className="sr-only">{t("sizeGuide.caption")}</caption>
         <thead>
-          <tr className="border-b border-(--sf-line)">
-            <th scope="col" className={HEAD}>
+          <tr>
+            <th scope="col" className="oz-label">
               {t("sizeGuide.eu")}
             </th>
-            <th scope="col" className={HEAD}>
+            <th scope="col" className="oz-label">
               {t("sizeGuide.us")}
             </th>
-            <th scope="col" className={HEAD}>
+            <th scope="col" className="oz-label">
               {t("sizeGuide.cm")}
             </th>
           </tr>
         </thead>
-        <tbody className="font-mono tabular-nums">
-          {rows.map((row) => {
-            const active = row.eu === selectedSize;
-            return (
-              <tr
-                key={row.eu}
-                aria-current={active ? "true" : undefined}
-                className={cn(
-                  "border-b border-(--sf-line) last:border-b-0",
-                  active
-                    ? "font-medium text-(--sf-accent)"
-                    : "text-(--sf-text)",
-                )}
-              >
-                <td className="py-1.5">
-                  <Ltr>{row.eu}</Ltr>
-                </td>
-                <td className="py-1.5">
-                  <Ltr>{row.us}</Ltr>
-                </td>
-                <td className="py-1.5">
-                  <Ltr>{row.cm}</Ltr>
-                </td>
-              </tr>
-            );
-          })}
+        <tbody>
+          {rows.map((row) => (
+            <tr
+              key={row.eu}
+              aria-current={row.eu === selectedSize ? "true" : undefined}
+            >
+              <td>
+                <Ltr>{row.eu}</Ltr>
+              </td>
+              <td>
+                <Ltr>{row.us}</Ltr>
+              </td>
+              <td>
+                <Ltr>{row.cm}</Ltr>
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
-      <p className="pt-2 text-xs text-(--sf-muted)">{t("sizeGuide.note")}</p>
+      <p className="zf-pdp-guide-note">{t("sizeGuide.note")}</p>
     </div>
   );
 }

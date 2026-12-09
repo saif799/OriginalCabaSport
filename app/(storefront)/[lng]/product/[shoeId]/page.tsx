@@ -5,8 +5,12 @@ import ProductOrderPanel from "@/components/storefront/ProductOrderPanel";
 import ViewContentTracker from "@/components/storefront/ViewContentTracker";
 import TrustBand from "@/components/storefront/TrustBand";
 import ProductFaq from "@/components/storefront/ProductFaq";
-import ProductPrice from "@/components/storefront/ProductPrice";
 import Ltr from "@/components/storefront/Ltr";
+import ZfShell from "@/components/zone-final/ZfShell";
+import ZfPrice from "@/components/zone-final/ZfPrice";
+import { ZfPortalFonts } from "@/components/zone-final/portal";
+import { zfFontVariables } from "@/components/zone-final/fonts";
+import "@/components/zone-final/zf-product.css";
 import { formatDZD } from "@/lib/format";
 import { getStorefrontProductDetail } from "@/lib/storefront/products";
 import JsonLd from "@/components/storefront/JsonLd";
@@ -73,25 +77,18 @@ export async function generateMetadata({ params }: Props) {
 }
 
 /**
- * The system's one Volt highlight — see Hero.tsx. It rides the image plate's
- * top-start corner (passed into ImageCarousel), not the title block: above the
- * h1 it read as a kicker, and in the price row it would sit beside the Volt
- * discount chip. On the plate it vouches for the thing in the photograph.
+ * The authenticity stamp. It rides the image plate's top-start corner (passed
+ * into ImageCarousel), not the title block: above the h1 it read as a kicker.
+ * On the plate it vouches for the thing in the photograph. An ink label, the
+ * look's accent fill (the landing's standards numbers use the same).
  */
 function AuthenticBadge({ label }: { label: string }) {
-  return (
-    <span
-      className="sf-body text-[11px] font-medium uppercase tracking-[0.08em] text-(--sf-highlight-fg)"
-      style={{
-        borderRadius: "var(--sf-radius-sm)",
-        backgroundColor: "var(--sf-highlight)",
-        padding: "4px 6px",
-      }}
-    >
-      {label}
-    </span>
-  );
+  return <span className="oz-label zf-gal-badge">{label}</span>;
 }
+
+/** Some colour names carry a swatch emoji; the card strips it, so does this. */
+const shadeOf = (colour: string) =>
+  colour.replace(/[\p{Extended_Pictographic}\u{1F170}-\u{1F251}]/gu, "").trim();
 
 export default async function ProductPage({ params }: Props) {
   const { lng, shoeId } = await params;
@@ -120,129 +117,120 @@ export default async function ProductPage({ params }: Props) {
     path: CATALOG_PATHS[product.kind],
   };
 
+  const shade = shadeOf(product.color);
+
   return (
-    <main className="mx-auto max-w-6xl px-4 pt-8 pb-24 md:px-8 lg:px-16 lg:pb-8">
-      {/* Offer + shipping details: the machine-readable half of the 24-48h
-          promise the TrustBand states in prose just below. */}
-      <JsonLd
-        data={productJsonLd({
-          lng: locale,
-          shoeId: product.shoeId,
-          modelName: product.modelName,
-          color: product.color,
-          kind: product.kind,
-          sizeScale: product.sizeScale,
-          description: prose,
-          price: product.price,
-          compareAtPrice: product.compareAtPrice,
-          images: product.images.map((image) => image.url),
-          inStock,
-          sizes: product.sizes.filter((s) => s.quantity > 0).map((s) => s.size),
-        })}
-      />
-      <JsonLd
-        data={breadcrumbJsonLd(locale, [
-          { name: t("common:nav.home"), path: "/" },
-          catalog,
-          {
-            name: productName,
-            path: `/product/${encodeURIComponent(product.shoeId)}`,
-          },
-        ])}
-      />
-      <JsonLd data={faqJsonLd(locale, faqs)} />
-      {/* Breadcrumb — muted, plain, per §9.6. The separator is a neutral "/"
-          rather than ">" so it needs no mirroring in RTL. */}
-      <nav
-        aria-label={t("common:nav.breadcrumbLabel")}
-        className="sf-body mb-4 text-sm font-normal text-(--sf-muted)"
-      >
-        <Link href={localePath(locale, "/")} className="hover:text-(--sf-text)">
-          {t("common:nav.home")}
-        </Link>
-        <span className="mx-2" aria-hidden="true">
-          /
-        </span>
-        <Link
-          href={localePath(locale, catalog.path)}
-          className="hover:text-(--sf-text)"
-        >
-          {catalog.name}
-        </Link>
-        <span className="mx-2" aria-hidden="true">
-          /
-        </span>
-        {/* Catalog Data: printed verbatim in an LTR isolate. */}
-        <Ltr className="text-(--sf-text)">{productName}</Ltr>
-      </nav>
-
-      {/* Title + price above the gallery on mobile, beside it on desktop. */}
-      <div className="mb-4 lg:hidden">
-        {/* headline-md. The tracking sits on the isolate, not the h1: the
-            unlayered .sf-heading rule would beat a utility on the same
-            element, and the name is Latin catalog data, so the negative
-            tracking never reaches Arabic joins. */}
-        <h1 className="sf-heading text-2xl leading-[1.15] font-medium text-balance text-(--sf-text)">
-          <Ltr className="tracking-[-0.025em]">{productName}</Ltr>
-        </h1>
-        <ProductPrice
-          price={product.price}
-          compareAtPrice={product.compareAtPrice}
-          size="md"
-          className="mt-2"
-        />
-      </div>
-
-      {/* No-ops unless the pixel actually loaded, so no env check needed here. */}
-      <ViewContentTracker
-        shoeId={product.shoeId}
-        contentName={productName}
-        value={product.price}
-      />
-
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[60%_1fr] lg:gap-12">
-        <ImageCarousel
-          images={product.images}
-          productName={productName}
-          kind={product.kind}
-          stamp={<AuthenticBadge label={t("product:authenticBadge")} />}
-        />
-
-        <div className="flex flex-col gap-5">
-          <div className="hidden lg:block">
-            {/* headline-lg; tracking on the isolate, as on mobile above. */}
-            <h1 className="sf-heading text-3xl leading-[1.1] font-medium text-balance text-(--sf-text)">
-              <Ltr className="tracking-[-0.03em]">{productName}</Ltr>
-            </h1>
-            <ProductPrice
-              price={product.price}
-              compareAtPrice={product.compareAtPrice}
-              size="lg"
-              className="mt-3"
-            />
-          </div>
-
-          <ProductOrderPanel
-            shoeId={product.shoeId}
-            modelName={product.modelName}
-            color={product.color}
-            sizeScale={product.sizeScale}
-            sizes={product.sizes}
-            price={product.price}
-            compareAtPrice={product.compareAtPrice}
+    // The Original Zone frame (header, footer, tokens, the locked look), as
+    // the landing page and the Catalogs; StoreChrome keeps the shared
+    // StoreNav/StoreFooter off this route. No [data-oz-hero] here, so
+    // ZoneHeader goes solid on mount, exactly as on the Catalogs.
+    <ZfShell lng={locale}>
+      {/* The wilaya list and the commune picker portal onto <body>; this
+          hands them the look's font classes (see zone-final/portal.tsx). */}
+      <ZfPortalFonts className={zfFontVariables}>
+        <div className="zf-wrap zf-pdp">
+          {/* Offer + shipping details: the machine-readable half of the 24-48h
+              promise the TrustBand states in prose just below. */}
+          <JsonLd
+            data={productJsonLd({
+              lng: locale,
+              shoeId: product.shoeId,
+              modelName: product.modelName,
+              color: product.color,
+              kind: product.kind,
+              sizeScale: product.sizeScale,
+              description: prose,
+              price: product.price,
+              compareAtPrice: product.compareAtPrice,
+              images: product.images.map((image) => image.url),
+              inStock,
+              sizes: product.sizes.filter((s) => s.quantity > 0).map((s) => s.size),
+            })}
           />
-          <TrustBand lng={locale} />
-          <ProductFaq lng={locale} kind={product.kind} />
-          {/* The only prose on the page that describes the product itself.
-              Without it a crawler sees a name, a price and a size picker —
-              nothing that matches an "authentic <model> in Algeria" query.
-              It closes the column, after the FAQ, so it stays in the document
-              without interrupting the order → reassurance sequence. */}
-          <p className="sf-body text-sm font-normal text-pretty text-(--sf-muted)">
-            {prose}
-          </p>
+          <JsonLd
+            data={breadcrumbJsonLd(locale, [
+              { name: t("common:nav.home"), path: "/" },
+              catalog,
+              {
+                name: productName,
+                path: `/product/${encodeURIComponent(product.shoeId)}`,
+              },
+            ])}
+          />
+          <JsonLd data={faqJsonLd(locale, faqs)} />
+          {/* Breadcrumb — muted, plain. The separator is a neutral "/" rather
+              than ">" so it needs no mirroring in RTL. */}
+          <nav aria-label={t("common:nav.breadcrumbLabel")} className="zf-crumbs">
+            <Link href={localePath(locale, "/")} className="oz-link">
+              {t("common:nav.home")}
+            </Link>
+            <span aria-hidden="true">/</span>
+            <Link href={localePath(locale, catalog.path)} className="oz-link">
+              {catalog.name}
+            </Link>
+            <span aria-hidden="true">/</span>
+            {/* Catalog Data: printed verbatim in an LTR isolate. */}
+            <span className="zf-crumbs-here" aria-current="page">
+              <Ltr>{productName}</Ltr>
+            </span>
+          </nav>
+
+          {/* No-ops unless the pixel actually loaded, so no env check needed here. */}
+          <ViewContentTracker
+            shoeId={product.shoeId}
+            contentName={productName}
+            value={product.price}
+          />
+
+          <div className="zf-pdp-grid">
+            {/* Name, colour, price: the product card's three lines at page
+                scale. Above the gallery on a phone, beside it on a wide screen
+                (grid areas, so there is one h1). */}
+            <header className="zf-pdp-head">
+              <h1 className="zf-pdp-title">
+                {/* Catalog Data: Latin, in an LTR isolate in both locales. */}
+                <Ltr>{product.modelName}</Ltr>
+                <span className="sr-only"> — </span>
+                {/* <bdi>, not dir="auto" on the block: the name keeps its own
+                    direction while the line still aligns to the page's start. */}
+                <span className="zf-pdp-colour">
+                  <bdi>{shade || product.color}</bdi>
+                </span>
+              </h1>
+              <ZfPrice price={product.price} compareAtPrice={product.compareAtPrice} />
+            </header>
+
+            <div className="zf-pdp-media">
+              <ImageCarousel
+                images={product.images}
+                productName={productName}
+                kind={product.kind}
+                stamp={<AuthenticBadge label={t("product:authenticBadge")} />}
+              />
+            </div>
+
+            <div className="zf-pdp-info">
+              <ProductOrderPanel
+                shoeId={product.shoeId}
+                modelName={product.modelName}
+                color={product.color}
+                sizeScale={product.sizeScale}
+                sizes={product.sizes}
+                price={product.price}
+                compareAtPrice={product.compareAtPrice}
+              />
+              <TrustBand lng={locale} />
+              <ProductFaq lng={locale} kind={product.kind} />
+              {/* The only prose on the page that describes the product itself.
+                  Without it a crawler sees a name, a price and a size picker —
+                  nothing that matches an "authentic <model> in Algeria" query.
+                  It closes the column, after the FAQ, so it stays in the document
+                  without interrupting the order → reassurance sequence. */}
+              <p className="zf-pdp-prose">{prose}</p>
+            </div>
+          </div>
         </div>
-      </div>
-    </main>
+      </ZfPortalFonts>
+    </ZfShell>
   );
 }
