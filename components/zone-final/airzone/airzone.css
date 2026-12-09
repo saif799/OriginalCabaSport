@@ -1,0 +1,587 @@
+/*
+ * REVIEW ONLY — forked from components/storefront/hero-airzone/airzone-hero.css
+ * with every class renamed az- → zfa- (so the two never collide), the page's
+ * type instead of IBM Plex Mono, and the stage sitting under ZoneHeader
+ * rather than pulling itself up under the storefront nav.
+ *
+ * Hero (airzone-style). One design pixel is --u; every size below is
+ * `calc(<design px> * var(--u))`, so the stage scales as one piece with no JS
+ * and no layout shift. Desktop stage is 1240x900, phone stage 480x720.
+ */
+.zfa {
+  --u: min(calc(100vw / 1240), calc(100svh / 900), 1.25px);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: 100svh;
+  width: 100%;
+  color: #fff;
+  background: var(--zfa-bg);
+  font-family: var(--oz-ui);
+  /* The wordmark and shoes are physically placed; the copy row sets its own dir. */
+  direction: ltr;
+  /* Vertical pan stays the page's; horizontal swipe is ours. */
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (max-width: 767px) {
+  .zfa {
+    --u: min(calc(100vw / 480), calc(100svh / 720), 1.4px);
+  }
+}
+
+.zfa-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Layers share one stacking context (slides are display: contents) so the
+   back word, shoe and front outline order correctly across slides too. */
+.zfa-slide {
+  display: contents;
+}
+.zfa-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+.zfa[data-zfa="run"] .zfa-layer[data-on="1"] {
+  visibility: visible;
+}
+/* Until the entrance has been scheduled nothing is drawn, so a hydrating page
+   never flashes the final frame before the shoe flies in. */
+.zfa[data-zfa="boot"] .zfa-layer {
+  visibility: hidden;
+}
+.zfa-z-back { z-index: 1; }
+.zfa-z-shadow { z-index: 2; }
+.zfa-z-shoe { z-index: 3; }
+.zfa-z-front { z-index: 4; }
+.zfa-z-copy { z-index: 5; }
+
+/* ── placed boxes ─────────────────────────────────────────────────────── */
+.zfa-box {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+  margin-left: calc((var(--x) - var(--w) / 2) * var(--u));
+  margin-top: calc((var(--y) - var(--h) / 2) * var(--u));
+}
+.zfa-shoe {
+  --w: var(--d-w); --h: var(--d-h); --x: var(--d-x); --y: var(--d-y);
+}
+.zfa-shadow {
+  --w: var(--d-w); --h: calc(var(--d-w) / 10); --x: var(--d-x);
+  position: absolute;
+  left: 50%;
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+  margin-left: calc((var(--x) - var(--w) / 2) * var(--u));
+  /* Stage floor, not section floor: the stage is centred in a taller screen. */
+  bottom: calc(50% - 450 * var(--u) + var(--d-lift) * var(--u));
+  opacity: 0.6;
+}
+@media (max-width: 767px) {
+  .zfa-shoe {
+    --w: var(--m-w); --h: var(--m-h); --x: var(--m-x); --y: var(--m-y);
+  }
+  .zfa-shadow {
+    --w: var(--m-w); --h: calc(var(--m-w) / 10); --x: var(--m-x);
+    bottom: calc(50% - 360 * var(--u) + var(--m-lift) * var(--u));
+  }
+}
+/* ── BASKET: the look switch's photo, size and tilt rows ──────────────────
+   Every value hangs off a data-zf-b* attribute on the page root, so a change
+   in the panel restyles in place. Pose numbers and Large's offset come
+   inline from ZfAirzone's basketVars (slides.ts BASKET_VARIANTS). They use
+   the individual scale / rotate / translate properties: the WAAPI entrances
+   animate `transform` on the [data-enter] parent, the float and parallax on
+   the children, and nothing animates these on the box itself. */
+
+/* Photo: all are drawn, the ones not picked are hidden (Photo 1 by default). */
+[data-zf][data-zf-bphoto="hang"] .zfa-bvar-tilt,
+[data-zf][data-zf-bphoto="lateral"] .zfa-bvar-tilt,
+[data-zf]:not([data-zf-bphoto="hang"]) .zfa-bvar-hang,
+[data-zf]:not([data-zf-bphoto="lateral"]) .zfa-bvar-lateral {
+  display: none;
+}
+
+/* Size. Large also takes its photo's `grow` offset. */
+[data-zf][data-zf-bsize="s"] { --zfa-bscale: 0.88; }
+[data-zf][data-zf-bsize="l"] { --zfa-bscale: 1.12; --zfa-bgrow: 1; }
+
+/* Tilt (negative = anticlockwise = steeper), with that photo's pose at it. */
+.zfa-bpose {
+  --zfa-btilt: 0deg;
+  --fitd: var(--t0-fitd); --fitm: var(--t0-fitm);
+  --pcx: var(--t0-cx); --pcy: var(--t0-cy); --phb: var(--t0-hb); --pmx: var(--t0-mx);
+}
+[data-zf][data-zf-btilt="-20"] .zfa-bpose {
+  --zfa-btilt: -20deg;
+  --fitd: var(--tn20-fitd); --fitm: var(--tn20-fitm);
+  --pcx: var(--tn20-cx); --pcy: var(--tn20-cy); --phb: var(--tn20-hb); --pmx: var(--tn20-mx);
+}
+[data-zf][data-zf-btilt="-10"] .zfa-bpose {
+  --zfa-btilt: -10deg;
+  --fitd: var(--tn10-fitd); --fitm: var(--tn10-fitm);
+  --pcx: var(--tn10-cx); --pcy: var(--tn10-cy); --phb: var(--tn10-hb); --pmx: var(--tn10-mx);
+}
+[data-zf][data-zf-btilt="10"] .zfa-bpose {
+  --zfa-btilt: 10deg;
+  --fitd: var(--tp10-fitd); --fitm: var(--tp10-fitm);
+  --pcx: var(--tp10-cx); --pcy: var(--tp10-cy); --phb: var(--tp10-hb); --pmx: var(--tp10-mx);
+}
+[data-zf][data-zf-btilt="20"] .zfa-bpose {
+  --zfa-btilt: 20deg;
+  --fitd: var(--tp20-fitd); --fitm: var(--tp20-fitm);
+  --pcx: var(--tp20-cx); --pcy: var(--tp20-cy); --phb: var(--tp20-hb); --pmx: var(--tp20-mx);
+}
+
+.zfa-bpose {
+  /* fit: the pose's desktop (height) or phone (width) fit; k: the scale drawn. */
+  --fit: var(--fitd);
+  --bw: var(--d-bw);
+  --gx: var(--d-gx);
+  --gy: var(--d-gy);
+  --lift: var(--d-lift, 0);
+  --k: calc(var(--zfa-bscale, 1) * var(--fit));
+  transition: scale 0.4s ease, rotate 0.4s ease, translate 0.4s ease;
+}
+@media (max-width: 767px) {
+  .zfa-bpose {
+    --fit: var(--fitm);
+    --bw: var(--m-bw);
+    --gx: var(--m-gx);
+    --gy: var(--m-gy);
+    --lift: var(--m-lift, 0);
+  }
+}
+/* Scale and turn about the box centre (the opaque box's centre), then move
+   the turned shoe's opaque box back onto it, plus Large's offset. */
+.zfa-shoe.zfa-bpose {
+  scale: var(--k);
+  rotate: var(--zfa-btilt);
+  translate:
+    calc((var(--zfa-bgrow, 0) * var(--gx) - var(--k) * var(--pcx) * var(--bw)) * var(--u))
+    calc((var(--zfa-bgrow, 0) * var(--gy) - var(--k) * var(--pcy) * var(--bw)) * var(--u));
+}
+/* The shadow grows with the shoe but never turns: it keeps its gap under the
+   lowest point and its place under the mass, and never drops below the
+   stage floor. */
+.zfa-shadow.zfa-bpose {
+  transform-origin: 50% 100%;
+  scale: var(--k);
+  translate:
+    calc((var(--zfa-bgrow, 0) * var(--gx) + (var(--k) * var(--pmx) - var(--t0-mx)) * var(--bw)) * var(--u))
+    calc(min(var(--zfa-bgrow, 0) * var(--gy) + (var(--k) * var(--phb) - var(--t0-hb)) * var(--bw), var(--lift) - 4) * var(--u));
+}
+@media (prefers-reduced-motion: reduce) {
+  .zfa-bpose { transition: none; }
+}
+
+.zfa-box > *,
+.zfa-shadow > * {
+  width: 100%;
+  height: 100%;
+}
+.zfa-fill {
+  width: 100%;
+  height: 100%;
+}
+.zfa-abs {
+  position: absolute;
+  inset: 0;
+}
+.zfa-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* idle float: ±10px, 3s, sine in/out, forever */
+.zfa-float {
+  animation: zfa-float 3s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes zfa-float {
+  from { transform: translate3d(0, calc(var(--u) * -10), 0); }
+  to { transform: translate3d(0, calc(var(--u) * 10), 0); }
+}
+/* pointer + scroll parallax on the shoe */
+.zfa-par {
+  transform: translate3d(
+    calc(var(--zfa-px, 0) * 1px),
+    calc(var(--zfa-py, 0) * 1px + var(--zfa-sy, 0) * 1px),
+    0
+  );
+}
+
+/* ── the word, twice ──────────────────────────────────────────────────── */
+.zfa-word-pos {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  margin-left: calc(var(--ls) / 2 * var(--u));
+  /* --zfa-ws: a word style's scale on the slide's own size (see below). */
+  --fs: calc(var(--d-size) * var(--zfa-ws, 1));
+  --ls: calc(var(--d-ls) * var(--zfa-ws, 1));
+}
+@media (max-width: 767px) {
+  .zfa-word-pos {
+    --fs: calc(var(--m-size) * var(--zfa-ws, 1));
+    --ls: calc(var(--m-ls) * var(--zfa-ws, 1));
+  }
+}
+/* The face, shared by the word, Echo's repeats and Marquee's ticks. */
+.zfa-type {
+  white-space: nowrap;
+  font-family: var(--oz-display);
+  font-weight: 800;
+  font-variation-settings: 'wdth' 70;
+  line-height: 0.82;
+  font-size: calc(var(--fs) * var(--u));
+  letter-spacing: calc(var(--ls) * var(--u));
+  margin: 0;
+}
+.zfa-word {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+}
+.zfa-word--back {
+  color: #fff;
+}
+.zfa-word--front {
+  color: transparent;
+  -webkit-text-stroke: max(1px, calc(var(--u) * 2)) #fff;
+}
+
+/* ── word styles (data-zf-wordstyle) ──────────────────────────────────────
+   Split (the default, above): filled behind the shoe, outlined in front.
+   The others restyle the same two words, plus copies the back layer always
+   carries (Echo's rows, Marquee's ticker; hidden unless picked). Geometry is
+   moved with left / top / margin / rotate on .zfa-word-pos and the
+   individual translate on the words: the WAAPI entrances animate `transform`
+   on [data-enter], glitch's tear animates `translate` on .zfa-word-pos and
+   `textShadow` on the back word, and none of these touch what's set here. */
+.zfa-echo,
+.zfa-marquee {
+  display: none;
+}
+
+/* Outline: an outline behind the shoe, and a faint one over it, so the shoe
+   reads through the letters like an x-ray. */
+[data-zf][data-zf-wordstyle="outline"] .zfa-word--back {
+  color: transparent;
+  -webkit-text-stroke: max(1px, calc(var(--u) * 2)) #fff;
+}
+[data-zf][data-zf-wordstyle="outline"] .zfa-word--front {
+  -webkit-text-stroke-color: rgb(255 255 255 / 0.38);
+}
+
+/* Ghost: one oversized word behind the shoe only, fading toward the floor. */
+[data-zf][data-zf-wordstyle="ghost"] .zfa-word-pos { --zfa-ws: 1.3; }
+@media (max-width: 767px) {
+  [data-zf][data-zf-wordstyle="ghost"] .zfa-word-pos { --zfa-ws: 1.06; }
+}
+[data-zf][data-zf-wordstyle="ghost"] .zfa-word--back {
+  color: transparent;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.34) 10%, rgb(255 255 255 / 0.06) 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+/* Invert: the word solid in front of the shoe, drawn as a difference, so it
+   turns dark over the shoe's light parts and light over the background. The
+   blend sits on the layer: only it shares a stacking context with the shoe. */
+[data-zf][data-zf-wordstyle="invert"] .zfa-z-front { mix-blend-mode: difference; }
+[data-zf][data-zf-wordstyle="invert"] .zfa-word--front {
+  color: #fff;
+  -webkit-text-stroke-width: 0;
+}
+
+/* Echo: the word filled behind the shoe, with outlined repeats stacked above
+   and below it, fading away from it. */
+[data-zf][data-zf-wordstyle="echo"] .zfa-word-pos { --zfa-ws: 0.7; }
+@media (max-width: 767px) {
+  [data-zf][data-zf-wordstyle="echo"] .zfa-word-pos { --zfa-ws: 0.9; }
+}
+[data-zf][data-zf-wordstyle="echo"] .zfa-echo {
+  display: block;
+  color: transparent;
+  -webkit-text-stroke: max(1px, calc(var(--u) * 1.5)) #fff;
+  translate: -50% calc(-50% + var(--r) * 0.84 * var(--fs) * var(--u));
+  opacity: 0.55;
+}
+/* The far rows only fit the phone stage: on desktop windows they'd pass
+   under the header and the copy row, so wide screens stack three. */
+[data-zf][data-zf-wordstyle="echo"] .zfa-echo--far { opacity: 0.22; }
+@media (min-width: 768px) {
+  [data-zf][data-zf-wordstyle="echo"] .zfa-echo--far { display: none; }
+}
+[data-zf][data-zf-wordstyle="echo"] .zfa-echo--up {
+  -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 95%);
+  mask-image: linear-gradient(to top, #000 10%, transparent 95%);
+}
+[data-zf][data-zf-wordstyle="echo"] .zfa-echo--down {
+  -webkit-mask-image: linear-gradient(to bottom, #000 10%, transparent 95%);
+  mask-image: linear-gradient(to bottom, #000 10%, transparent 95%);
+}
+
+/* Marquee: the word as a slow ticker behind the shoe, filled and outlined in
+   turn. The track (two identical halves of six) is what moves, never the
+   layers; it starts 1/4 of a loop in, which puts a filled word, not a gap,
+   on the centre (and holds it there when motion is reduced). */
+[data-zf][data-zf-wordstyle="marquee"] .zfa-word-pos { --zfa-ws: 0.9; }
+[data-zf][data-zf-wordstyle="marquee"] .zfa-marquee {
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+}
+.zfa-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: zfa-marquee 96s linear -24s infinite;
+}
+.zfa-tick {
+  padding-inline: 0.14em;
+  color: #fff;
+}
+.zfa-tick:nth-child(even) {
+  color: transparent;
+  -webkit-text-stroke: max(1px, calc(var(--u) * 2)) #fff;
+}
+@keyframes zfa-marquee {
+  from { transform: translateX(25%); }
+  to { transform: translateX(-25%); }
+}
+
+/* Vertical: the split word turned up one side of the stage like a spine,
+   smaller, between the arrow and the shoe. */
+[data-zf][data-zf-wordstyle="vertical"] .zfa-word-pos {
+  --zfa-ws: 0.56;
+  left: calc(50% - 330 * var(--u));
+  top: calc(50% - 30 * var(--u));
+  margin-left: 0;
+  rotate: -90deg;
+}
+@media (max-width: 767px) {
+  [data-zf][data-zf-wordstyle="vertical"] .zfa-word-pos {
+    --zfa-ws: 0.9;
+    left: calc(50% - 170 * var(--u));
+    top: calc(50% - 20 * var(--u));
+  }
+}
+
+/* Corner: a small masthead set under the header on the copy row's left edge
+   (centred under the dots on phones, where the copy row is centred too). */
+[data-zf][data-zf-wordstyle="corner"] .zfa-word-pos {
+  --zfa-ws: 0.5;
+  left: calc(50 * var(--u));
+  top: calc(var(--oz-bar-h) + var(--oz-nav-h) + 30 * var(--u));
+  margin-left: 0;
+}
+[data-zf][data-zf-wordstyle="corner"] .zfa-word { translate: 0 0; }
+@media (max-width: 767px) {
+  [data-zf][data-zf-wordstyle="corner"] .zfa-word-pos {
+    --zfa-ws: 0.56;
+    left: 50%;
+    top: calc(var(--oz-bar-h) + var(--oz-nav-h) + 52px);
+    margin-left: calc(var(--ls) / 2 * var(--u));
+  }
+  [data-zf][data-zf-wordstyle="corner"] .zfa-word { translate: -50% 0; }
+}
+
+/* Which of the two words each style draws. */
+[data-zf][data-zf-wordstyle="invert"] .zfa-word--back,
+[data-zf][data-zf-wordstyle="marquee"] .zfa-word--back,
+[data-zf][data-zf-wordstyle="ghost"] .zfa-word--front,
+[data-zf][data-zf-wordstyle="echo"] .zfa-word--front,
+[data-zf][data-zf-wordstyle="marquee"] .zfa-word--front,
+[data-zf][data-zf-wordstyle="corner"] .zfa-word--front {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zfa-marquee-track { animation-play-state: paused; }
+}
+
+/* ── copy row ─────────────────────────────────────────────────────────── */
+.zfa-copy {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden; /* the mask the row slides up through */
+  padding: 0 calc(50 * var(--u)) calc(56 * var(--u));
+  pointer-events: none;
+}
+.zfa-copy-in {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(40 * var(--u));
+}
+.zfa-eyebrow,
+.zfa-line {
+  margin: 0;
+  font-weight: 400;
+  font-size: max(13px, calc(17 * var(--u)));
+}
+.zfa-eyebrow {
+  line-height: 2.2;
+  font-weight: 700;
+  font-size: max(11px, calc(13 * var(--u)));
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.zfa-line {
+  line-height: 1.7;
+  color: rgb(255 255 255 / 0.7);
+  max-width: 34rem;
+  text-wrap: balance;
+}
+.zfa-cta {
+  pointer-events: auto;
+  flex: none;
+  display: inline-block;
+  color: #fff;
+  text-decoration: none;
+  text-transform: uppercase;
+  font-family: var(--oz-display);
+  font-weight: 800;
+  font-variation-settings: 'wdth' 70;
+  font-size: max(18px, calc(40 * var(--u)));
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  border-bottom: 1px solid rgb(255 255 255 / 0.35);
+  transition: border-color 0.3s ease;
+}
+.zfa-cta:hover,
+.zfa-cta:focus-visible {
+  border-bottom-color: rgb(255 255 255 / 0.75);
+}
+.zfa-cta:focus-visible,
+.zfa-nav:focus-visible,
+.zfa-dot:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+@media (max-width: 767px) {
+  .zfa-copy {
+    padding: 0 calc(24 * var(--u)) calc(44 * var(--u));
+  }
+  .zfa-copy-in {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: calc(14 * var(--u));
+  }
+  .zfa-eyebrow,
+  .zfa-line {
+    font-size: max(13px, calc(14 * var(--u)));
+  }
+  .zfa-eyebrow { line-height: 1.8; }
+  .zfa-line { line-height: 1.55; }
+  .zfa-cta { font-size: max(20px, calc(28 * var(--u))); line-height: 1.6; }
+}
+
+/* ── arrows (md+) and dots (phones) ───────────────────────────────────── */
+.zfa-nav {
+  --nav: max(150px, calc(300 * var(--u)));
+  position: absolute;
+  z-index: 6;
+  top: 50%;
+  width: var(--nav);
+  height: var(--nav);
+  margin-top: calc(var(--nav) / -2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.zfa-nav--prev { left: calc(70 * var(--u) - var(--nav) / 2); }
+.zfa-nav--next { right: calc(70 * var(--u) - var(--nav) / 2); }
+.zfa-nav::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 0.3);
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.4s ease;
+}
+.zfa-nav:hover::before,
+.zfa-nav:focus-visible::before {
+  transform: scale(1.4);
+  border-color: rgb(255 255 255 / 0.55);
+}
+.zfa-nav svg {
+  position: relative;
+  width: max(46px, calc(80 * var(--u)));
+  height: auto;
+  fill: currentColor;
+  transition: translate 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zfa-nav--prev svg { translate: calc(var(--u) * 14) 0; }
+.zfa-nav--next svg { translate: calc(var(--u) * -14) 0; scale: -1 1; }
+.zfa-nav--prev:hover svg { translate: calc(var(--u) * -4) 0; }
+.zfa-nav--next:hover svg { translate: calc(var(--u) * 4) 0; }
+@media (max-width: 767px) {
+  .zfa-nav { display: none; }
+}
+
+.zfa-dots {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  top: calc(var(--oz-bar-h) + var(--oz-nav-h) + 10px);
+  display: none;
+  justify-content: center;
+  gap: 10px;
+}
+@media (max-width: 767px) {
+  .zfa-dots { display: flex; }
+}
+.zfa-dot {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+}
+.zfa-dot::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 0.7);
+  transition: background-color 0.3s ease;
+}
+.zfa-dot[aria-current="true"]::after {
+  background: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zfa-float { animation: none; }
+}

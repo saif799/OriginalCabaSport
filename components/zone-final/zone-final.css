@@ -1,0 +1,1094 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Original Zone, final landing (/[lng]/zone-final).
+
+   The root carries both [data-oz] (so /home's tokens, fonts, Arabic swap,
+   buttons, header and motion from app/globals.css apply unchanged) and
+   [data-zf] (this page's layout). Every look the review switch offers is a
+   [data-zf-*] attribute on that root, turned into tokens here:
+
+     scheme   home | alt | tech      → the --oz-* palette + --zf-accent
+     shape    soft | boxy            → --zf-r-*
+     outline  none | hairline | ruled → --zf-ol-*, section rules
+     type     archivo | barlow       → --oz-display
+     density  compact | airy         → --zf-sec-y, grid gaps
+     tiles    photo | text           → which category list shows
+
+   Contrast is AA in every scheme: each text colour is noted with its ratio on
+   the ground it sits on. The accent is a fill (ink on it), never body text.
+   ═════════════════════════════════════════════════════════════════════════ */
+
+[data-zf] {
+  /* Accent: used sparingly — hero progress, the standards numbers, tile hover,
+     the footer wordmark. Home has none, so it falls back to ink / paper. */
+  --zf-accent: var(--oz-ink);
+  --zf-on-accent: var(--oz-on-ink);
+  --zf-hero-accent: var(--oz-paper);
+  --zf-foot-word: var(--oz-on-ink);
+
+  /* Shape */
+  --zf-r-btn: 999px;
+  --zf-r-img: 0.625rem;
+  --zf-r-chip: 999px;
+  --zf-r-tile: 0.875rem;
+
+  /* Outline */
+  --zf-ol-w: 0px;
+  --zf-ol-c: transparent;
+  --zf-rule: 0px solid transparent;
+
+  /* Density (compact = /zone-alt-c's rhythm) */
+  --zf-sec-y: 1.75rem;
+  --zf-h2-gap: 0.9rem;
+  --zf-gap-x: 0.75rem;
+  --zf-gap-y: 1.5rem;
+
+  --zf-pad: 1rem;
+  overflow-x: clip;
+}
+@media (min-width: 768px) {
+  [data-zf] {
+    --zf-pad: 2rem;
+    --zf-sec-y: 3.25rem;
+    --zf-h2-gap: 1.5rem;
+    --zf-gap-x: 1.25rem;
+    --zf-gap-y: 2.5rem;
+  }
+}
+
+/* ── Schemes ────────────────────────────────────────────────────────────── */
+
+/* Home: the /home tokens as globals.css defines them; only the sale red is
+   restated so the switch can return to it. */
+
+/* Zone-alt: newsprint paper, near-black ink, electric orange. */
+[data-zf][data-zf-scheme='alt'] {
+  --oz-bg: #ece8df;
+  --oz-paper: #f3f0e8;
+  --oz-ink: #0e0e0d;
+  --oz-ink-2: #22211f;
+  --oz-stone: #e2ddd1;
+  --oz-line: #c9c4b9;
+  --oz-mute: #5d5a54; /* 5.3:1 on --oz-bg */
+  --oz-sale: #a83000; /* 5.6:1 on --oz-bg; #ff4b12 itself is 2.7:1, fill only */
+  --oz-on-ink: #f3f0e8;
+  --oz-on-ink-mute: #a9a59b; /* 7.6:1 on ink */
+  --zf-accent: #ff4b12; /* ink on it: 6.9:1 */
+  --zf-on-accent: #0e0e0d;
+  --zf-hero-accent: #ff4b12;
+  --zf-foot-word: #ff4b12; /* 6.4:1 on ink */
+}
+
+/* Zone-03 orange: cool technical whites and charcoal; zone-03's lime swapped
+   for orange and kept to the same few places. */
+[data-zf][data-zf-scheme='tech'] {
+  --oz-bg: #ffffff;
+  --oz-paper: #ffffff;
+  --oz-ink: #0c0e10;
+  --oz-ink-2: #1c2024;
+  --oz-stone: #f1f3f4; /* fog: image plates */
+  --oz-line: #dde2e5; /* mist */
+  --oz-mute: #596167; /* 6.4:1 on white */
+  --oz-sale: #c2410c; /* 5.2:1 on white */
+  --oz-on-ink: #f1f3f4;
+  --oz-on-ink-mute: #9ba4aa; /* 7.3:1 on ink */
+  --zf-accent: #ff5a1f; /* ink on it: 6.2:1 */
+  --zf-on-accent: #0c0e10;
+  --zf-hero-accent: #ff5a1f;
+  --zf-foot-word: #ff5a1f; /* 6.2:1 on ink */
+}
+
+/* ── Shape ──────────────────────────────────────────────────────────────── */
+
+[data-zf][data-zf-shape='boxy'] {
+  --zf-r-btn: 0;
+  --zf-r-img: 0;
+  --zf-r-chip: 0;
+  --zf-r-tile: 0;
+}
+
+/* ── Outline ────────────────────────────────────────────────────────────── */
+
+[data-zf][data-zf-outline='hairline'] {
+  --zf-ol-w: 1px;
+  --zf-ol-c: var(--oz-line);
+}
+[data-zf][data-zf-outline='ruled'] {
+  --zf-ol-w: 1.5px;
+  --zf-ol-c: var(--oz-ink);
+  --zf-rule: 1.5px solid var(--oz-ink);
+}
+
+/* ── Display type ───────────────────────────────────────────────────────── */
+
+/* Faces are declared in components/zone-final/fonts.ts (Anton comes from the
+   root layout). --oz-head follows --oz-display; Arabic headings take the
+   Arabic type row instead. Every display stack falls back to --zf-arx (the
+   picked Arabic face, set on /ar only) before the generic family, so Arabic
+   words in display text (the photo hero's slide names) draw in it too. */
+[data-zf] {
+  --oz-display: var(--font-archivo), var(--zf-arx, 'Arial Narrow'), sans-serif;
+}
+[data-zf][data-zf-type='barlow'] {
+  --oz-display: var(--font-zf-barlow), var(--zf-arx, 'Arial Narrow'), sans-serif;
+}
+[data-zf][data-zf-type='anton'] {
+  --oz-display: var(--font-anton), var(--zf-arx, 'Arial Narrow'), sans-serif;
+}
+[data-zf][data-zf-type='bebas'] {
+  --oz-display: var(--font-zf-bebas), var(--zf-arx, 'Arial Narrow'), sans-serif;
+}
+[data-zf][data-zf-type='oswald'] {
+  --oz-display: var(--font-zf-oswald), var(--zf-arx, 'Arial Narrow'), sans-serif;
+}
+[data-zf][data-zf-type='bigshoulders'] {
+  --oz-display: var(--font-zf-bigshoulders), var(--zf-arx, 'Arial Narrow'), sans-serif;
+}
+[data-zf][data-zf-type='saira'] {
+  --oz-display: var(--font-zf-saira), var(--zf-arx, 'Arial Narrow'), sans-serif;
+}
+/* Anton and Bebas Neue have one weight (400) and are drawn heavy already:
+   never let the browser smear a fake bold over the 800 the display styles
+   ask for (inherited by everything on the page; the body faces have real
+   weights, so they lose nothing). */
+[data-zf][data-zf-type='anton'],
+[data-zf][data-zf-type='bebas'] {
+  font-synthesis-weight: none;
+}
+/* The other faces have no wdth axis and are narrow already; they want a touch
+   of tracking where Archivo is squeezed, and Bebas sits a little short. */
+[data-zf]:not([data-zf-type='archivo']) .oz-display {
+  letter-spacing: 0;
+  line-height: 0.88;
+}
+html:not([lang|='ar']) [data-zf]:not([data-zf-type='archivo']) .oz-heading,
+[data-zf]:not([data-zf-type='archivo']) .zf-card-name {
+  letter-spacing: 0.005em;
+}
+[data-zf][data-zf-type='bebas'] .zf-card-name,
+[data-zf][data-zf-type='saira'] .zf-card-name {
+  letter-spacing: 0.02em;
+}
+
+/* ── Arabic type ────────────────────────────────────────────────────────────
+   /ar only. Beats globals.css's html[lang|='ar'] [data-oz] (Plex) on
+   specificity, and the Body type row (which is Latin-only) the same way. Latin
+   inside Arabic copy stays on Plex's Latin cut. */
+html[lang|='ar'] [data-oz][data-zf] {
+  --zf-arx: var(--font-plex-arabic);
+  --oz-head: var(--zf-arx), var(--font-plex-arabic-latin), sans-serif;
+  --oz-ui: var(--zf-arx), var(--font-plex-arabic-latin), system-ui, sans-serif;
+}
+html[lang|='ar'] [data-oz][data-zf][data-zf-arfont='cairo'] { --zf-arx: var(--font-zf-cairo); }
+html[lang|='ar'] [data-oz][data-zf][data-zf-arfont='tajawal'] { --zf-arx: var(--font-zf-tajawal); }
+html[lang|='ar'] [data-oz][data-zf][data-zf-arfont='almarai'] { --zf-arx: var(--font-zf-almarai); }
+html[lang|='ar'] [data-oz][data-zf][data-zf-arfont='kufi'] { --zf-arx: var(--font-zf-kufi); }
+html[lang|='ar'] [data-oz][data-zf][data-zf-arfont='readex'] { --zf-arx: var(--font-zf-readex); }
+html[lang|='ar'] [data-oz][data-zf][data-zf-arfont='changa'] { --zf-arx: var(--font-zf-changa); }
+html[lang|='ar'] [data-oz][data-zf][data-zf-arfont='messiri'] { --zf-arx: var(--font-zf-messiri); }
+html[lang|='ar'] [data-oz][data-zf][data-zf-arfont='alexandria'] { --zf-arx: var(--font-zf-alexandria); }
+
+/* ── Body type ──────────────────────────────────────────────────────────── */
+/* Latin only: under html[lang|='ar'] globals.css sets --oz-ui to Plex Arabic
+   with higher specificity, so /ar is unchanged whatever is picked. */
+[data-zf][data-zf-ui='inter'] {
+  --oz-ui: var(--font-zf-inter), system-ui, sans-serif;
+}
+[data-zf][data-zf-ui='dmsans'] {
+  --oz-ui: var(--font-zf-dmsans), system-ui, sans-serif;
+}
+[data-zf][data-zf-ui='barlow'] {
+  --oz-ui: var(--font-zf-barlow-body), system-ui, sans-serif;
+}
+
+/* ── Case ───────────────────────────────────────────────────────────────────
+   Headings and titles are set as written (sentence case), not forced to caps
+   as /home's tokens do; small labels and buttons keep their caps. Lowercase
+   brings descenders, so the reveal masks get room below the baseline. */
+[data-zf] .oz-display,
+[data-zf] .oz-heading {
+  text-transform: none;
+}
+[data-zf] .oz-mask {
+  padding-block: 0.06em 0.2em;
+  margin-block: -0.06em -0.2em;
+}
+
+/* ── Card name size and weight ────────────────────────────────────────────
+   The product name on cards only. Large is the size it shipped at. Barlow is
+   loaded at 700/800 only, so Semibold draws as Bold there. */
+
+[data-zf] {
+  --zf-ts: 0.9;
+  --zf-dw: 800;
+}
+[data-zf][data-zf-size='s'] {
+  --zf-ts: 0.8;
+}
+[data-zf][data-zf-size='l'] {
+  --zf-ts: 1;
+}
+[data-zf][data-zf-weight='700'] {
+  --zf-dw: 700;
+}
+[data-zf][data-zf-weight='600'] {
+  --zf-dw: 600;
+}
+
+/* ── Density ────────────────────────────────────────────────────────────── */
+
+[data-zf][data-zf-density='airy'] {
+  --zf-sec-y: 3.25rem;
+  --zf-h2-gap: 1.5rem;
+  --zf-gap-x: 1rem;
+  --zf-gap-y: 2.5rem;
+}
+@media (min-width: 768px) {
+  [data-zf][data-zf-density='airy'] {
+    --zf-sec-y: 6.5rem;
+    --zf-h2-gap: 2.5rem;
+    --zf-gap-x: 2rem;
+    --zf-gap-y: 4rem;
+  }
+}
+
+/* ── Shared ─────────────────────────────────────────────────────────────── */
+
+[data-zf] .oz-btn {
+  border-radius: var(--zf-r-btn);
+}
+[data-zf][data-zf-outline='ruled'] .oz-btn-ink {
+  border-width: 1.5px;
+}
+
+.zf-wrap {
+  max-width: 96rem;
+  margin-inline: auto;
+  padding-inline: var(--zf-pad);
+}
+.zf-sec {
+  padding-block: var(--zf-sec-y) 0;
+}
+/* Ruled: a rule between sections, inside the page gutter, splitting the gap. */
+[data-zf][data-zf-outline='ruled'] .zf-sec + .zf-sec {
+  padding-top: calc(var(--zf-sec-y) * 0.6);
+}
+[data-zf][data-zf-outline='ruled'] .zf-sec + .zf-sec > .zf-wrap {
+  border-top: var(--zf-rule);
+  padding-top: calc(var(--zf-sec-y) * 0.6);
+}
+
+.zf-h2 {
+  font-size: clamp(2rem, 8.5vw, 3.25rem);
+  margin-bottom: var(--zf-h2-gap);
+}
+.zf-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: var(--zf-h2-gap);
+}
+.zf-head .zf-h2 {
+  margin-bottom: 0;
+}
+.zf-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  flex-shrink: 0;
+}
+
+.zf-arrow {
+  flex: none;
+  transition: transform 0.5s var(--oz-ease);
+}
+html[dir='rtl'] .zf-arrow {
+  transform: scaleX(-1);
+}
+.group:hover .zf-arrow {
+  transform: translateX(3px);
+}
+html[dir='rtl'] .group:hover .zf-arrow {
+  transform: scaleX(-1) translateX(3px);
+}
+
+/* ── Hero ───────────────────────────────────────────────────────────────── */
+
+.zf-layer {
+  z-index: -30;
+}
+.zf-layer[data-state='active'] {
+  z-index: -29;
+}
+.zf-layer[data-state='idle'] {
+  opacity: 0;
+}
+.zf-layer[data-state='active']:not([data-first]) {
+  animation: zf-fade 0.9s var(--oz-ease) both;
+}
+.zf-layer[data-state='active'] .zf-photo {
+  animation: oz-settle 2.2s var(--oz-ease) both;
+}
+.zf-photo {
+  object-position: var(--zf-focus-tall);
+}
+@media (min-width: 768px) {
+  .zf-photo {
+    object-position: var(--zf-focus-wide);
+  }
+}
+@keyframes zf-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.zf-seg {
+  cursor: pointer;
+}
+.zf-seg-track {
+  background: rgb(251 250 248 / 0.32);
+  border-radius: var(--zf-r-chip);
+}
+.zf-seg:hover .zf-seg-track {
+  background: rgb(251 250 248 / 0.5);
+}
+.zf-seg-fill {
+  background: var(--zf-hero-accent);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+html[dir='rtl'] .zf-seg-fill {
+  transform-origin: right center;
+}
+.zf-seg-fill[data-state='run'] {
+  animation-name: zf-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+.zf-seg-fill[data-state='static'] {
+  transform: none;
+}
+@keyframes zf-progress {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* No display here: this file is unlayered, so it would beat Tailwind's
+   `hidden md:flex` on the arrows. The markup sets it. */
+.zf-ctl {
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  border: 1px solid rgb(251 250 248 / 0.55);
+  border-radius: var(--zf-r-btn);
+  color: var(--oz-paper);
+  transition:
+    background-color 0.3s var(--oz-ease),
+    color 0.3s var(--oz-ease);
+}
+.zf-ctl:hover {
+  background: var(--oz-paper);
+  color: var(--oz-ink);
+}
+/* The hero sits on a photograph whatever the scheme: its paper is always light. */
+.zf-hero {
+  --oz-paper: #fbfaf8;
+}
+.zf-hero .oz-btn-paper {
+  color: #121212;
+}
+
+/* ── Categories ─────────────────────────────────────────────────────────── */
+
+.zf-cats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--zf-gap-x);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 900px) {
+  .zf-cats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+[data-zf][data-zf-tiles='photo'] .zf-cats-text,
+[data-zf][data-zf-tiles='text'] .zf-cats-photo {
+  display: none;
+}
+
+.zf-cat {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--zf-r-tile);
+  border: var(--zf-ol-w) solid var(--zf-ol-c);
+  background: var(--oz-stone);
+}
+.zf-cat-img {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 5;
+}
+@media (min-width: 900px) {
+  .zf-cat-img {
+    aspect-ratio: 3 / 4;
+  }
+}
+.zf-cat-img img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.zf-cat-img::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.62), rgb(0 0 0 / 0) 55%);
+}
+.zf-cat-name {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 0.875rem;
+  color: #fbfaf8; /* on the shaded photo floor */
+  font-size: clamp(1.25rem, 5vw, 1.75rem);
+}
+
+.zf-tile {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 5.5rem;
+  padding: 0.875rem 1rem;
+  border: 1.5px solid var(--oz-ink);
+  border-radius: var(--zf-r-tile);
+  font-size: clamp(1.5rem, 6vw, 2.25rem);
+  transition:
+    background-color 0.25s var(--oz-ease),
+    color 0.25s var(--oz-ease);
+}
+[data-zf][data-zf-outline='hairline'] .zf-tile {
+  border-width: 1px;
+  border-color: var(--oz-line);
+}
+.zf-tile > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 900px) {
+  .zf-tile {
+    min-height: 8rem;
+    padding: 1.25rem;
+    font-size: clamp(1.375rem, 2.1vw, 2.125rem);
+  }
+}
+.zf-tile:hover,
+.zf-tile:focus-visible {
+  background: var(--zf-accent);
+  border-color: var(--zf-accent);
+  color: var(--zf-on-accent);
+}
+
+/* ── Product grid ───────────────────────────────────────────────────────── */
+
+.zf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--zf-gap-y) var(--zf-gap-x);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 900px) {
+  .zf-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.zf-card {
+  display: grid;
+  gap: 0.375rem;
+}
+/* Name and colour read as one block; the price sits a step below it. */
+.zf-card-title {
+  display: grid;
+  gap: 0.125rem;
+}
+.zf-card-img {
+  position: relative;
+  display: block;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  margin-bottom: 0.35rem;
+  background: var(--oz-stone);
+  border-radius: var(--zf-r-img);
+  border: var(--zf-ol-w) solid var(--zf-ol-c);
+}
+.zf-card-img img {
+  object-fit: cover;
+}
+.zf-card-alt {
+  display: none;
+  transition: opacity 0.35s var(--oz-ease);
+}
+@media (hover: hover) and (min-width: 900px) {
+  .zf-card-alt {
+    display: block;
+    opacity: 0;
+  }
+  .zf-card:hover .zf-card-alt,
+  .zf-card:focus-visible .zf-card-alt {
+    opacity: 1;
+  }
+}
+.zf-card-name {
+  font-family: var(--oz-display);
+  font-weight: var(--zf-dw);
+  font-variation-settings: 'wdth' 72;
+  font-size: calc(1.25rem * var(--zf-ts));
+  line-height: 1;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+@media (min-width: 900px) {
+  .zf-card-name {
+    font-size: calc(1.375rem * var(--zf-ts));
+  }
+}
+/* Colour name: rendered always, shown only on data-zf-colour='show'. */
+.zf-card-colour {
+  display: none;
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  color: var(--oz-mute);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-zf][data-zf-colour='show'] .zf-card-colour {
+  display: block;
+}
+.zf-card-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.zf-sale {
+  color: var(--oz-sale);
+}
+.zf-was {
+  color: var(--oz-mute);
+  font-weight: 500;
+  font-size: 0.8125rem;
+}
+.zf-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.15rem;
+}
+.zf-size {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.25rem;
+  padding: 0 0.3rem;
+  border: var(--zf-ol-w) solid var(--zf-ol-c);
+  border-radius: var(--zf-r-chip);
+  color: var(--oz-mute);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+/* No outline: the chips collapse into one muted line of sizes. */
+[data-zf][data-zf-outline='none'] .zf-size {
+  padding: 0;
+  min-height: 0;
+  margin-inline-end: 0.3rem;
+}
+[data-zf][data-zf-outline='ruled'] .zf-size {
+  border-width: 1px;
+  border-color: var(--oz-mute);
+}
+
+/* ── Standards ──────────────────────────────────────────────────────────── */
+
+.zf-std {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block: 1px solid var(--oz-line);
+}
+[data-zf][data-zf-outline='ruled'] .zf-std {
+  border-block: 1.5px solid var(--oz-ink);
+}
+.zf-std-item {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  padding: 0.875rem 0.75rem 0.875rem 0;
+}
+.zf-std-item:nth-child(even) {
+  padding-inline: 0.75rem 0;
+  border-inline-start: 1px solid var(--oz-line);
+}
+.zf-std-item:nth-child(n + 3) {
+  border-top: 1px solid var(--oz-line);
+}
+html[dir='rtl'] .zf-std-item {
+  padding: 0.875rem 0 0.875rem 0.75rem;
+}
+html[dir='rtl'] .zf-std-item:nth-child(even) {
+  padding-inline: 0.75rem 0;
+}
+@media (min-width: 900px) {
+  .zf-std {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .zf-std-item,
+  html[dir='rtl'] .zf-std-item {
+    padding: 1.1rem 1.25rem;
+  }
+  .zf-std-item:first-child {
+    padding-inline-start: 0;
+  }
+  .zf-std-item + .zf-std-item {
+    border-inline-start: 1px solid var(--oz-line);
+  }
+  .zf-std-item:nth-child(n + 3) {
+    border-top: 0;
+  }
+}
+.zf-std-n {
+  justify-self: start;
+  padding: 0.2rem 0.35rem;
+  margin-bottom: 0.25rem;
+  border-radius: var(--zf-r-chip);
+  background: var(--zf-accent);
+  color: var(--zf-on-accent);
+  font-size: 0.625rem;
+}
+.zf-std-title {
+  font-weight: 700;
+  font-size: 0.9375rem;
+  line-height: 1.25;
+}
+.zf-std-body {
+  color: var(--oz-mute);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+/* ── Footer (ZdFooter's shape) ──────────────────────────────────────────── */
+
+.zf-foot {
+  margin-top: var(--zf-sec-y);
+  padding-top: clamp(2.5rem, 6vw, 4.5rem);
+  overflow: hidden;
+  background: var(--oz-ink);
+  color: var(--oz-on-ink);
+}
+.zf-foot :focus-visible {
+  outline-color: var(--oz-on-ink);
+}
+.zf-foot-cols {
+  display: grid;
+  gap: 2rem 1.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-bottom: 2.5rem;
+}
+.zf-foot-cols > :last-child {
+  grid-column: 1 / -1;
+}
+@media (min-width: 900px) {
+  .zf-foot-cols {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .zf-foot-cols > :last-child {
+    grid-column: auto;
+  }
+}
+.zf-foot-h {
+  margin: 0 0 0.5rem;
+  color: var(--oz-on-ink-mute);
+}
+.zf-foot ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+.zf-foot li a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em; /* a flex box drops the space between its text and the number */
+  min-height: 2.75rem;
+}
+.zf-foot-cols p {
+  margin: 0;
+  max-width: 36ch;
+  color: var(--oz-on-ink-mute);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.zf-foot-big {
+  /* Sized to the full width, so the page ends on the whole name, not a crop. */
+  font-size: min(15.5vw, 16rem);
+  line-height: 0.78;
+  color: var(--zf-foot-word);
+  margin: 0 -0.02em -0.06em;
+  white-space: nowrap;
+  user-select: none;
+}
+.zf-foot-base {
+  margin: 0;
+  padding-block: 1rem 5rem; /* room under the review switch */
+  border-top: 1px solid rgb(244 243 240 / 0.2);
+  color: var(--oz-on-ink-mute);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+}
+
+/* ═══ Catalog (/products-final) ═════════════════════════════════════════ */
+
+/* The shared storefront filter (components/filterTool.tsx) draws with the
+   --sf-* tokens; inside this world they follow the look. */
+[data-zf] {
+  --sf-bg: var(--oz-bg);
+  --sf-surface: var(--oz-stone);
+  --sf-text: var(--oz-ink);
+  --sf-ink: var(--oz-ink);
+  --sf-ink-fg: var(--oz-on-ink);
+  --sf-muted: var(--oz-mute);
+  --sf-placeholder: var(--oz-mute);
+  --sf-line: var(--oz-line);
+  --sf-hover: var(--oz-stone);
+  --sf-accent: var(--oz-ink);
+  --sf-accent-fg: var(--oz-on-ink);
+  --sf-radius: min(var(--zf-r-btn), 0.5rem);
+  --sf-radius-sm: min(var(--zf-r-chip), 0.375rem);
+  --sf-font: var(--oz-ui);
+  --sf-font-display: var(--oz-ui);
+  --sf-font-body: var(--oz-ui);
+}
+[data-zf][data-zf-outline='ruled'] .sf-chip {
+  border-color: var(--oz-ink);
+}
+
+.zf-cat-page {
+  padding-top: calc(var(--oz-bar-h) + var(--oz-nav-h) + var(--zf-sec-y) * 0.6);
+  padding-bottom: var(--zf-sec-y);
+}
+.zf-cat-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: calc(var(--zf-h2-gap) * 0.75);
+}
+.zf-h1 {
+  font-size: clamp(2.5rem, 11vw, 4.5rem);
+}
+.zf-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+/* Chips: kind tabs, quick sizes, the filters button. */
+.zf-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  min-width: 2.5rem;
+  padding: 0 0.875rem;
+  flex-shrink: 0;
+  border: 1px solid var(--oz-line);
+  border-radius: var(--zf-r-chip);
+  background: transparent;
+  color: var(--oz-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color 0.2s var(--oz-ease),
+    color 0.2s var(--oz-ease),
+    border-color 0.2s var(--oz-ease);
+}
+[data-zf][data-zf-outline='ruled'] .zf-chip {
+  border-width: 1.5px;
+  border-color: var(--oz-ink);
+}
+@media (hover: hover) {
+  .zf-chip:hover {
+    border-color: var(--oz-ink);
+  }
+}
+.zf-chip[aria-pressed='true'],
+.zf-chip[aria-current='page'] {
+  background: var(--oz-ink);
+  border-color: var(--oz-ink);
+  color: var(--oz-on-ink);
+}
+.zf-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: var(--zf-r-chip);
+  background: var(--zf-accent);
+  color: var(--zf-on-accent);
+  font-size: 0.6875rem;
+}
+
+.zf-shop {
+  display: block;
+}
+.zf-rail {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .zf-shop {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: 2.5rem;
+    align-items: start;
+  }
+  .zf-rail {
+    display: block;
+    position: sticky;
+    top: calc(var(--oz-nav-h) + 1rem);
+    max-height: calc(100svh - var(--oz-nav-h) - 2rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-inline-end: 0.25rem;
+  }
+  .zf-filter-btn {
+    display: none;
+  }
+}
+
+/* Toolbar: sticks under the nav (the bar has slid away by then). */
+.zf-toolbar {
+  position: sticky;
+  top: var(--oz-nav-h);
+  z-index: 20;
+  display: grid;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+  background: var(--oz-bg);
+  border-bottom: 1px solid var(--oz-line);
+}
+[data-zf][data-zf-outline='ruled'] .zf-toolbar {
+  border-bottom: 1.5px solid var(--oz-ink);
+}
+@media (min-width: 768px) {
+  .zf-toolbar {
+    grid-template-columns: minmax(0, 24rem) 1fr;
+    align-items: center;
+    gap: 1.5rem;
+  }
+}
+.zf-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.zf-count {
+  color: var(--oz-mute);
+}
+.zf-search {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  padding-inline: 0.875rem;
+  border: 1px solid var(--oz-line);
+  border-radius: var(--zf-r-btn);
+  color: var(--oz-mute);
+  cursor: text;
+}
+.zf-search:focus-within {
+  border-color: var(--oz-ink);
+}
+[data-zf][data-zf-outline='ruled'] .zf-search {
+  border: 1.5px solid var(--oz-ink);
+}
+.zf-search input {
+  flex: 1;
+  min-width: 0;
+  height: 2.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--oz-ink);
+  font-size: 1rem; /* 16px: no zoom-on-focus on iOS */
+  outline: none;
+}
+.zf-search input::placeholder {
+  color: var(--oz-mute);
+}
+.zf-search button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  color: var(--oz-ink);
+}
+.zf-select select {
+  appearance: none;
+  min-height: 2.5rem;
+  padding: 0 2rem 0 0.875rem;
+  border: 1px solid var(--oz-line);
+  border-radius: var(--zf-r-chip);
+  background: transparent
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 0.75rem center;
+  color: var(--oz-ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+html[dir='rtl'] .zf-select select {
+  padding: 0 0.875rem 0 2rem;
+  background-position: left 0.75rem center;
+}
+[data-zf][data-zf-outline='ruled'] .zf-select select {
+  border: 1.5px solid var(--oz-ink);
+}
+.zf-select option {
+  background: var(--oz-paper);
+  color: var(--oz-ink);
+}
+
+/* Quick sizes: one scrolling row; phones only (the rail has them on desktop). */
+.zf-qs {
+  display: flex;
+  gap: 0.375rem;
+  margin-inline: calc(-1 * var(--zf-pad));
+  padding: 0.75rem var(--zf-pad);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.zf-qs::-webkit-scrollbar {
+  display: none;
+}
+.zf-qs .zf-chip {
+  min-height: 2.25rem;
+  padding: 0 0.625rem;
+}
+.zf-qs [data-sep] {
+  margin-left: 0.75rem;
+}
+@media (min-width: 1024px) {
+  .zf-qs {
+    display: none;
+  }
+}
+
+.zf-other {
+  margin: 0;
+  padding: 0.5rem 0 0;
+  list-style: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.zf-empty {
+  padding-block: 4rem;
+  color: var(--oz-mute);
+  text-align: center;
+}
+.zf-grid-cat {
+  padding-top: 1rem;
+}
+@media (min-width: 900px) {
+  .zf-grid-cat {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1280px) {
+  .zf-grid-cat {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.zf-size[data-on] {
+  color: var(--oz-ink);
+  font-weight: 700;
+}
+[data-zf]:not([data-zf-outline='none']) .zf-size[data-on] {
+  border-color: var(--oz-ink);
+}
+
+/* Phone filter sheet: a native modal pinned to the bottom. */
+.zf-sheet {
+  width: 100%;
+  max-width: 32rem;
+  max-height: 88svh;
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--zf-r-tile) var(--zf-r-tile) 0 0;
+  background: var(--oz-bg);
+  color: var(--oz-ink);
+}
+.zf-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.zf-sheet:focus {
+  outline: none;
+}
+.zf-sheet::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+.zf-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1rem 0.75rem;
+  border-bottom: 1px solid var(--oz-line);
+}
+.zf-sheet-x {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-inline-end: -0.5rem;
+}
+.zf-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 1rem 0.5rem;
+}
+.zf-sheet-foot {
+  padding: 0.75rem 1rem max(1rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--oz-line);
+}

@@ -578,3 +578,302 @@ html[lang|='ar'] .sf-portal {
 
 /* Chip / float recipes are also used inside portals (the mobile filter
  * drawer), so they must not be scoped to the storefront subtree either. */
+
+/* ── Original Zone (/[lng]/home) ───────────────────────────────────────────
+ * A route-scoped world of its own: bone ground, ink, stone plates, hairlines,
+ * no accent colour (brick only marks a struck-through sale price). Nothing
+ * here leaks into the rest of the storefront — every rule hangs off
+ * [data-oz], which only components/zone/ sets. Archivo's --font-archivo is
+ * declared by the /home page itself, so no other route downloads it.
+ * Direction lives in .impeccable/surfaces/app-storefront-lng-home.md. */
+[data-oz] {
+  --oz-bg: #f4f3f0;
+  --oz-paper: #fbfaf8;
+  --oz-ink: #121212;
+  --oz-ink-2: #2b2a27;
+  --oz-stone: #e7e5e1;
+  --oz-line: #d9d7d2;
+  --oz-mute: #66645f; /* 5.4:1 on --oz-bg */
+  --oz-sale: #a4291f; /* 6.8:1 on --oz-bg */
+  --oz-on-ink: #f4f3f0;
+  --oz-on-ink-mute: #a9a7a1; /* 7.8:1 on --oz-ink */
+  --oz-display: var(--font-archivo), 'Arial Narrow', sans-serif;
+  --oz-head: var(--oz-display);
+  --oz-ui: var(--font-archivo), system-ui, sans-serif;
+  --oz-bar-h: 2.25rem;
+  --oz-nav-h: 4rem;
+  --oz-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  background-color: var(--oz-bg);
+  color: var(--oz-ink);
+  font-family: var(--oz-ui);
+  font-variation-settings: 'wdth' 100;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+/* Arabic copy needs a face that draws it; the English display wordmarks
+ * (.oz-display) stay on Archivo in both locales. */
+html[lang|='ar'] [data-oz] {
+  --oz-head: var(--font-plex-arabic), var(--font-plex-arabic-latin), sans-serif;
+  --oz-ui: var(--font-plex-arabic), var(--font-plex-arabic-latin), system-ui, sans-serif;
+}
+[data-oz] ::selection {
+  background-color: var(--oz-ink);
+  color: var(--oz-on-ink);
+}
+[data-oz] :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+/* The header search field draws its own clear button (the panel's close);
+ * the browser's blue glyph belongs to no palette. */
+[data-oz] input[type='search']::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+[data-oz] input[type='search']:focus-visible {
+  outline: none;
+}
+
+.oz-display {
+  font-family: var(--oz-display);
+  font-weight: 800;
+  font-variation-settings: 'wdth' 70;
+  text-transform: uppercase;
+  letter-spacing: -0.015em;
+  line-height: 0.9;
+}
+.oz-heading {
+  font-family: var(--oz-head);
+  font-weight: 800;
+  font-variation-settings: 'wdth' 75;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  line-height: 0.95;
+}
+html[lang|='ar'] .oz-heading {
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.25;
+}
+.oz-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+html[lang|='ar'] .oz-label {
+  letter-spacing: 0;
+  font-size: 0.8125rem;
+}
+
+/* Buttons: square, hairline-bordered, uppercase. */
+.oz-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0 1.5rem;
+  border: 1px solid transparent;
+  border-radius: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color 0.3s var(--oz-ease),
+    color 0.3s var(--oz-ease),
+    border-color 0.3s var(--oz-ease);
+}
+html[lang|='ar'] .oz-btn {
+  letter-spacing: 0;
+  font-size: 0.875rem;
+}
+.oz-btn svg {
+  transition: transform 0.4s var(--oz-ease);
+}
+.oz-btn:hover svg {
+  transform: translateX(3px);
+}
+html[dir='rtl'] .oz-btn svg {
+  transform: scaleX(-1);
+}
+html[dir='rtl'] .oz-btn:hover svg {
+  transform: scaleX(-1) translateX(3px);
+}
+.oz-btn-paper {
+  background-color: var(--oz-paper);
+  border-color: var(--oz-paper);
+  color: var(--oz-ink);
+}
+.oz-btn-paper:hover {
+  background-color: transparent;
+  color: var(--oz-paper);
+}
+.oz-btn-ghost {
+  border-color: rgb(251 250 248 / 0.7);
+  color: var(--oz-paper);
+}
+.oz-btn-ghost:hover {
+  background-color: var(--oz-paper);
+  border-color: var(--oz-paper);
+  color: var(--oz-ink);
+}
+.oz-btn-ink {
+  background-color: var(--oz-ink);
+  border-color: var(--oz-ink);
+  color: var(--oz-on-ink);
+}
+.oz-btn-ink:hover {
+  background-color: transparent;
+  color: var(--oz-ink);
+}
+
+/* Text links with an underline that draws in. */
+.oz-link {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0% 1px;
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  padding-bottom: 2px;
+  transition: background-size 0.4s var(--oz-ease);
+}
+html[dir='rtl'] .oz-link {
+  background-position: 100% 100%;
+}
+.oz-link:hover,
+.oz-link[aria-current='page'] {
+  background-size: 100% 1px;
+}
+
+/* Header: floats transparent over the hero, turns solid once it has left it. */
+[data-oz-header] {
+  --oz-fg: var(--oz-paper);
+  --sf-text: var(--oz-paper);
+  --sf-muted: rgb(251 250 248 / 0.72);
+  --sf-line: rgb(251 250 248 / 0.4);
+  color: var(--oz-fg);
+  transition:
+    background-color 0.35s var(--oz-ease),
+    color 0.35s var(--oz-ease),
+    border-color 0.35s var(--oz-ease);
+}
+[data-oz-header][data-solid='true'] {
+  --oz-fg: var(--oz-ink);
+  --sf-text: var(--oz-ink);
+  --sf-muted: var(--oz-mute);
+  --sf-line: var(--oz-line);
+  background-color: var(--oz-paper);
+  border-color: var(--oz-line);
+}
+
+/* The one authored entrance: the photo settles, the headline rises out of
+ * its line masks, then the support line and actions arrive. */
+@keyframes oz-settle {
+  from {
+    transform: scale(1.07);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes oz-rise {
+  from {
+    transform: translateY(108%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes oz-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.oz-settle {
+  animation: oz-settle 2.2s var(--oz-ease) both;
+}
+.oz-mask {
+  display: block;
+  overflow: hidden;
+  padding-block: 0.06em 0.02em;
+  margin-block: -0.06em -0.02em;
+}
+.oz-mask > span {
+  display: block;
+  animation: oz-rise 1.15s var(--oz-ease) both;
+  animation-delay: calc(var(--i, 0) * 110ms + 200ms);
+}
+.oz-arrive {
+  animation: oz-arrive 0.9s var(--oz-ease) both;
+  animation-delay: var(--d, 650ms);
+}
+
+/* Campaign photo drifts against the scroll where the browser can tie an
+ * animation to it; elsewhere it simply sits still. */
+@keyframes oz-drift {
+  from {
+    transform: translate3d(0, -3%, 0) scale(1.08);
+  }
+  to {
+    transform: translate3d(0, 3%, 0) scale(1.08);
+  }
+}
+@supports (animation-timeline: view()) {
+  .oz-drift {
+    animation: oz-drift linear both;
+    animation-timeline: view();
+    animation-range: cover;
+  }
+}
+
+/* Image zoom for category tiles and product cards. */
+.oz-zoom {
+  transition: transform 1s var(--oz-ease);
+}
+@media (hover: hover) {
+  .group:hover .oz-zoom {
+    transform: scale(1.04);
+  }
+  .group:hover .oz-swap {
+    opacity: 1;
+  }
+}
+.oz-swap {
+  opacity: 0;
+  transition: opacity 0.5s var(--oz-ease);
+}
+
+/* Horizontal rails: momentum scroll, snap, no visible bar. */
+.oz-rail {
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+  /* Snap honours this, not the list's padding: without it the first tile
+   * lands flush on the screen edge instead of the 16px gutter. */
+  scroll-padding: 0 1rem;
+  -webkit-overflow-scrolling: touch;
+}
+.oz-rail::-webkit-scrollbar {
+  display: none;
+}
+.oz-rail > * {
+  scroll-snap-align: start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-oz] *,
+  [data-oz] *::before,
+  [data-oz] *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}

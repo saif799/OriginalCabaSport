@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { I18nProvider } from "next-i18next/client";
 import StoreNav from "@/components/storefront/StoreNav";
 import StoreFooter from "@/components/storefront/StoreFooter";
+import StoreChrome, { StoreMain } from "@/components/storefront/StoreChrome";
 import JsonLd from "@/components/storefront/JsonLd";
 import MetaPixel from "@/components/storefront/MetaPixel";
 import GoogleAnalytics from "@/components/storefront/GoogleAnalytics";
@@ -72,10 +73,15 @@ export default async function StorefrontLayout({
         />
         {pixelId && <MetaPixel pixelId={pixelId} />}
         {gaId && <GoogleAnalytics gaId={gaId} />}
-        <StoreNav />
+        {/* /home draws its own header and footer; StoreChrome steps aside there. */}
+        <StoreChrome>
+          <StoreNav />
+        </StoreChrome>
         {/* Offsets the fixed 64px nav. */}
-        <main className="flex-1 pt-(--sf-nav-h)">{children}</main>
-        <StoreFooter lng={lng} />
+        <StoreMain>{children}</StoreMain>
+        <StoreChrome>
+          <StoreFooter lng={lng} />
+        </StoreChrome>
       </div>
     </I18nProvider>
   );

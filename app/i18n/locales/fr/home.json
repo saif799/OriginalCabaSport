@@ -4,7 +4,17 @@
   "ogTitle": "{{brand}} — Chaussures de basketball 100% authentiques en Algérie",
   "hero": {
     "title": "Chaussures de basketball authentiques en Algérie",
-    "cta": "Voir les chaussures"
+    "cta": "Voir les chaussures",
+    "eyebrow": "100% authentique",
+    "more": "Voir plus",
+    "prev": "Diapositive précédente",
+    "next": "Diapositive suivante",
+    "region": "À la une",
+    "slides": {
+      "basketball": "Les paires des parquets, vérifiées une à une.",
+      "sneakers": "Le quotidien, en version authentique.",
+      "clothes": "Hoodies, maillots et plus — même exigence."
+    }
   },
   "authenticity": {
     "title": "Authenticité garantie, livraison en 24-48h",
@@ -12,5 +22,154 @@
   },
   "collections": {
     "heading": "Nos collections"
+  },
+  "zone": {
+    "metaTitle": "Original Zone — Sportswear authentique en Algérie",
+    "metaDescription": "Sportswear et chaussures 100% authentiques : Nike, Jordan, Adidas, Under Armour, Anta. Livraison 24-48h dans les 58 wilayas, paiement à la livraison.",
+    "announce": {
+      "delivery": "Livraison 24-48h dans les 58 wilayas",
+      "cod": "Paiement à la livraison",
+      "authentic": "100% authentique, vérifié avant expédition"
+    },
+    "nav": {
+      "label": "Navigation principale",
+      "home": "Original Zone — accueil",
+      "newArrivals": "Nouveautés",
+      "shoes": "Chaussures",
+      "clothes": "Vêtements",
+      "accessories": "Accessoires",
+      "brands": "Marques",
+      "search": "Rechercher",
+      "searchPlaceholder": "Rechercher un modèle, une couleur…",
+      "menu": "Ouvrir le menu",
+      "close": "Fermer le menu"
+    },
+    "hero": {
+      "support": "Marques authentiques. Style original. Pour tous les jours.",
+      "ctaPrimary": "Voir les nouveautés",
+      "ctaSecondary": "Explorer la collection"
+    },
+    "categories": {
+      "heading": "Par catégorie",
+      "sweatpants": "Joggings & pantalons",
+      "hoodies": "Hoodies & sweats",
+      "tshirts": "T-shirts",
+      "essentials": "Essentiels",
+      "shop": "Voir"
+    },
+    "featured": {
+      "heading": "Nouveautés",
+      "viewAll": "Tout voir",
+      "colours_one": "{{count}} couleur",
+      "colours_other": "{{count}} couleurs",
+      "was": "Au lieu de"
+    },
+    "brands": {
+      "heading": "Les marques",
+      "body": "Uniquement des produits originaux, des marques que vous connaissez."
+    },
+    "campaign": {
+      "body": "Les essentiels sportswear des marques que vous connaissez et en qui vous avez confiance.",
+      "cta": "Voir la collection"
+    },
+    "why": {
+      "heading": "Pourquoi Original Zone",
+      "authentic": {
+        "title": "100% authentique",
+        "body": "Chaque pièce est vérifiée avant expédition, sans exception."
+      },
+      "brands": {
+        "title": "Des marques choisies",
+        "body": "Nike, Jordan, Adidas, Under Armour, Anta : une sélection, pas un fourre-tout."
+      },
+      "delivery": {
+        "title": "Livraison partout en Algérie",
+        "body": "En 24 à 48h dans les 58 wilayas, paiement à la livraison."
+      },
+      "service": {
+        "title": "Une vraie boutique",
+        "body": "Une question, une taille à échanger ? On vous répond sur WhatsApp."
+      }
+    },
+    "footer": {
+      "blurb": "Sportswear et chaussures 100% authentiques en Algérie. Les marques que vous connaissez, livrées dans les 58 wilayas.",
+      "shop": "Boutique",
+      "help": "Aide",
+      "faq": "Questions fréquentes",
+      "contact": "Nous contacter",
+      "whatsapp": "WhatsApp",
+      "instagram": "Instagram",
+      "delivery": "Livraison & échanges",
+      "deliveryBody": "Livraison en 24 à 48h dans les 58 wilayas, paiement à la livraison. La taille ne va pas ? Écrivez-nous sur WhatsApp dès réception : on organise l'échange.",
+      "drops": {
+        "title": "Les nouveautés en premier",
+        "body": "Recevez les nouveaux arrivages directement sur WhatsApp.",
+        "cta": "Rejoindre sur WhatsApp",
+        "message": "Bonjour, je veux recevoir les nouveaux arrivages Original Zone."
+      },
+      "rights": "Tous droits réservés."
+    }
+  },
+  "zoneFinal": {
+    "metaTitle": "Original Zone — Chaussures et sportswear authentiques",
+    "carousel": {
+      "label": "À la une",
+      "slide": "{{n}} sur {{total}}",
+      "prev": "Diapositive précédente",
+      "next": "Diapositive suivante",
+      "goTo": "Aller à la diapositive {{n}}",
+      "pause": "Mettre en pause",
+      "play": "Reprendre le défilement"
+    },
+    "slides": {
+      "basketball": {
+        "name": "Basketball",
+        "support": "Les modèles signature des terrains, authentiques et prêts à jouer.",
+        "cta": "Chaussures de basket"
+      },
+      "sneakers": {
+        "name": "Sneakers",
+        "support": "Des paires du quotidien, des marques que vous connaissez.",
+        "cta": "Voir les sneakers"
+      },
+      "clothes": {
+        "name": "Vêtements",
+        "support": "Joggings, hoodies et t-shirts pour tous les jours.",
+        "cta": "Voir les vêtements"
+      },
+      "accessories": {
+        "name": "Accessoires",
+        "support": "Sacs, chaussettes et casquettes pour compléter la tenue.",
+        "cta": "Voir les accessoires"
+      }
+    },
+    "categories": {
+      "heading": "Catégories",
+      "shop": "Voir"
+    },
+    "card": {
+      "sizes": "Tailles disponibles",
+      "oneSize": "Taille unique",
+      "more": "+{{count}}"
+    },
+    "standards": {
+      "heading": "Nos engagements",
+      "authentic": {
+        "title": "100% authentique",
+        "body": "Vérifié avant expédition."
+      },
+      "delivery": {
+        "title": "58 wilayas",
+        "body": "Livré en 24 à 48h."
+      },
+      "cod": {
+        "title": "Paiement à la livraison",
+        "body": "Vous payez à réception."
+      },
+      "swap": {
+        "title": "Échange de taille",
+        "body": "Sur simple message WhatsApp."
+      }
+    }
   }
 }
