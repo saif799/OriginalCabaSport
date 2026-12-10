@@ -1,4 +1,5 @@
 import { requireAdminPage } from "@/lib/auth/guard";
+import { canOpen, pagesForPath } from "@/lib/auth/pages";
 import { db } from "@/lib/db";
 import { arrivalItems, arrivals } from "@/lib/schema";
 import { desc, eq, sql } from "drizzle-orm";
@@ -6,7 +7,7 @@ import { ArrivalsList } from "./ArrivalsList";
 import AdminPage from "@/components/admin/AdminPage";
 
 export default async function ArrivalsPage() {
-  await requireAdminPage("arrivals");
+  const session = await requireAdminPage("arrivals");
   const rows = await db
     .select({
       id: arrivals.id,
@@ -27,7 +28,11 @@ export default async function ArrivalsPage() {
       title="Arrivages"
       description="Received shipments, and what each one brought in."
     >
-      <ArrivalsList arrivals={rows} />
+      {/* Shown only to people the Labels page will open for. */}
+      <ArrivalsList
+        arrivals={rows}
+        canPrintLabels={canOpen(session.access, pagesForPath("/admin/till/labels"))}
+      />
     </AdminPage>
   );
 }

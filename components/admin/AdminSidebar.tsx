@@ -16,6 +16,7 @@ import {
   Scale,
   Settings,
   ShoppingBag,
+  Tags,
   Truck,
   Users,
 } from "lucide-react";
@@ -40,7 +41,8 @@ import {
   type Access,
 } from "@/lib/auth/pages";
 
-type NavItem = { href: string; label: string; icon: typeof Home };
+/** `exact`: lit on its own path only, when a sub-route has an item of its own. */
+type NavItem = { href: string; label: string; icon: typeof Home; exact?: boolean };
 type NavGroup = { label: string; items: NavItem[] };
 
 /** Home sits on its own above the groups — it is the dashboard root, not a section. */
@@ -67,7 +69,9 @@ const navGroups: NavGroup[] = [
   {
     label: "Sales",
     items: [
-      { href: "/admin/till", label: "Till", icon: ScanBarcode },
+      { href: "/admin/till", label: "Till", icon: ScanBarcode, exact: true },
+      // Part of the Till: under its path, so the Till tick opens it (issue #48).
+      { href: "/admin/till/labels", label: "Labels", icon: Tags },
       { href: "/admin/orders", label: "Orders", icon: Layers },
       { href: "/admin/customers", label: "Customers", icon: Contact },
       { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
@@ -98,8 +102,8 @@ const navGroups: NavGroup[] = [
  * "Products" active — while /admin itself must match exactly or it would light
  * up on every page.
  */
-function isActive(pathname: string, href: string): boolean {
-  if (href === "/admin") return pathname === "/admin";
+function isActive(pathname: string, href: string, exact = false): boolean {
+  if (exact || href === "/admin") return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -160,12 +164,12 @@ export function AdminSidebar({ access }: { access: Access }) {
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {group.items.map(({ href, label, icon: Icon }) => (
+                {group.items.map(({ href, label, icon: Icon, exact }) => (
                   <SidebarMenuItem key={href}>
                     <SidebarMenuButton
                       asChild
                       tooltip={label}
-                      isActive={isActive(pathname, href)}
+                      isActive={isActive(pathname, href, exact)}
                     >
                       <Link href={href}>
                         <Icon />

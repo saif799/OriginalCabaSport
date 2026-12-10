@@ -4,8 +4,8 @@
  *
  * Pure — no database and no DOM — and drawn as vectors, with the bars sized and
  * placed in whole dots of a 203 dpi printer: they stay sharp when printed at
- * 100% scale. When Labels print, and from which screen, is not decided yet:
- * nothing calls this so far.
+ * 100% scale. The Labels page prints them through the browser's print dialog
+ * (`batch.ts`, issue #48).
  */
 import JsBarcode from "jsbarcode";
 import {

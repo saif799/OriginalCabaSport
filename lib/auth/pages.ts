@@ -116,6 +116,9 @@ const API_PAGES: Record<string, Partial<Record<string, PageKey[]>>> = {
   "/api/till/paused/*": { DELETE: ["till"] },
   "/api/till/paused/*/resume": { POST: ["till"] },
   "/api/till/products": { GET: ["till"] },
+  // The Labels page (`/admin/till/labels`) is under the Till's own path, so it
+  // comes with the Till tick and needs no page of its own (issue #48).
+  "/api/till/labels": { POST: ["till"] },
   "/api/till/sales": { POST: ["till"] },
   "/api/till/sales/today": { GET: ["till"] },
   "/api/till/sales/*/void": { POST: ["till"] },

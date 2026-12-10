@@ -130,6 +130,17 @@ describe("an Employee", () => {
     expect(await status("/api/order", "DELETE")).toBe(200);
   });
 
+  it("prints Labels with the Till", async () => {
+    await signInEmployee(["till"]);
+    expect(await status("/api/till/labels", "POST")).toBe(200);
+    expect(await pageGoesTo("till")).toBeNull();
+  });
+
+  it("is refused printing Labels without the Till", async () => {
+    await signInEmployee(["arrivals", "products"]);
+    expect(await status("/api/till/labels", "POST")).toBe(403);
+  });
+
   it("is refused Settings, Analytics and anything unmapped", async () => {
     await signInEmployee(["orders", "home", "products"]);
     expect(await pageGoesTo("owner")).toBe("/admin/not-allowed");

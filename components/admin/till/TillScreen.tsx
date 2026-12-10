@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarDays, HandCoins, Keyboard, Pause, PlusSquare } from "lucide-react";
+import { CalendarDays, HandCoins, Keyboard, Pause, PlusSquare, Tags } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
 import { CustomerPicker } from "@/components/customers/CustomerPicker";
@@ -294,6 +294,13 @@ export function TillScreen({
           <Button variant="outline" onClick={() => setTodayOpen(true)}>
             <CalendarDays className="size-4" />
             Today&apos;s sales <Count n={liveToday} />
+          </Button>
+          {/* A new tab, so an open Basket stays where it is (issue #48). */}
+          <Button variant="outline" asChild>
+            <a href="/admin/till/labels" target="_blank" rel="noopener">
+              <Tags className="size-4" />
+              Labels
+            </a>
           </Button>
           <div
             className="flex rounded-md border p-0.5 text-xs"

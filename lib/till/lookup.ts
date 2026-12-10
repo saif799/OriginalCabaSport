@@ -156,6 +156,41 @@ export async function findColourById(
   return colour ?? null;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** More colours than any one Model has; only there because the read takes a cap. */
+const MODEL_COLOURS_LIMIT = 500;
+
+/**
+ * Every colour of one Model, archived ones included, live ones first: the
+ * Labels page ticks a Model's colours from this.
+ */
+export async function coloursOfModel(
+  modelId: string,
+  exec: Executor = db,
+): Promise<TillColour[]> {
+  if (!UUID.test(modelId)) return [];
+  return loadColours(
+    exec as typeof db,
+    eq(shoes.modelId, modelId),
+    MODEL_COLOURS_LIMIT,
+  );
+}
+
+/** The colours among `ids` that exist, in the order asked. */
+export async function findColoursByIds(
+  ids: readonly string[],
+  exec: Executor = db,
+): Promise<TillColour[]> {
+  if (ids.length === 0) return [];
+  const found = await loadColours(
+    exec as typeof db,
+    inArray(shoes.id, [...ids]),
+    ids.length,
+  );
+  const byId = new Map(found.map((colour) => [colour.id, colour]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
+}
+
 /**
  * Colours whose Model name and colour name contain every word typed, live
  * ones before archived ones, capped at a short list.

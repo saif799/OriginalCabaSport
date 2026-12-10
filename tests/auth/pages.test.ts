@@ -60,6 +60,15 @@ describe("the Till", () => {
     expect(canOpen("all", pagesForPath("/admin/till"))).toBe(true);
   });
 
+  it("brings the Labels page with it, with no tick of its own", () => {
+    expect(pagesForPath("/admin/till/labels")).toEqual(["till"]);
+    expect(GRANTABLE_PAGES.map((page) => page.key)).not.toContain("labels");
+    expect(canOpen(OWNER_PIN_ACCESS, pagesForPath("/admin/till/labels"))).toBe(true);
+    expect(canOpen(OWNER_PIN_ACCESS, pagesForApi("/api/till/labels", "POST"))).toBe(true);
+    expect(canOpen(["arrivals"], pagesForApi("/api/till/labels", "POST"))).toBe(false);
+    expect(pagesForApi("/api/till/labels", "GET")).toEqual([]);
+  });
+
   it("is what a new Employee starts with", () => {
     expect(NEW_EMPLOYEE_ACCESS).toEqual(["till"]);
   });
@@ -74,6 +83,7 @@ describe("the Till", () => {
       ["/api/till/paused", "POST"],
       ["/api/till/paused/abc", "DELETE"],
       ["/api/till/paused/abc/resume", "POST"],
+      ["/api/till/labels", "POST"],
     ];
     for (const [path, method] of requests) {
       expect(pagesForApi(path, method), `${method} ${path}`).toEqual(["till"]);

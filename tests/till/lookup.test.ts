@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Executor } from "@/lib/db";
 import {
+  coloursOfModel,
   describeSizes,
   findByProductCode,
+  findColoursByIds,
   findColourById,
   searchTill,
 } from "@/lib/till/lookup";
@@ -167,5 +169,36 @@ describe("describeSizes", () => {
       },
     ]);
     expect(await describeSizes([], exec())).toEqual([]);
+  });
+});
+
+describe("coloursOfModel", () => {
+  it("lists every colour of the Model, archived ones too, and no other Model's", async () => {
+    const white = await seedPiece(db, { color: "White", productCode: 111111 });
+    const old = await seedPiece(db, { modelId: white.modelId, color: "Brown", archived: true });
+    await seedPiece(db, { modelName: "Samba", color: "Green" });
+
+    const found = await coloursOfModel(white.modelId, exec());
+    expect(found.map((c) => [c.color, c.archived])).toEqual([
+      ["White", false],
+      ["Brown", true],
+    ]);
+    expect(found[1].id).toBe(old.shoeId);
+    expect(Object.keys(found[0])).not.toContain("cost");
+  });
+
+  it("is empty for a Model with no colours, or no such Model", async () => {
+    expect(await coloursOfModel(crypto.randomUUID(), exec())).toEqual([]);
+    expect(await coloursOfModel("not-a-uuid", exec())).toEqual([]);
+  });
+});
+
+describe("findColoursByIds", () => {
+  it("opens each colour asked for, in the order asked, and skips unknown ids", async () => {
+    const a = await seedPiece(db, { color: "White" });
+    const b = await seedPiece(db, { modelId: a.modelId, color: "Black" });
+    const found = await findColoursByIds([b.shoeId, "nope", a.shoeId], exec());
+    expect(found.map((c) => c.id)).toEqual([b.shoeId, a.shoeId]);
+    expect(await findColoursByIds([], exec())).toEqual([]);
   });
 });

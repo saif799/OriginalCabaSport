@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Tags } from "lucide-react";
 
 import {
   Table,
@@ -13,6 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { historyHref } from "@/app/admin/(admin)/history/params";
 
 export type ArrivalSummary = {
@@ -47,7 +48,14 @@ function formatDateTime(value: string | Date) {
   });
 }
 
-export function ArrivalsList({ arrivals }: { arrivals: ArrivalSummary[] }) {
+export function ArrivalsList({
+  arrivals,
+  canPrintLabels,
+}: {
+  arrivals: ArrivalSummary[];
+  /** Holds the Till too, so the Labels page will open for them. */
+  canPrintLabels: boolean;
+}) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [details, setDetails] = useState<Record<string, ArrivalDetail>>({});
   const [loadingId, setLoadingId] = useState<string | null>(null);
@@ -139,7 +147,17 @@ export function ArrivalsList({ arrivals }: { arrivals: ArrivalSummary[] }) {
                           Loading…
                         </div>
                       ) : detail && detail.items.length > 0 ? (
-                        <div className="p-3">
+                        <div className="space-y-2 p-3">
+                          {canPrintLabels && (
+                            <div className="flex justify-end">
+                              <Button variant="outline" size="sm" asChild>
+                                <Link href={`/admin/till/labels?arrival=${a.id}`}>
+                                  <Tags className="size-4" />
+                                  Print labels
+                                </Link>
+                              </Button>
+                            </div>
+                          )}
                           <Table>
                             <TableHeader>
                               <TableRow>
