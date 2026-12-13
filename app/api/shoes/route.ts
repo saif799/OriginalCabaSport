@@ -28,6 +28,8 @@ export async function GET(request: Request) {
         id: shoes.id,
         color: shoes.color,
         archived: shoes.archived,
+        // Read-only, so the colour picker can be searched by the Label's number.
+        productCode: shoes.productCode,
         size: shoeInventory.size,
         quantity: shoeInventory.quantity,
       })
@@ -40,7 +42,13 @@ export async function GET(request: Request) {
     for (const row of rows) {
       let colour = colours.get(row.id);
       if (!colour) {
-        colour = { id: row.id, color: row.color, archived: row.archived, sizes: [] };
+        colour = {
+          id: row.id,
+          color: row.color,
+          archived: row.archived,
+          productCode: row.productCode,
+          sizes: [],
+        };
         colours.set(row.id, colour);
       }
       if (row.size != null) {

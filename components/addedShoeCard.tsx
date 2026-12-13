@@ -32,21 +32,29 @@ export default function AddedShoeCard({
   return (
     <div
       className={cn(
-        "flex w-full min-w-0 items-start gap-1 rounded-lg border bg-card text-card-foreground shadow-xs transition-colors",
+        "flex w-full min-w-0 items-start gap-1 rounded-md border bg-card text-card-foreground shadow-xs transition-colors",
+        isNew && !active && "border-amber-500",
         active && "border-primary ring-1 ring-primary/40",
       )}
     >
       <button
         type="button"
         onClick={onSelect}
-        aria-label={`Edit ${modelName} ${color}`}
+        aria-label={`Edit ${color}, ${modelName}`}
         aria-current={active ? "true" : undefined}
-        className="min-w-0 flex-1 rounded-lg p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="min-w-0 flex-1 rounded-md p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-semibold">{modelName}</span>
+          {/* The colour leads: within one arrivage it is what tells the
+              lines apart, and the Model often repeats. */}
+          <span className="truncate text-sm font-medium">{color}</span>
           {isNew && (
-            <Badge variant="secondary" className="shrink-0">
+            // Amber: saving creates this colour, so a typo here becomes a
+            // second Product beside the real one.
+            <Badge
+              variant="outline"
+              className="shrink-0 border-amber-500 text-amber-700"
+            >
               new colour
             </Badge>
           )}
@@ -54,7 +62,7 @@ export default function AddedShoeCard({
             {pieces} piece{pieces === 1 ? "" : "s"}
           </span>
         </div>
-        <p className="mt-0.5 truncate text-xs text-muted-foreground">{color}</p>
+        <p className="mt-0.5 truncate text-xs text-muted-foreground">{modelName}</p>
         <ul className="mt-2 flex flex-wrap gap-1.5">
           {sizes.map((s) => (
             <li

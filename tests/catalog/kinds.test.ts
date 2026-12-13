@@ -121,20 +121,20 @@ describe("sorting sizes", () => {
 });
 
 describe("gridSizes: the sizes the Add Stock grid offers for a Model", () => {
-  it("Shoe EU: the sizes the Model already has, else 36–45, plus staged and added ones", () => {
+  it("Shoe EU: the whole run 36–45 widened to the Model's sizes, plus staged and added ones", () => {
     expect(gridSizes("shoe-eu", { known: [], staged: [], extra: [] })).toEqual([
       "36", "37", "38", "39", "40", "41", "42", "43", "44", "45",
     ]);
     expect(gridSizes("shoe-eu", { known: ["44", "42"], staged: ["46"], extra: ["40.5"] })).toEqual([
-      "40.5", "42", "44", "46",
+      "36", "37", "38", "39", "40", "40.5", "41", "42", "43", "44", "45", "46",
     ]);
   });
 
   it("Shoe EU: never offers a size the Model has that is not on the scale", () => {
     // Range-written legacy rows, or zero rows left behind by a scale change.
-    expect(gridSizes("shoe-eu", { known: ["M", "42", "41/42"], staged: [], extra: [] })).toEqual([
-      "42",
-    ]);
+    const offered = gridSizes("shoe-eu", { known: ["M", "42", "41/42"], staged: [], extra: [] });
+    expect(offered).not.toContain("M");
+    expect(offered).not.toContain("41/42");
     expect(gridSizes("shoe-eu", { known: ["M"], staged: [], extra: [] })).toHaveLength(10);
   });
 

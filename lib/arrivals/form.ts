@@ -18,6 +18,8 @@ export type ModelColour = {
   id: string;
   color: string;
   archived: boolean;
+  /** Its six-digit Product Code (ADR-0016); null on a colour the backfill has not reached. */
+  productCode: number | null;
   /** Every size the colour has, with its Physical Quantity. */
   sizes: ArrivalSize[];
 };
@@ -34,6 +36,8 @@ export type CartLine = {
   modelName: string;
   color: string;
   shoeId?: string;
+  /** The existing colour was archived when staged: saving brings it back. */
+  archived?: boolean;
   sizes: ArrivalSize[];
 };
 
@@ -41,6 +45,8 @@ export type ArrivageDraft = {
   cart: CartLine[];
   reference: string;
   note: string;
+  /** When the draft was last written (ms epoch); null on a draft from before it was kept. */
+  savedAt: number | null;
 };
 
 /** A Shoe EU model with no sizes yet starts from the EU run the shop stocks. */
@@ -50,9 +56,11 @@ export const DEFAULT_SIZES = [
 
 /**
  * The sizes the Add Stock grid offers for a Model, driven by its Size Scale.
- * Shoe EU is open: the sizes on it the Model already has (36–45 when none),
- * plus any staged in this arrivage or added with "+ size". A fixed scale
- * offers all of its sizes and nothing else — One Size is a single box.
+ * Shoe EU is open: every whole size from the lower of 36 and the Model's
+ * smallest to the higher of 45 and its largest — so a Model stocked only in
+ * 40–44 still offers the 39 that just arrived — plus its half sizes and any
+ * staged in this arrivage or added with "+ size". A fixed scale offers all of
+ * its sizes and nothing else — One Size is a single box.
  */
 export function gridSizes(
   scale: SizeScale,
@@ -63,11 +71,12 @@ export function gridSizes(
   // A size the Model has but the scale does not (a legacy range, or a zero row
   // left behind by a scale change) would only be refused on save.
   const known = sizes.known.filter((size) => parseSize(scale, size) === size);
-  return sortSizes([
-    ...(known.length ? known : DEFAULT_SIZES),
-    ...sizes.staged,
-    ...sizes.extra,
-  ]);
+  const values = [...DEFAULT_SIZES, ...known].map(Number);
+  const run: string[] = [];
+  for (let n = Math.floor(Math.min(...values)); n <= Math.ceil(Math.max(...values)); n++) {
+    run.push(String(n));
+  }
+  return sortSizes([...run, ...known, ...sizes.staged, ...sizes.extra]);
 }
 
 /** Pieces on one staged line. */
@@ -112,6 +121,7 @@ export function parseDraft(raw: string | null): ArrivageDraft | null {
         modelName: line.modelName,
         color: line.color,
         ...(line.mode === "existing" ? { shoeId: line.shoeId } : {}),
+        ...(line.archived === true ? { archived: true } : {}),
         sizes: sizes.map((s: ArrivalSize) => ({
           size: s.size,
           quantity: s.quantity,
@@ -123,6 +133,10 @@ export function parseDraft(raw: string | null): ArrivageDraft | null {
       cart,
       reference: typeof data.reference === "string" ? data.reference : "",
       note: typeof data.note === "string" ? data.note : "",
+      savedAt:
+        typeof data.savedAt === "number" && Number.isFinite(data.savedAt)
+          ? data.savedAt
+          : null,
     };
   } catch {
     return null;
