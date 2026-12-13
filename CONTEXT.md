@@ -280,7 +280,9 @@ Six random digits that name one Product (a colour) at the counter, scanned from 
 _Avoid_: barcode (the printed bars, not the number), SKU, colour id (the Product's link id)
 
 ### Label
-The sticker on every piece in the shop, whatever its Kind. It shows the store name, the Model and colour, the Product's price, and its Product Code as a barcode with the digits underneath. It carries no size, so one Label fits every size of a Product. Where one size has its own price, the Till charges that price and the sticker shows the Product's. A brand's own tag is never scanned.
+The sticker on every piece in the shop, whatever its Kind. It shows the store name, the Model and colour, the Product's price, and its Product Code as a barcode with the digits underneath. It carries no size, so one Label fits every size of a Product. Where one size has its own price, the Till charges that price and the sticker shows the Product's. A brand's own tag is never scanned. A Product with no price gets a Label without one.
+
+Labels are printed one per Piece, in batches, by anyone who works the Till. A batch is a few Products, each with how many Labels to print. It starts at the Pieces in stock, or the Pieces an Arrivage received when the batch is made from that Arrivage. The shop keeps no record of what was printed. So after a price change, the Labels already stuck on pieces show the old price until someone reprints them.
 _Avoid_: tag (a brand's own tag), étiquette (in the code and screens)
 
 ## Access
