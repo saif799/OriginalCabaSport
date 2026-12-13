@@ -235,7 +235,7 @@ The rejected values are listed so nobody brings them back by accident.
 | `motion` | `glitch` | Hero slide change: crossing flights, a slice-tear WebGL background, and the word tears once with an RGB split as it lands. | `liquid`, `bloom` |
 | `size` | `m` | Card name at `--zf-ts: 0.9`: 1.125rem, or 1.2375rem from 900px. | `s` (0.8), `l` (1.0, the size it first shipped at) |
 | `weight` | `700` | Card name at `--zf-dw: 700` (bold). | `800` (heavy), `600` (semibold) |
-| `bphoto` | `lateral` | BASKET slide shows `basket-tiger-lateral.webp` (lateral side, superfly pose). | `tilt`, `hang` |
+| `bphoto` | `lateral` | BASKET slide shows `basket-tiger-lateral.webp` (lateral side, toe down-left). | `tilt`, `hang` |
 | `bsize` | `s` | BASKET shoe at 0.88 scale. | `m` (1), `l` (1.12) |
 | `btilt` | `-10` | BASKET shoe turned 10° anticlockwise on top of its pose. | `-20`, `0`, `10`, `20` |
 | `bbg` | `ember` | BASKET background: 45° gradient from #120602 to #b43a0a. | `black`, `orange`, `teal`, `slate` |
@@ -288,8 +288,8 @@ with `#fff` type and white-alpha rings. Its gradient values are in
 `components/zone-final/airzone/slides.ts`:
 
 - BASKET, ember: #120602 to #b43a0a at 45°.
-- ORIGINAL: #d80041 to #d7d7d7 at 180°.
-- SNEAKERS: #120814 to #5597ed at 45°.
+- ACCESSORIES: #06454a to #0e847f at 45°.
+- SNEAKERS: #341682 to #7a56e6 at 45°.
 - The intro starts from #070709.
 
 The category tile names are `#fbfaf8` on a black gradient scrim. These literals
@@ -369,7 +369,7 @@ formatted with `formatDZD()` (`lib/format.ts`), which gives "12 500 DA".
   Wrap it in `<Ltr>` (`components/storefront/Ltr.tsx`, a `dir="ltr"` +
   `unicode-bidi: isolate` span) so the RTL flow cannot reorder it.
 - Fixed English names stay English in both locales: the `Original Zone`
-  wordmark, the footer name, and the hero words (Basket / Original / Sneakers),
+  wordmark, the footer name, and the hero words (Basket / Accessories / Sneakers),
   all `dir="ltr"`.
 
 **Font synthesis.**
@@ -454,10 +454,12 @@ Catalogs).
 
 - 100svh, laid out on a design-pixel unit `--u` (stage 1240×900 on desktop, 480×720
   on phones), so it scales as one piece with no JS layout and no layout shift.
-- Three slides: BASKET, ORIGINAL and SNEAKERS. Each is a cut-out shoe webp with a
-  floor shadow, between the word in echo style and the shoe. The copy row has the
+- Three slides: BASKET, ACCESSORIES and SNEAKERS. Each is a cut-out webp (a shoe,
+  or the group of accessories) with a floor shadow, in front of the word in echo
+  style. The copy row has the
   eyebrow "Original Zone", the localised `hero.title` sentence and an uppercase
-  display CTA to `/products`.
+  display CTA that follows the slide (`zoneFinal.slides.<category>.cta`, linking to
+  that category's catalog).
 - A visually hidden `<h1>` carries the localised title.
 - Navigation is manual only: arrows from 768px, dots on phones, horizontal swipe,
   and the ← / → keys. There is a 1s cooldown and **no autoplay**.
@@ -612,7 +614,8 @@ The footer uses an on-ink outline. The hero uses a 2px white outline offset 4px.
     RGB chroma split (520ms).
   - The copy row rises through a mask.
   - At rest, the shoe floats ±10 design px over 3s, with pointer parallax (not on
-    touch) and slight scroll parallax.
+    touch) and slight scroll parallax. The ACCESSORIES group does not float: it
+    stands on its shadow, drawn at full strength.
   - The first paint is held hidden (`data-zfa="boot"`) until the entrance is
     scheduled, so hydration never flashes the final frame.
 - **Reduced motion** (`prefers-reduced-motion: reduce`):
@@ -656,7 +659,7 @@ The footer uses an on-ink outline. The hero uses a 2px white outline offset 4px.
   - Square 1:1 with `object-fit: cover` on a stone plate.
   - Always pass `sizes` that match the grid.
   - Never fabricate or substitute a product photo.
-- **Hero:** cut-out shoe webps and `shadow.webp` in `public/hero-airzone/`, placed
+- **Hero:** cut-out webps and `shadow.webp` in `public/hero-airzone/`, placed
   by `airzone/slides.ts`. That file records each image's measured geometry, so
   re-measure if you swap a file.
 - **Category tiles:**

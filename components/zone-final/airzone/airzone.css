@@ -13,6 +13,9 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  /* clip, not just hidden: a hidden box can still be scrolled, and focusing the
+     next arrow (it hangs off the edge) scrolled the stage sideways. */
+  overflow: clip;
   height: 100svh;
   width: 100%;
   color: #fff;
@@ -87,6 +90,11 @@
   /* Stage floor, not section floor: the stage is centred in a taller screen. */
   bottom: calc(50% - 450 * var(--u) + var(--d-lift) * var(--u));
   opacity: 0.6;
+}
+/* A group standing on the floor hides the shadow's dark core behind itself, so
+   what shows around it is drawn at full strength. */
+.zfa-shadow.zfa-rest {
+  opacity: 1;
 }
 @media (max-width: 767px) {
   .zfa-shoe {
@@ -478,6 +486,11 @@
 }
 html[dir="rtl"] .zfa-cta {
   background-position: 100% 100%, 100% 100%;
+}
+/* Arabic sits at the weight the site's Arabic headings use, untracked. */
+html[lang|='ar'] .zfa-cta {
+  font-weight: 700;
+  letter-spacing: 0;
 }
 .zfa-cta:hover,
 .zfa-cta:focus-visible {

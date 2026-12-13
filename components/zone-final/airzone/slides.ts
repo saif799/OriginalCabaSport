@@ -1,4 +1,5 @@
 import type { Look } from "../review";
+import type { ZfSlide } from "../slides";
 import type { Gradient } from "./bgTransition";
 
 /**
@@ -59,11 +60,15 @@ export type BasketVariant = {
 
 export type ZfaSlide = {
   id: string;
+  /** Whose button (label and catalog) the slide carries: a ZF_SLIDES key. */
+  category: ZfSlide["key"];
   word: string;
   bg: Gradient;
   shoe: { src: string; desktop: Geometry; phone: Geometry };
   shadow: { desktop: Shadow; phone: Shadow };
   text: { desktop: Word; phone: Word };
+  /** Something standing on the floor, not flying: no idle float, so it stays on its shadow. */
+  rest?: boolean;
   /** BASKET only: every photo the look switch can show in place of `shoe`. */
   variants?: Record<BasketPhoto, BasketVariant>;
 };
@@ -129,7 +134,7 @@ export const BASKET_VARIANTS: Record<BasketPhoto, BasketVariant> = {
     },
   },
   lateral: {
-    // The same shoe in the ORIGINAL slide's superfly pose (lateral side, toe
+    // The same shoe in a football boot's flying pose (lateral side, toe
     // down-left, heel up-right, steep, seen a little from above so the lace
     // row and collar show), supplied already cut out; stray alpha <= 8
     // cleared, trimmed to the alpha > 16 box + 2% even padding: 1095x1231,
@@ -184,6 +189,7 @@ export const BASKET_BGS: Record<BasketBg, Gradient> = {
 export const ZFA_SLIDES: readonly ZfaSlide[] = [
   {
     id: "basket",
+    category: "basketball",
     word: "Basket",
     bg: BASKET_BGS.ember,
     shoe: BASKET_VARIANTS.tilt,
@@ -195,37 +201,55 @@ export const ZFA_SLIDES: readonly ZfaSlide[] = [
     variants: BASKET_VARIANTS,
   },
   {
-    id: "original",
-    word: "Original",
-    bg: { angle: 180, from: [216, 0, 65], to: [215, 215, 215] },
+    id: "accessories",
+    category: "accessories",
+    word: "Accessories",
+    // Deep teal for the product group: the complement of the orange ball, mid
+    // enough for the black cap, dark enough for the white socks and type. White
+    // 4.6:1 at the far corner.
+    bg: { angle: 45, from: [6, 69, 74], to: [14, 132, 127] },
     shoe: {
-      src: "/hero-airzone/superfly.webp",
-      // opaque box centre at (0.525, 0.522)
-      desktop: { w: 823, h: 1031, x: -21, y: -23 },
-      phone: { w: 600, h: 750, x: -15, y: -17 },
+      // Basketball, socks and cap as one cut-out, trimmed to the alpha > 16
+      // box + 2% even padding: 1316x1150, opaque box centre at (0.500, 0.500),
+      // box 0.961 x 0.956 of the image. Sits low, so the word crosses the top
+      // of the ball; visible ~471x409 desktop, ~365x317 phone.
+      src: "/hero-airzone/accessories.webp",
+      desktop: { w: 490, h: 428, x: 0, y: 110 },
+      phone: { w: 380, h: 332, x: 0, y: 80 },
     },
+    // Standing on the floor: the shadow is centred on the lowest point.
     shadow: {
-      desktop: { w: 830, x: -89, lift: 39 },
-      phone: { w: 554, x: -111, lift: 92 },
+      desktop: { w: 1000, x: 0, lift: 91 },
+      phone: { w: 760, x: 0, lift: 87 },
     },
+    rest: true,
     text: {
-      desktop: { size: 234, spacing: 8 },
-      phone: { size: 107, spacing: 3 },
+      desktop: { size: 175, spacing: 6 },
+      phone: { size: 80, spacing: 2 },
     },
   },
   {
     id: "sneakers",
+    category: "sneakers",
     word: "Sneakers",
-    bg: { angle: 45, from: [18, 8, 20], to: [85, 151, 237] },
+    // Violet for the black TN: mid-tone enough behind the shoe to carry its
+    // outline, and the complement of its orange badge. White 4.9:1 at the far
+    // corner; the 70%-white line keeps 4.5:1 on /ar, where it sits bottom right.
+    bg: { angle: 45, from: [52, 22, 130], to: [122, 86, 230] },
     shoe: {
-      src: "/hero-airzone/sneakers.webp",
-      // opaque box centre at (0.554, 0.482)
-      desktop: { w: 1125, h: 1090, x: -61, y: 20 },
-      phone: { w: 549, h: 532, x: -30, y: 10 },
+      // Black Air Max Plus, cut out, turned 10° anticlockwise (toe down-left)
+      // and trimmed to the alpha > 16 box + 2% even padding: 1084x1065, opaque
+      // box centre at (0.500, 0.500), box 0.959 x 0.959 of the image; lowest
+      // point is the toe, x ~0.12. Visible shoe ~556x546 desktop, ~395x388
+      // phone.
+      src: "/hero-airzone/tn-black.webp",
+      desktop: { w: 580, h: 570, x: 0, y: 20 },
+      phone: { w: 412, h: 405, x: 0, y: 0 },
     },
+    // Floating: ~40 design px under the toe, centred under the shoe.
     shadow: {
-      desktop: { w: 830, x: -61, lift: 30 },
-      phone: { w: 379, x: -100, lift: 140 },
+      desktop: { w: 520, x: -18, lift: 86 },
+      phone: { w: 320, x: -12, lift: 112 },
     },
     text: {
       desktop: { size: 213, spacing: 8 },

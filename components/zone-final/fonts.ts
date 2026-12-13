@@ -19,6 +19,9 @@ const archivo = localFont({
   variable: "--font-archivo",
   display: "swap",
   declarations: [{ prop: "font-stretch", value: "62% 125%" }],
+  // No generated "archivo Fallback": it is local Arial, which has Arabic
+  // letters, so on /ar it caught Arabic in display text before Cairo could.
+  adjustFontFallback: false,
 });
 
 const cairo = Cairo({

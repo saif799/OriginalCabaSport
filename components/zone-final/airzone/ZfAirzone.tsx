@@ -12,6 +12,7 @@ import {
   type BasketPhoto,
   type BasketTilt,
   type BasketVariant,
+  type ZfaSlide,
 } from "./slides";
 import "./airzone.css";
 
@@ -42,8 +43,8 @@ type Props = {
   /** Visually hidden h1: the localised, keyword-bearing sentence. */
   title: string;
   eyebrow: string;
-  cta: string;
-  href: string;
+  /** Each category's button: the slide showing picks its own. */
+  ctas: Record<ZfaSlide["category"], { label: string; href: string }>;
   dir: "ltr" | "rtl";
   prevLabel: string;
   nextLabel: string;
@@ -346,8 +347,7 @@ function ArrowIcon() {
 export default function ZfAirzone({
   title,
   eyebrow,
-  cta,
-  href,
+  ctas,
   dir,
   prevLabel,
   nextLabel,
@@ -649,7 +649,7 @@ export default function ZfAirzone({
           : [
               {
                 key: "shoe",
-                className: "",
+                className: s.rest ? " zfa-rest" : "",
                 src: s.shoe.src,
                 shoeStyle: shoeVars(s.shoe),
                 shadowStyle: shadowVars(s.shadow),
@@ -714,7 +714,7 @@ export default function ZfAirzone({
               <div data-enter className="zfa-abs">
                 {shots.map((x) => (
                   <div key={x.key} className={`zfa-box zfa-shoe${x.className}`} style={x.shoeStyle}>
-                    <div className="zfa-float zfa-fill">
+                    <div className={s.rest ? "zfa-fill" : "zfa-float zfa-fill"}>
                       <div className="zfa-par zfa-fill">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
@@ -752,12 +752,12 @@ export default function ZfAirzone({
                     </p>
                   </div>
                   <Link
-                    href={href}
+                    href={ctas[s.category].href}
                     className="zfa-cta"
                     tabIndex={isActive ? 0 : -1}
                     aria-hidden={isActive ? undefined : true}
                   >
-                    {cta}
+                    {ctas[s.category].label}
                   </Link>
                 </div>
               </div>

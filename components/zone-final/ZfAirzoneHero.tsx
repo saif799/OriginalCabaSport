@@ -2,6 +2,7 @@ import { getT } from "@/app/i18n/server";
 import { localePath, type Locale } from "@/i18n.config";
 import ZfAirzone from "./airzone/ZfAirzone";
 import type { Look } from "./review";
+import { ZF_SLIDES, type ZfSlide } from "./slides";
 
 /**
  * REVIEW ONLY — /hero-airzone's hero (gradient transition, cut-out shoes
@@ -23,12 +24,14 @@ export default async function ZfAirzoneHero({
   bbg: Look["bbg"];
 }) {
   const { t } = await getT(lng, "home");
+  const ctas = Object.fromEntries(
+    ZF_SLIDES.map((s) => [s.key, { label: t(`zoneFinal.slides.${s.key}.cta`), href: localePath(lng, s.href) }]),
+  ) as Record<ZfSlide["key"], { label: string; href: string }>;
   return (
     <ZfAirzone
       title={t("hero.title")}
       eyebrow="Original Zone"
-      cta={t("hero.cta")}
-      href={localePath(lng, "/products")}
+      ctas={ctas}
       dir={lng === "ar" ? "rtl" : "ltr"}
       prevLabel={t("zoneFinal.carousel.prev")}
       nextLabel={t("zoneFinal.carousel.next")}
