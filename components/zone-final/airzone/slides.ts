@@ -211,16 +211,17 @@ export const ZFA_SLIDES: readonly ZfaSlide[] = [
     shoe: {
       // Basketball, socks and cap as one cut-out, trimmed to the alpha > 16
       // box + 2% even padding: 1316x1150, opaque box centre at (0.500, 0.500),
-      // box 0.961 x 0.956 of the image. Sits low, so the word crosses the top
-      // of the ball; visible ~471x409 desktop, ~365x317 phone.
+      // box 0.961 x 0.956 of the image. The cap makes it heavy to the right and
+      // low (alpha centroid 0.528, 0.555), so it is nudged left; the word crosses
+      // behind the ball; visible ~471x409 desktop, ~365x317 phone.
       src: "/hero-airzone/accessories.webp",
-      desktop: { w: 490, h: 428, x: 0, y: 110 },
-      phone: { w: 380, h: 332, x: 0, y: 80 },
+      desktop: { w: 490, h: 428, x: -6, y: 35 },
+      phone: { w: 380, h: 332, x: -4, y: 30 },
     },
     // Standing on the floor: the shadow is centred on the lowest point.
     shadow: {
-      desktop: { w: 1000, x: 0, lift: 91 },
-      phone: { w: 760, x: 0, lift: 87 },
+      desktop: { w: 1000, x: -6, lift: 166 },
+      phone: { w: 760, x: -4, lift: 137 },
     },
     rest: true,
     text: {
@@ -240,16 +241,16 @@ export const ZFA_SLIDES: readonly ZfaSlide[] = [
       // Black Air Max Plus, cut out, turned 10° anticlockwise (toe down-left)
       // and trimmed to the alpha > 16 box + 2% even padding: 1084x1065, opaque
       // box centre at (0.500, 0.500), box 0.959 x 0.959 of the image; lowest
-      // point is the toe, x ~0.12. Visible shoe ~556x546 desktop, ~395x388
+      // point is the toe, x ~0.12. Visible shoe ~489x480 desktop, ~355x349
       // phone.
       src: "/hero-airzone/tn-black.webp",
-      desktop: { w: 580, h: 570, x: 0, y: 20 },
-      phone: { w: 412, h: 405, x: 0, y: 0 },
+      desktop: { w: 510, h: 501, x: 0, y: 20 },
+      phone: { w: 370, h: 364, x: 0, y: 0 },
     },
     // Floating: ~40 design px under the toe, centred under the shoe.
     shadow: {
-      desktop: { w: 520, x: -18, lift: 86 },
-      phone: { w: 320, x: -12, lift: 112 },
+      desktop: { w: 460, x: -16, lift: 120 },
+      phone: { w: 288, x: -11, lift: 132 },
     },
     text: {
       desktop: { size: 213, spacing: 8 },

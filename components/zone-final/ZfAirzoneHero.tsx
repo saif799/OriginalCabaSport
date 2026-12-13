@@ -35,6 +35,8 @@ export default async function ZfAirzoneHero({
       dir={lng === "ar" ? "rtl" : "ltr"}
       prevLabel={t("zoneFinal.carousel.prev")}
       nextLabel={t("zoneFinal.carousel.next")}
+      pauseLabel={t("zoneFinal.carousel.pause")}
+      playLabel={t("zoneFinal.carousel.play")}
       initialMode={motion}
       initialBasket={{ photo: bphoto, bg: bbg }}
     />

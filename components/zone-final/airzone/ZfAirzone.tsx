@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { BgTransition, gradientCss, type Gradient, type TransitionMode } from "./bgTransition";
@@ -48,6 +49,8 @@ type Props = {
   dir: "ltr" | "rtl";
   prevLabel: string;
   nextLabel: string;
+  pauseLabel: string;
+  playLabel: string;
   /** The server's idea of the mode, for the first paint. */
   initialMode: TransitionMode;
   /** The server's idea of the BASKET slide's photo and background, until the root's attributes can be read. */
@@ -65,6 +68,8 @@ const QUART_IN = "cubic-bezier(0.5, 0, 0.75, 0)";
 const INTRO_FROM: Gradient = { angle: 45, from: [7, 7, 9], to: [7, 7, 9] };
 /** The reference locks navigation for a second after each change. */
 const COOLDOWN_MS = 1000;
+/** How long a slide rests before the next one. */
+const AUTOPLAY_MS = 6000;
 const OFF = "130vw";
 
 type Move = { kf: Keyframe[]; ms: number; delay?: number; easing: string };
@@ -351,6 +356,8 @@ export default function ZfAirzone({
   dir,
   prevLabel,
   nextLabel,
+  pauseLabel,
+  playLabel,
   initialMode,
   initialBasket,
 }: Props) {
@@ -361,6 +368,11 @@ export default function ZfAirzone({
   const [active, setActive] = useState(0);
   const shown = useRef<number | null>(null);
   const lockedUntil = useRef(0);
+  /** Autoplay: whether motion is allowed, and the three things that hold it. */
+  const [autoplay, setAutoplay] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [seen, setSeen] = useState(true);
 
   /** The mode the look switch holds right now (it can change between slides). */
   const mode = useCallback((): TransitionMode => {
@@ -555,6 +567,35 @@ export default function ZfAirzone({
   );
   const step = useCallback((d: number) => go(active + d), [active, go]);
 
+  // Autoplay only with motion allowed, and only while the hero is being looked at.
+  useEffect(() => {
+    const r = root.current;
+    if (!r || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    setAutoplay(true);
+    let onScreen = true;
+    const update = () => setSeen(onScreen && !document.hidden);
+    const io = new IntersectionObserver(
+      ([e]) => {
+        onScreen = e.intersectionRatio >= 0.5;
+        update();
+      },
+      { threshold: [0, 0.5] },
+    );
+    io.observe(r);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+
+  // Keyed on `active`, so any slide change restarts the wait.
+  useEffect(() => {
+    if (!autoplay || paused || focused || !seen) return;
+    const id = window.setTimeout(() => setActive((a) => (a + 1) % ZFA_SLIDES.length), AUTOPLAY_MS);
+    return () => window.clearTimeout(id);
+  }, [active, autoplay, paused, focused, seen]);
+
   // Pointer + scroll parallax on the shoe, and horizontal swipe.
   useEffect(() => {
     const r = root.current;
@@ -627,6 +668,14 @@ export default function ZfAirzone({
       ref={root}
       data-zfa="boot"
       onKeyDown={onKey}
+      // A keyboard user reading a slide keeps it; the play button itself doesn't count.
+      onFocus={(e) => {
+        const el = e.target as HTMLElement;
+        setFocused(el.matches(":focus-visible") && !el.classList.contains("zfa-play"));
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
+      }}
       className="zfa"
       style={{ ["--zfa-bg" as string]: gradientCss(INTRO_FROM) } as CSSProperties}
     >
@@ -772,6 +821,17 @@ export default function ZfAirzone({
       <button type="button" className="zfa-nav zfa-nav--next" aria-label={nextLabel} onClick={() => step(1)}>
         <ArrowIcon />
       </button>
+
+      {autoplay && (
+        <button
+          type="button"
+          className="zfa-play"
+          aria-label={paused ? playLabel : pauseLabel}
+          onClick={() => setPaused((p) => !p)}
+        >
+          {paused ? <Play aria-hidden /> : <Pause aria-hidden />}
+        </button>
+      )}
 
       <div className="zfa-dots">
         {ZFA_SLIDES.map((s, i) => (

@@ -618,9 +618,14 @@ The footer uses an on-ink outline. The hero uses a 2px white outline offset 4px.
     stands on its shadow, drawn at full strength.
   - The first paint is held hidden (`data-zfa="boot"`) until the entrance is
     scheduled, so hydration never flashes the final frame.
+  - It autoplays: the next slide after 6s, and any slide change restarts the 6s.
+    It waits while the pause button (top right) is on, while keyboard focus is
+    inside the hero, when less than half the hero is on screen and in a hidden
+    tab.
 - **Reduced motion** (`prefers-reduced-motion: reduce`):
   - Hero animations run at 0ms, with no tear, no float, no parallax and no swipe
-    handler. The background jumps straight to the next gradient.
+    handler. The background jumps straight to the next gradient. No autoplay and
+    no pause button.
   - The announcement bar stops rotating.
   - `globals.css` turns off every animation and transition under `[data-oz]`.
   - Any new motion must respect the same media query.
@@ -633,23 +638,21 @@ The footer uses an on-ink outline. The hero uses a 2px white outline offset 4px.
   - The first BASKET photo loads with `fetchPriority="high"`. The others load at
     low or auto priority.
   - Keep new effects in CSS or the Web Animations API. No animation libraries.
-- **Landing sections, one gesture: things come up through a mask** (the hero
-  copy row's move, reused). Scroll-driven CSS only (`animation-timeline:
-  view()` inside `@supports`, so a browser without it simply shows the page);
-  no script. The base styles are the final state, so a failed or reduced-motion
-  render shows everything. Classes `zf-mask` / `zf-reveal` in `zone-final.css`,
-  added only by the landing's own components:
-  - Section headings rise out of a line mask.
-  - Category photos and "New in" photos uncover bottom-up (`clip-path`) while the
-    image settles from 1.12 to 1, with column stagger (a `--c` offset on the
-    range, never a delay, capped at three steps of 5%).
-  - Standards items bring their number, title and body in that order.
-  - Touch press (`:active`, `(hover: none)`) and keyboard focus give the same
-    image zoom as hover.
-  - The hero CTA's underline draws from the inline-start edge on hover/focus.
-- **What does not animate:** prices, product names, size chips and colour names
-  (text on a card is never hidden or moved), anything on a timer, the Catalogs,
-  the product page and the footer.
+- **Scroll, on the landing page and the Catalogs: a short, soft rise, once.**
+  Product cards, category tiles, the standards row and section headings rise
+  14px and go from 65% to full opacity over 0.6s on a gentle ease-out
+  (`cubic-bezier(0.25, 0.6, 0.3, 1)`, the one exception to `--oz-ease`), 40ms
+  apart, starting just before they come on screen. **Never fully hidden:** no clip, no empty plate. Only what is below the
+  fold gets it, so nothing on screen jumps, and without script the page is
+  simply still (`ZfSlideIn`). Nothing is tied to the scroll position.
+- **Product gallery: it glides, it never cuts.** The main plate is a sideways
+  scroll track, one photo per step: a swipe follows the finger, and arrows and
+  thumbnails scroll to the photo. The photo leaving fades to 40% and settles to
+  94% of its size, tied to the scroll position (`--off` per slide, set by
+  `ImageCarousel`; not `animation-timeline`, which comes out mirrored in RTL).
+  Under reduced motion it jumps, with no fade.
+- **What does not animate:** anything already on screen at load, the rest of the
+  product page and the footer.
 
 ## Imagery
 

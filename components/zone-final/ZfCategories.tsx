@@ -23,12 +23,10 @@ export default async function ZfCategories({ lng }: { lng: Locale }) {
     <section aria-labelledby="zf-cats" className="zf-sec">
       <div className="zf-wrap">
         <h2 id="zf-cats" className="oz-heading zf-h2">
-          <span className="zf-mask">
-            <span>{t("zoneFinal.categories.heading")}</span>
-          </span>
+          {t("zoneFinal.categories.heading")}
         </h2>
 
-        <ul className="zf-cats zf-cats-photo zf-reveal">
+        <ul className="zf-cats zf-cats-photo">
           {tiles.map((c) => (
             <li key={c.key}>
               <Link href={c.href} className="zf-cat group">

@@ -8,6 +8,7 @@ import ZfAirzoneHero from "@/components/zone-final/ZfAirzoneHero";
 import ZfCategories from "@/components/zone-final/ZfCategories";
 import ZfGrid from "@/components/zone-final/ZfGrid";
 import ZfStandards from "@/components/zone-final/ZfStandards";
+import ZfSlideIn from "@/components/zone-final/ZfSlideIn";
 import { DEFAULT_LOOK as look } from "@/components/zone-final/review";
 
 export const dynamic = "force-dynamic";
@@ -56,6 +57,7 @@ export default async function StorefrontPage({ params }: Props) {
       <ZfCategories lng={lng} />
       <ZfGrid lng={lng} items={data.wall} />
       <ZfStandards lng={lng} />
+      <ZfSlideIn />
     </ZfShell>
   );
 }

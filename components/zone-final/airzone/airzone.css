@@ -476,16 +476,8 @@
   font-size: max(18px, calc(40 * var(--u)));
   line-height: 1.5;
   letter-spacing: 0.01em;
-  /* A faint line with a bright one drawn along it from the inline-start edge. */
-  border-bottom: 1px solid transparent;
-  background:
-    linear-gradient(#fff, #fff) 0 100% / 0 1px no-repeat,
-    linear-gradient(rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.35)) 0 100% / 100% 1px no-repeat;
-  background-origin: border-box;
-  transition: background-size 0.55s var(--oz-ease);
-}
-html[dir="rtl"] .zfa-cta {
-  background-position: 100% 100%, 100% 100%;
+  border-bottom: 1px solid rgb(255 255 255 / 0.35);
+  transition: border-color 0.3s ease;
 }
 /* Arabic sits at the weight the site's Arabic headings use, untracked. */
 html[lang|='ar'] .zfa-cta {
@@ -494,11 +486,12 @@ html[lang|='ar'] .zfa-cta {
 }
 .zfa-cta:hover,
 .zfa-cta:focus-visible {
-  background-size: 100% 1px, 100% 1px;
+  border-bottom-color: rgb(255 255 255 / 0.75);
 }
 .zfa-cta:focus-visible,
 .zfa-nav:focus-visible,
-.zfa-dot:focus-visible {
+.zfa-dot:focus-visible,
+.zfa-play:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 4px;
 }
@@ -601,6 +594,38 @@ html[lang|='ar'] .zfa-cta {
 }
 .zfa-dot[aria-current="true"]::after {
   background: #fff;
+}
+
+/* Autoplay's pause, level with the dots. */
+.zfa-play {
+  position: absolute;
+  z-index: 6;
+  right: 8px;
+  top: calc(var(--oz-bar-h) + var(--oz-nav-h) + 1px);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.zfa-play::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 0.35);
+}
+.zfa-play:hover::before {
+  border-color: rgb(255 255 255 / 0.75);
+}
+.zfa-play svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
 }
 
 @media (prefers-reduced-motion: reduce) {

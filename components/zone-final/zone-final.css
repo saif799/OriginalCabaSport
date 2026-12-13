@@ -700,140 +700,20 @@ html[dir='rtl'] .zf-std-item:nth-child(even) {
   line-height: 1.35;
 }
 
-/* ── Landing motion ─────────────────────────────────────────────────────────
-   One gesture, the hero copy row's: things come up through a mask. Tied to
-   scroll with view() timelines, so it needs no script and a browser without
-   them (or reduced motion, which globals.css strips) shows the page as it is:
-   every base style above is already the final state. The element a timeline is
-   named on is never the one animated, so its own movement cannot feed back
-   into where it thinks it is. Column stagger is an offset on the range (--c),
-   never a delay. Prices, names and sizes never move. See DESIGN.md, Motion. */
+/* ── Scroll motion (DESIGN.md, Motion) ──────────────────────────────────── */
 
-/* The mask. Padding gives accents and Arabic marks room inside the clip. */
-.zf-mask {
-  display: block;
-  overflow: hidden;
-  padding-block: 0.18em;
-  margin-block: -0.18em;
-  view-timeline: --zf-mask block;
+/* A short, soft rise, set by ZfSlideIn on what starts below the fold. It never
+   goes fully transparent, so nothing reads as still loading. The curve is
+   gentler than --oz-ease, whose fast start reads as a snap at this distance. */
+[data-slidein] {
+  transition:
+    translate 0.6s cubic-bezier(0.25, 0.6, 0.3, 1),
+    opacity 0.6s cubic-bezier(0.25, 0.6, 0.3, 1);
 }
-.zf-mask > span {
-  display: block;
-}
-
-/* Column of each item in its grid (2 across on phones, 4 from 900px). */
-.zf-reveal > li {
-  --c: 0;
-  view-timeline: --zf-item block;
-}
-.zf-reveal > li:nth-child(2n) {
-  --c: 1;
-}
-@media (min-width: 900px) {
-  .zf-reveal > li:nth-child(4n + 2) {
-    --c: 1;
-  }
-  .zf-reveal > li:nth-child(4n + 3) {
-    --c: 2;
-  }
-  .zf-reveal > li:nth-child(4n + 4) {
-    --c: 3;
-  }
-}
-
-@keyframes zf-rise {
-  from {
-    transform: translateY(108%);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-@keyframes zf-uncover {
-  from {
-    clip-path: inset(100% 0 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-@keyframes zf-settle {
-  from {
-    scale: 1.12;
-  }
-  to {
-    scale: 1;
-  }
-}
-@keyframes zf-arrive {
-  from {
-    opacity: 0;
-    translate: 0 10px;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-  }
-}
-
-@supports (animation-timeline: view()) {
-  /* A scrubbed move follows the finger, so it wants a softer curve than the
-     time-based --oz-ease, which would be done within the first 15% of travel. */
-  .zf-mask,
-  .zf-reveal {
-    --scrub: cubic-bezier(0.33, 1, 0.68, 1);
-  }
-  .zf-mask > span {
-    animation: zf-rise var(--scrub) both;
-    animation-timeline: --zf-mask;
-    animation-range: entry 0% cover 34%;
-  }
-
-  /* Photos: the plate stays, the picture uncovers from its bottom edge and
-     settles. `scale` (not `transform`) so the hover zoom still composes. */
-  .zf-reveal .zf-card-img,
-  .zf-reveal .zf-cat {
-    view-timeline: --zf-plate block;
-  }
-  .zf-reveal > li {
-    --range: entry calc(var(--c) * 4%) cover calc(42% + var(--c) * 4%);
-  }
-  .zf-reveal .zf-cat-img {
-    animation: zf-uncover var(--scrub) both;
-    animation-timeline: --zf-plate;
-    animation-range: var(--range);
-  }
-  .zf-reveal .zf-cat-img > img {
-    animation: zf-settle var(--scrub) both;
-    animation-timeline: --zf-plate;
-    animation-range: var(--range);
-  }
-  .zf-reveal .zf-card-img > .oz-zoom {
-    animation: zf-uncover var(--scrub) both, zf-settle var(--scrub) both;
-    animation-timeline: --zf-plate;
-    animation-range: var(--range);
-  }
-  /* The tile's own name arrives once its photo is mostly there. */
-  .zf-reveal .zf-cat-name {
-    animation: zf-arrive var(--scrub) both;
-    animation-timeline: --zf-plate;
-    animation-range: entry calc(22% + var(--c) * 4%) cover calc(50% + var(--c) * 4%);
-  }
-
-  /* Standards: number, title, body, in that order, a row at a time. */
-  .zf-reveal .zf-std-item > * {
-    animation: zf-arrive var(--scrub) both;
-    animation-timeline: --zf-item;
-  }
-  .zf-reveal .zf-std-n {
-    animation-range: entry calc(var(--c) * 3%) cover calc(30% + var(--c) * 3%);
-  }
-  .zf-reveal .zf-std-title {
-    animation-range: entry calc(6% + var(--c) * 3%) cover calc(36% + var(--c) * 3%);
-  }
-  .zf-reveal .zf-std-body {
-    animation-range: entry calc(12% + var(--c) * 3%) cover calc(42% + var(--c) * 3%);
-  }
+[data-slidein='wait'] {
+  translate: 0 14px;
+  opacity: 0.65;
+  transition: none;
 }
 
 /* ── Footer (ZdFooter's shape) ──────────────────────────────────────────── */

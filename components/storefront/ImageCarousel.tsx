@@ -16,6 +16,9 @@ type ImageRow = { url: string; altText: string | null };
  * plate, thumbnails in a row under it on a phone and a rail at its start side
  * from lg up, where the whole block goes sticky (the page grid does that).
  *
+ * The main plate is a native scroll-snap track, so a swipe follows the finger
+ * and arrows and thumbnails glide to their photo (DESIGN.md, Motion).
+ *
  * Photos are `object-contain`: product photography is never cropped on the
  * product page (only cards crop). The active thumbnail is an ink frame, no
  * scale or overlay; hovering a thumbnail scrubs the main photo.
@@ -40,8 +43,8 @@ export default function ImageCarousel({
 }) {
   const { t } = useT("product");
   const [activeIndex, setActiveIndex] = useState(0);
-  const touchStartX = useRef<number | null>(null);
-  const touchDeltaX = useRef(0);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const targetIndex = useRef<number | null>(null);
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   const markFailed = (url: string) =>
     setFailed((prev) => (prev.has(url) ? prev : new Set(prev).add(url)));
@@ -64,52 +67,74 @@ export default function ImageCarousel({
     );
   }
 
-  const active = images[activeIndex];
   const many = images.length > 1;
 
-  const SWIPE_THRESHOLD = 40;
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartX.current = e.touches[0].clientX;
-    touchDeltaX.current = 0;
+  // RTL tracks count scrollLeft downwards from zero.
+  const goTo = (index: number) => {
+    const track = trackRef.current;
+    setActiveIndex(index);
+    if (!track) return;
+    const sign = getComputedStyle(track).direction === "rtl" ? -1 : 1;
+    const left = sign * index * track.clientWidth;
+    if (Math.abs(track.scrollLeft - left) < 1) return;
+    targetIndex.current = index;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    track.scrollTo({ left, behavior: still ? "auto" : "smooth" });
   };
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (touchStartX.current === null) return;
-    touchDeltaX.current = e.touches[0].clientX - touchStartX.current;
+  // Follows a swipe. While a glide asked for by goTo() is still running, the
+  // photos it passes over are ignored, so the thumbnails don't flicker.
+  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const { scrollLeft, clientWidth, children } = e.currentTarget;
+    const position = Math.abs(scrollLeft) / clientWidth;
+    Array.from(children as HTMLCollectionOf<HTMLElement>).forEach((slide, i) => {
+      slide.style.setProperty("--off", String(Math.min(1, Math.abs(position - i))));
+    });
+    const index = Math.round(position);
+    if (targetIndex.current !== null && targetIndex.current !== index) return;
+    targetIndex.current = null;
+    setActiveIndex(index);
   };
 
-  const handleTouchEnd = () => {
-    if (touchStartX.current === null) return;
-    if (touchDeltaX.current > SWIPE_THRESHOLD) {
-      setActiveIndex((i) => (i - 1 + images.length) % images.length);
-    } else if (touchDeltaX.current < -SWIPE_THRESHOLD) {
-      setActiveIndex((i) => (i + 1) % images.length);
-    }
-    touchStartX.current = null;
-    touchDeltaX.current = 0;
+  // A finger or a wheel takes over from a running glide.
+  const release = () => {
+    targetIndex.current = null;
   };
 
   return (
     <div className="zf-gal" data-thumbs={many || undefined}>
-      <div
-        className="zf-gal-main"
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-      >
-        {failed.has(active.url) ? (
-          fallback
-        ) : (
-          <Image
-            src={active.url}
-            alt={active.altText ?? t("carousel.altFallback", { context: kind, name: productName })}
-            fill
-            sizes="(max-width: 1023px) 100vw, 55vw"
-            priority
-            onError={() => markFailed(active.url)}
-          />
-        )}
+      <div className="zf-gal-main">
+        <div
+          ref={trackRef}
+          className="zf-gal-track"
+          tabIndex={-1}
+          onScroll={handleScroll}
+          onTouchStart={release}
+          onWheel={release}
+        >
+          {images.map((img, idx) => (
+            <div
+              key={img.url}
+              className="zf-gal-slide"
+              style={{ "--off": idx === 0 ? 0 : 1 } as React.CSSProperties}
+            >
+              {failed.has(img.url) ? (
+                fallback
+              ) : (
+                <Image
+                  src={img.url}
+                  alt={img.altText ?? t("carousel.altFallback", { context: kind, name: productName })}
+                  fill
+                  sizes="(max-width: 1023px) 100vw, 55vw"
+                  priority={idx === 0}
+                  // The neighbours are fetched before a swipe reveals them.
+                  loading={idx !== 0 && Math.abs(idx - activeIndex) <= 1 ? "eager" : undefined}
+                  onError={() => markFailed(img.url)}
+                />
+              )}
+            </div>
+          ))}
+        </div>
         {stampSlot}
         {many && (
           <>
@@ -122,7 +147,7 @@ export default function ImageCarousel({
             </span>
             <button
               type="button"
-              onClick={() => setActiveIndex((i) => (i - 1 + images.length) % images.length)}
+              onClick={() => goTo((activeIndex - 1 + images.length) % images.length)}
               className="zf-gal-nav zf-gal-prev"
               aria-label={t("carousel.previous")}
             >
@@ -130,7 +155,7 @@ export default function ImageCarousel({
             </button>
             <button
               type="button"
-              onClick={() => setActiveIndex((i) => (i + 1) % images.length)}
+              onClick={() => goTo((activeIndex + 1) % images.length)}
               className="zf-gal-nav zf-gal-next"
               aria-label={t("carousel.next")}
             >
@@ -148,9 +173,9 @@ export default function ImageCarousel({
               type="button"
               aria-label={t("carousel.goTo", { index: idx + 1 })}
               aria-pressed={idx === activeIndex}
-              onClick={() => setActiveIndex(idx)}
-              onMouseOver={() => setActiveIndex(idx)}
-              onFocus={() => setActiveIndex(idx)}
+              onClick={() => goTo(idx)}
+              onMouseEnter={() => goTo(idx)}
+              onFocus={() => goTo(idx)}
               className="zf-gal-thumb"
             >
               {/* A failed thumbnail leaves its empty stone tile. */}

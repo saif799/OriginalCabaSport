@@ -20,6 +20,7 @@ import {
   CATALOG_PATHS,
 } from "@/lib/storefront/catalogs";
 import ZfCard from "./ZfCard";
+import ZfSlideIn from "./ZfSlideIn";
 
 type SortOption = "nouveautes" | "prix-asc" | "prix-desc";
 
@@ -326,6 +327,7 @@ export default function ZfCatalog({
               ))}
             </ul>
             {hasMore && <div ref={sentinel} aria-hidden className="h-px" />}
+            <ZfSlideIn scan={visible.length} />
           </>
         )}
       </div>
