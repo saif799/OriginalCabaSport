@@ -53,7 +53,7 @@ export async function GET(request: Request) {
   }
 }
 
-// Bulk dismiss: { ids: string[] } — used by "Mark product done".
+// Bulk dismiss: { ids: string[] } — used by "Mark size done".
 export async function DELETE(request: Request) {
   const denied = await requireAdmin(request);
   if (denied) return denied;

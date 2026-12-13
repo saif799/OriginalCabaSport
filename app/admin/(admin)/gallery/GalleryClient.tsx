@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import AdminPage from "@/components/admin/AdminPage";
+import { compareSizes } from "@/lib/catalog/kinds";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -28,7 +29,8 @@ type NotifierItem = {
 // One row per size-variant, collapsing any duplicate notifier rows for it.
 type VariantCell = {
   shoeInventoryId: string;
-  size: string;
+  modelName: string;
+  color: string;
   quantity: number;
   orderId: string | null;
   customerName: string | null;
@@ -36,10 +38,8 @@ type VariantCell = {
   ids: string[]; // every underlying notifier row id for this variant
 };
 
-type ProductGroup = {
-  shoeId: string;
-  modelName: string;
-  color: string;
+type SizeGroup = {
+  size: string;
   cells: VariantCell[];
 };
 
@@ -88,31 +88,27 @@ export default function GalleryClient() {
     [notifiers]
   );
 
-  // Group the active tab's items into one card per product (model + color),
-  // and within each product collapse duplicate rows down to one per size.
-  const groups = useMemo<ProductGroup[]>(() => {
-    const groupMap = new Map<string, ProductGroup>();
+  // Group the active tab's items into one card per size, and within each size
+  // collapse duplicate rows down to one per product (model + color).
+  const groups = useMemo<SizeGroup[]>(() => {
+    const groupMap = new Map<string, SizeGroup>();
     const cellMap = new Map<string, VariantCell>();
 
     for (const item of notifiers) {
       if (item.direction !== activeTab) continue;
 
-      let group = groupMap.get(item.shoeId);
+      let group = groupMap.get(item.size);
       if (!group) {
-        group = {
-          shoeId: item.shoeId,
-          modelName: item.modelName,
-          color: item.color,
-          cells: [],
-        };
-        groupMap.set(item.shoeId, group);
+        group = { size: item.size, cells: [] };
+        groupMap.set(item.size, group);
       }
 
       let cell = cellMap.get(item.shoeInventoryId);
       if (!cell) {
         cell = {
           shoeInventoryId: item.shoeInventoryId,
-          size: item.size,
+          modelName: item.modelName,
+          color: item.color,
           quantity: item.quantity,
           orderId: item.orderId,
           customerName: item.customerName,
@@ -125,7 +121,17 @@ export default function GalleryClient() {
       cell.ids.push(item.id);
     }
 
-    return Array.from(groupMap.values());
+    const sorted = Array.from(groupMap.values()).sort((a, b) =>
+      compareSizes(a.size, b.size)
+    );
+    for (const group of sorted) {
+      group.cells.sort(
+        (a, b) =>
+          a.modelName.localeCompare(b.modelName) ||
+          a.color.localeCompare(b.color)
+      );
+    }
+    return sorted;
   }, [notifiers, activeTab]);
 
   const setBusy = (ids: string[], busy: boolean) => {
@@ -218,18 +224,9 @@ export default function GalleryClient() {
             const groupIds = group.cells.flatMap((c) => c.ids);
             const groupBusy = groupIds.every((id) => busyIds.has(id));
             return (
-              <Card key={group.shoeId} className="gap-3 py-4">
+              <Card key={group.size} className="gap-3 py-4">
                 <CardHeader className="px-4">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="min-w-0">
-                      <div className="font-semibold truncate">
-                        {group.modelName}
-                      </div>
-                      <div className="text-sm text-muted-foreground truncate">
-                        {group.color}
-                      </div>
-                    </div>
-                  </div>
+                  <div className="font-semibold">Size {group.size}</div>
                 </CardHeader>
 
                 <CardContent className="px-4 space-y-2">
@@ -239,10 +236,13 @@ export default function GalleryClient() {
                       className="flex items-start justify-between gap-2 rounded-md border p-2"
                     >
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-sm font-medium">
-                            Size {cell.size}
-                          </span>
+                        <div className="text-sm font-medium truncate">
+                          {cell.modelName}
+                        </div>
+                        <div className="text-sm text-muted-foreground truncate">
+                          {cell.color}
+                        </div>
+                        <div className="mt-1">
                           <Badge variant={isRemove ? "destructive" : "success"}>
                             {cell.quantity} in stock
                           </Badge>
@@ -264,7 +264,7 @@ export default function GalleryClient() {
                         onClick={() => dismissIds(cell.ids)}
                         disabled={cell.ids.every((id) => busyIds.has(id))}
                         className="h-7 w-7 p-0 shrink-0 text-muted-foreground"
-                        title="Dismiss this size"
+                        title="Dismiss this product"
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -274,12 +274,12 @@ export default function GalleryClient() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => dismissIds(groupIds, "Product marked done")}
+                    onClick={() => dismissIds(groupIds, "Size marked done")}
                     disabled={groupBusy}
                     className="w-full mt-1 gap-2"
                   >
                     <Check className="h-4 w-4" />
-                    Mark product done
+                    Mark size done
                   </Button>
                 </CardContent>
               </Card>
