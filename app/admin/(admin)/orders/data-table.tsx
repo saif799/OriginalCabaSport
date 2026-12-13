@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type Ref } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCcw, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -33,7 +33,7 @@ import { cn } from "@/lib/utils";
 import { buildOrderColumns, type OrderType } from "./columns";
 import type { DeliveryRecord } from "@/lib/orders/deliveryRecord";
 import type { EchangeLinks } from "@/lib/orders/echange";
-import { useUrlParams } from "@/lib/hooks/useUrlParams";
+import { useDebouncedSearchParam, useUrlParams } from "@/lib/hooks/useUrlParams";
 import {
   ALL_STATUSES,
   DEFAULT_ORDER_SORT,
@@ -64,6 +64,30 @@ interface DataTableProps {
   echangeLinks: Record<string, EchangeLinks>;
 }
 
+/**
+ * Holds the typed text locally and lets the URL catch up 300 ms after typing
+ * stops. Kept out of DataTable on purpose: with the draft in DataTable, every
+ * keystroke re-rendered all the rows and their action menus and dialogs.
+ */
+function OrderSearchInput({
+  query,
+  inputRef,
+}: {
+  query: string;
+  inputRef: Ref<HTMLInputElement>;
+}) {
+  const [search, setSearch] = useDebouncedSearchParam("q", query, ["page"]);
+  return (
+    <Input
+      ref={inputRef}
+      placeholder="Search name, reference or phone..."
+      value={search}
+      onChange={(event) => setSearch(event.target.value)}
+      className="max-w-sm pl-8"
+    />
+  );
+}
+
 export function DataTable({
   data,
   statuses,
@@ -79,31 +103,13 @@ export function DataTable({
 }: DataTableProps) {
   const router = useRouter();
   const { isPending, setParams } = useUrlParams();
-  const [search, setSearch] = useState(query);
   const [isSyncing, setIsSyncing] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const pushed = useRef(query);
 
-  useEffect(() => {
-    // Nothing to push on mount or once our own update lands (the server value
-    // catches up to the local one), so this only fires while typing.
-    if (search === query || search === pushed.current) return;
-    const timer = setTimeout(() => {
-      setParams({ q: search || null, page: null }, "replace");
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [search, query, setParams]);
-
-  useEffect(() => {
-    if (query === pushed.current) return;
-    pushed.current = query;
-    setSearch(query);
-  }, [query]);
-
+  // The search box owns its own text (see OrderSearchInput), so a keystroke
+  // re-renders one input instead of every row of this table.
   const handleSearchPhone = useCallback(
     (phone: string) => {
-      pushed.current = phone;
-      setSearch(phone);
       setParams({ q: phone || null, status: ALL_STATUSES, page: null }, "push");
       searchInputRef.current?.focus();
     },
@@ -187,13 +193,7 @@ export function DataTable({
         <div className="m-auto flex items-center gap-2 md:m-0 md:w-auto">
           <div className="relative flex-1">
             <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              ref={searchInputRef}
-              placeholder="Search name, reference or phone..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="max-w-sm pl-8"
-            />
+            <OrderSearchInput query={query} inputRef={searchInputRef} />
           </div>
           <Button
             disabled={isSyncing}
@@ -298,7 +298,6 @@ export function DataTable({
                       size="sm"
                       className="mt-3"
                       onClick={() => {
-                        setSearch("");
                         setParams({ status: ALL_STATUSES, q: null, page: null });
                       }}
                     >

@@ -1,7 +1,13 @@
 /* eslint-disable @typescript-eslint/prefer-nullish-coalescing */
 "use client";
 import FilterTool from "./filterTool";
-import { useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import {
   Drawer,
   DrawerContent,
@@ -113,40 +119,47 @@ export default function Listings({
     [products],
   );
 
-  const listings = productsWithSearch.filter((p) => {
-    if (
-      filterParams.models.length > 0 &&
-      !filterParams.models.includes(p.modelName)
-    ) {
-      return false;
-    }
+  // The filters the grid is drawn from lag the ones the inputs show, so a
+  // keystroke paints in the box at once and React re-filters the grid behind
+  // it, interruptibly, instead of blocking the next keystroke on the render.
+  const deferredFilters = useDeferredValue(filterParams);
 
-    if (
-      filterParams.ProductName &&
-      !p.lowerModelColor.includes(filterParams.ProductName.toLowerCase())
-    ) {
-      return false;
-    }
+  const listings = useMemo(
+    () =>
+      productsWithSearch.filter((p) => {
+        const f = deferredFilters;
+        if (f.models.length > 0 && !f.models.includes(p.modelName)) {
+          return false;
+        }
 
-    if (
-      filterParams.sizes.length > 0 &&
-      !p.sizesNum.some((s) => filterParams.sizes.includes(s.sizeNum))
-    ) {
-      return false;
-    }
+        if (
+          f.ProductName &&
+          !p.lowerModelColor.includes(f.ProductName.toLowerCase())
+        ) {
+          return false;
+        }
 
-    if (filterParams.minPrice || filterParams.maxPrice) {
-      const minQ = filterParams.minPrice ? Number(filterParams.minPrice) : 0;
-      const maxQ = filterParams.maxPrice
-        ? Number(filterParams.maxPrice)
-        : Infinity;
-      if (!p.sizesNum.some((s) => s.quantity >= minQ && s.quantity <= maxQ)) {
-        return false;
-      }
-    }
+        if (
+          f.sizes.length > 0 &&
+          !p.sizesNum.some((s) => f.sizes.includes(s.sizeNum))
+        ) {
+          return false;
+        }
 
-    return true;
-  });
+        if (f.minPrice || f.maxPrice) {
+          const minQ = f.minPrice ? Number(f.minPrice) : 0;
+          const maxQ = f.maxPrice ? Number(f.maxPrice) : Infinity;
+          if (
+            !p.sizesNum.some((s) => s.quantity >= minQ && s.quantity <= maxQ)
+          ) {
+            return false;
+          }
+        }
+
+        return true;
+      }),
+    [productsWithSearch, deferredFilters],
+  );
 
   // Reads filterParams, not searchParams: replaceState does not feed back into
   // useSearchParams, so the URL copy goes stale the moment a filter changes.
@@ -156,15 +169,18 @@ export default function Listings({
     Boolean(filterParams.minPrice) ||
     Boolean(filterParams.maxPrice);
 
-  function selectshoe(id: string, name: string) {
-    if (selectIsOn) {
-      if (selectedShoes && selectedShoes.some((shoe) => shoe.id === id)) {
-        setSelectedShoes(selectedShoes.filter((sid) => sid.id !== id));
-      } else {
-        setSelectedShoes([...(selectedShoes || []), { id, name }]);
-      }
-    }
-  }
+  // Stable identity: a new function per render would defeat ProductCard's memo.
+  const selectshoe = useCallback(
+    (id: string, name: string) => {
+      if (!selectIsOn) return;
+      setSelectedShoes((prev) =>
+        prev?.some((shoe) => shoe.id === id)
+          ? prev.filter((shoe) => shoe.id !== id)
+          : [...(prev ?? []), { id, name }],
+      );
+    },
+    [selectIsOn],
+  );
 
   function SearchProduct(value: string) {
     setFilterParams((prev) => ({

@@ -32,7 +32,7 @@ import {
   Pencil,
   Undo2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { storeHeldStock } from "@/lib/stock/availability";
@@ -52,7 +52,12 @@ interface ProductCardProps {
   borrowerName?: string;
 }
 
-export default function ProductCard({
+/**
+ * Memoised: each card carries a dropdown and three dialogs, and the listing
+ * above re-renders on every keystroke of its search box. Without this, typing
+ * re-rendered every card on the page even when the same cards stayed visible.
+ */
+function ProductCard({
   product: {
     modelId,
     modelName,
@@ -355,3 +360,5 @@ export default function ProductCard({
     </article>
   );
 }
+
+export default memo(ProductCard);

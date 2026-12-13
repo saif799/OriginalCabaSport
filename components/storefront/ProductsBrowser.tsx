@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import FilterTool, { type FilterParams } from "@/components/filterTool";
 import ProductCard from "./ProductCard";
@@ -106,49 +106,61 @@ export default function ProductsBrowser({
   );
   const [sort, setSort] = useState<SortOption>(() => readUrl(searchParams, hasSizeFilter).sort);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const searchWriteRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (searchWriteRef.current) clearTimeout(searchWriteRef.current);
+    },
+    [],
+  );
+
+  // The grid is drawn from a deferred copy of the filters, so a keystroke
+  // paints in the search box at once and the catalog re-filters behind it
+  // (interruptibly) instead of making the next keystroke wait for the cards.
+  const gridFilters = useDeferredValue(filterParams);
 
   const filtered = useMemo(() => {
     return initialProducts.filter((p) => {
-      if (filterParams.models.length > 0 && !filterParams.models.includes(p.modelName)) {
+      if (gridFilters.models.length > 0 && !gridFilters.models.includes(p.modelName)) {
         return false;
       }
 
-      if (filterParams.ProductName && !matchesSearch(p, filterParams.ProductName)) {
+      if (gridFilters.ProductName && !matchesSearch(p, gridFilters.ProductName)) {
         return false;
       }
 
-      if (!matchesSizes(p, filterParams.sizes)) return false;
+      if (!matchesSizes(p, gridFilters.sizes)) return false;
 
-      if (filterParams.minPrice || filterParams.maxPrice) {
-        const min = filterParams.minPrice ? Number(filterParams.minPrice) : 0;
-        const max = filterParams.maxPrice ? Number(filterParams.maxPrice) : Infinity;
-        const effectivePrice = filteredPrice(p, filterParams.sizes);
+      if (gridFilters.minPrice || gridFilters.maxPrice) {
+        const min = gridFilters.minPrice ? Number(gridFilters.minPrice) : 0;
+        const max = gridFilters.maxPrice ? Number(gridFilters.maxPrice) : Infinity;
+        const effectivePrice = filteredPrice(p, gridFilters.sizes);
         if (!(effectivePrice >= min && effectivePrice <= max)) return false;
       }
 
       return true;
     });
-  }, [initialProducts, filterParams]);
+  }, [initialProducts, gridFilters]);
 
   const sorted = useMemo(() => {
     const copy = [...filtered];
     if (sort === "prix-asc") {
       copy.sort(
-        (a, b) => filteredPrice(a, filterParams.sizes) - filteredPrice(b, filterParams.sizes),
+        (a, b) => filteredPrice(a, gridFilters.sizes) - filteredPrice(b, gridFilters.sizes),
       );
     } else if (sort === "prix-desc") {
       copy.sort(
-        (a, b) => filteredPrice(b, filterParams.sizes) - filteredPrice(a, filterParams.sizes),
+        (a, b) => filteredPrice(b, gridFilters.sizes) - filteredPrice(a, gridFilters.sizes),
       );
     }
     // "nouveautes": keep the server order (already newestAt DESC).
     return copy;
-  }, [filtered, sort, filterParams.sizes]);
+  }, [filtered, sort, gridFilters.sizes]);
 
   // Render in slices. The whole catalog is still fetched once — filtering and
   // sorting need all of it — but building every card up front cost ~2s of main
   // thread on a mid-range phone. A new filter or sort starts back at one slice.
-  const listKey = `${sort}|${JSON.stringify(filterParams)}`;
+  const listKey = `${sort}|${JSON.stringify(gridFilters)}`;
   const [slice, setSlice] = useState({ key: listKey, count: RENDER_SLICE });
   if (slice.key !== listKey) setSlice({ key: listKey, count: RENDER_SLICE });
   const visibleCount = slice.key === listKey ? slice.count : RENDER_SLICE;
@@ -180,20 +192,23 @@ export default function ProductsBrowser({
   useEffect(() => {
     const timer = setTimeout(() => {
       const source = filterSourceRef.current;
-      for (const change of changedFilters(trackedFiltersRef.current, filterParams)) {
+      for (const change of changedFilters(trackedFiltersRef.current, gridFilters)) {
         trackFilterApply({ ...change, resultCount: filtered.length, source });
       }
-      trackedFiltersRef.current = filterParams;
+      trackedFiltersRef.current = gridFilters;
       filterSourceRef.current = "filters";
     }, FILTER_TRACK_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [filterParams, filtered.length]);
+  }, [gridFilters, filtered.length]);
 
   // The header's search, like Back and Forward, can move the URL of an open
   // Catalog without remounting it. Every control here writes the URL as it
   // changes the state, so a URL that disagrees came from outside and wins. The
   // live address is read, not `searchParams`, which can trail fast typing.
   useEffect(() => {
+    // Typing is mid-debounce: the URL is behind the box, not ahead of it, and
+    // adopting it would put the older text back over what was just typed.
+    if (searchWriteRef.current) return;
     const next = readUrl(new URLSearchParams(window.location.search), hasSizeFilter);
     setSort(next.sort);
     setFilterParams((prev) => {
@@ -211,9 +226,15 @@ export default function ProductsBrowser({
     window.history.replaceState(null, "", `${pathname}?${params.toString()}`);
   };
 
+  // The URL follows typing 300 ms after the last key. A replaceState per
+  // keystroke makes Next re-sync its router and re-render the page each time.
   const updateSearch = (value: string) => {
     setFilterParams((prev) => ({ ...prev, ProductName: value }));
-    setUrlParam("ProductName", value);
+    if (searchWriteRef.current) clearTimeout(searchWriteRef.current);
+    searchWriteRef.current = setTimeout(() => {
+      searchWriteRef.current = null;
+      setUrlParam("ProductName", value);
+    }, 300);
   };
 
   const updateSort = (value: SortOption) => {

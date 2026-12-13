@@ -20,13 +20,21 @@ export function useUrlParams() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
+  // Read at call time so `setParams` keeps one identity for the life of the
+  // page. Depending on `searchParams` directly made it a new function on every
+  // URL change, which re-ran every effect and rebuilt every memo downstream
+  // (the Orders table's columns) the moment a search reply landed.
+  const searchParamsRef = useRef(searchParams);
+  useEffect(() => {
+    searchParamsRef.current = searchParams;
+  });
 
   const setParams = useCallback(
     (
       updates: Record<string, string | null>,
       mode: "push" | "replace" = "push"
     ) => {
-      const next = new URLSearchParams(searchParams.toString());
+      const next = new URLSearchParams(searchParamsRef.current.toString());
       for (const [key, value] of Object.entries(updates)) {
         // Defaults are never written to the URL — a bare /admin/orders is the
         // ready-to-ship queue, so callers pass null to drop a param.
@@ -38,7 +46,7 @@ export function useUrlParams() {
         router[mode](qs ? `${pathname}?${qs}` : pathname, { scroll: false });
       });
     },
-    [pathname, router, searchParams]
+    [pathname, router]
   );
 
   /** Replaces the whole query string — used by the tab switch, which clears filters. */
@@ -67,25 +75,41 @@ export function useUrlParams() {
  * the debounce immediately writes it straight back over the one you navigated
  * to. `pushed` remembers our own last write so that resync ignores it.
  */
-export function useDebouncedSearchParam(key: string, value: string) {
+export function useDebouncedSearchParam(
+  key: string,
+  value: string,
+  /** Params dropped whenever the search changes — e.g. `page`, which would
+   *  otherwise point past the end of a shorter result set. */
+  alsoClear: readonly string[] = [],
+) {
   const { setParams } = useUrlParams();
   const [draft, setDraft] = useState(value);
-  const pushed = useRef(value);
+  // Every value we wrote that the URL has not yet settled on. A reply for an
+  // older keystroke ("a" while "ab" is typed) lands after the newer text and
+  // would otherwise be mistaken for the user navigating, resetting the input
+  // to the older text and eating what they typed in between.
+  const inFlight = useRef(new Set<string>());
+  const clearKey = alsoClear.join(",");
 
   useEffect(() => {
     // Nothing to push on mount or once our own update lands (the URL catches
     // up to the local value), so this only fires while typing.
-    if (draft === value) return;
+    if (draft === value) {
+      inFlight.current.clear();
+      return;
+    }
+    if (inFlight.current.has(draft)) return;
     const timer = setTimeout(() => {
-      pushed.current = draft;
-      setParams({ [key]: draft || null }, "replace");
+      inFlight.current.add(draft);
+      const updates: Record<string, string | null> = { [key]: draft || null };
+      for (const other of clearKey ? clearKey.split(",") : []) updates[other] = null;
+      setParams(updates, "replace");
     }, 300);
     return () => clearTimeout(timer);
-  }, [draft, value, key, setParams]);
+  }, [draft, value, key, clearKey, setParams]);
 
   useEffect(() => {
-    if (value === pushed.current) return;
-    pushed.current = value;
+    if (inFlight.current.has(value)) return;
     setDraft(value);
   }, [value]);
 

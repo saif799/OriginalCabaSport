@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Download, Flag, Search } from "lucide-react";
 
 import {
@@ -17,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { formatDA } from "@/lib/format";
 import { formatShopDay } from "@/lib/shopTime";
-import { useUrlParams } from "@/lib/hooks/useUrlParams";
+import { useDebouncedSearchParam, useUrlParams } from "@/lib/hooks/useUrlParams";
 import type { TillSaleLineView, TillSaleView } from "@/lib/till/read";
 import type { DateMode } from "./params";
 
@@ -83,15 +82,7 @@ export function StoreSalesTable({
   soldToday,
 }: StoreSalesTableProps) {
   const { isPending, setParams } = useUrlParams();
-  const [search, setSearch] = useState(query);
-
-  useEffect(() => {
-    if (search === query) return;
-    const timer = setTimeout(() => {
-      setParams({ q: search || null, page: null }, "replace");
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [search, query, setParams]);
+  const [search, setSearch] = useDebouncedSearchParam("q", query, ["page"]);
 
   /** Exports the rows on screen only — the rest of the result set is in the database. */
   const exportCsv = () => {
@@ -377,7 +368,6 @@ export function StoreSalesTable({
                       size="sm"
                       className="mt-3"
                       onClick={() => {
-                        setSearch("");
                         setParams({
                           q: null,
                           date: null,

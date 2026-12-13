@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import ProductMedia from "./ProductMedia";
@@ -36,7 +36,7 @@ const MAX_VISIBLE_SIZES = 5;
  * inert labels inside a link, not buttons, so they never take the ink fill
  * or the hover surface that would suggest they can be picked here.
  */
-export default function ProductCard({
+function ProductCard({
   product,
   className,
   priority = false,
@@ -144,3 +144,7 @@ export default function ProductCard({
     </Link>
   );
 }
+
+// Memoised: the catalog re-renders on every keystroke of its search box, and a
+// card whose product and size filter did not change has nothing new to draw.
+export default memo(ProductCard);
