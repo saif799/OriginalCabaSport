@@ -1,5 +1,6 @@
 import { requireAdmin } from "@/lib/auth/guard";
 import { db } from "@/lib/db";
+import { primaryImageByShoeId } from "@/lib/images";
 import {
   LendedShoes,
   borrower,
@@ -81,7 +82,16 @@ export async function GET(request: Request) {
       )
       .orderBy(shoeModels.modelName, shoes.color, shoeInventory.size);
 
-    return Response.json({ bringBack, give });
+    const images = await primaryImageByShoeId();
+    const withImage = <T extends { shoeId: string }>(row: T) => ({
+      ...row,
+      primaryImageUrl: images.get(row.shoeId) ?? null,
+    });
+
+    return Response.json({
+      bringBack: bringBack.map(withImage),
+      give: give.map(withImage),
+    });
   } catch (error) {
     console.error("Error computing rebalance view:", error);
     return Response.json(

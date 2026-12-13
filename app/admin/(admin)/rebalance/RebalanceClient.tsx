@@ -15,7 +15,13 @@ import AdminPage from "@/components/admin/AdminPage";
 import InventoryTransferDialog, {
   type TransferLine,
 } from "@/components/InventoryTransferDialog";
-import { ArrowLeftRight, HandHeart, RefreshCcw, Undo2 } from "lucide-react";
+import {
+  ArrowLeftRight,
+  HandHeart,
+  ImageIcon,
+  RefreshCcw,
+  Undo2,
+} from "lucide-react";
 
 type BringBackRow = {
   borrowerId: string;
@@ -26,6 +32,7 @@ type BringBackRow = {
   shoeId: string;
   color: string;
   modelName: string;
+  primaryImageUrl: string | null;
   held: number;
 };
 
@@ -36,6 +43,7 @@ type GiveRow = {
   shoeId: string;
   color: string;
   modelName: string;
+  primaryImageUrl: string | null;
 };
 
 type Section = "bring_back" | "give";
@@ -88,12 +96,18 @@ export default function RebalanceClient() {
   const byProduct = useMemo(() => {
     const map = new Map<
       string,
-      { modelName: string; color: string; items: GiveRow[] }
+      {
+        modelName: string;
+        color: string;
+        imageUrl: string | null;
+        items: GiveRow[];
+      }
     >();
     for (const r of give) {
       const g = map.get(r.shoeId) ?? {
         modelName: r.modelName,
         color: r.color,
+        imageUrl: r.primaryImageUrl,
         items: [],
       };
       g.items.push(r);
@@ -196,9 +210,13 @@ export default function RebalanceClient() {
                   {group.items.map((item) => (
                     <div
                       key={item.shoeInventoryId}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm"
+                      className="flex items-center gap-3 rounded-md border p-2 text-sm"
                     >
-                      <div className="flex items-center gap-2">
+                      <Thumb
+                        url={item.primaryImageUrl}
+                        alt={`${item.modelName} ${item.color}`}
+                      />
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <span className="font-medium">
                           {item.modelName} {item.color}
                         </span>
@@ -220,7 +238,11 @@ export default function RebalanceClient() {
         <div className="mt-6 space-y-4">
           {byProduct.map(([shoeId, group]) => (
             <Card key={shoeId}>
-              <CardHeader className="flex flex-row items-center gap-2">
+              <CardHeader className="flex flex-row items-center gap-3">
+                <Thumb
+                  url={group.imageUrl}
+                  alt={`${group.modelName} ${group.color}`}
+                />
                 <CardTitle className="text-base">
                   {group.modelName} {group.color}
                 </CardTitle>
@@ -278,6 +300,28 @@ export default function RebalanceClient() {
         )}
       </Dialog>
     </AdminPage>
+  );
+}
+
+function Thumb({ url, alt }: { url: string | null; alt: string }) {
+  return (
+    <span className="size-16 shrink-0 overflow-hidden rounded-md border bg-muted sm:size-20">
+      {url ? (
+        // Plain <img>, as in the product list: one small fixed size.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={url}
+          alt={alt}
+          loading="lazy"
+          className="size-full object-cover"
+        />
+      ) : (
+        <span className="flex size-full items-center justify-center text-muted-foreground">
+          <ImageIcon className="size-5" />
+          <span className="sr-only">No photo</span>
+        </span>
+      )}
+    </span>
   );
 }
 
