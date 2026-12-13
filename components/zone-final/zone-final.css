@@ -609,12 +609,12 @@ html[dir='rtl'] .zf-seg-fill {
 .zf-size {
   display: inline-flex;
   align-items: center;
-  min-height: 1.25rem;
+  min-height: 1.375rem;
   padding: 0 0.3rem;
   border: var(--zf-ol-w) solid var(--zf-ol-c);
   border-radius: var(--zf-r-chip);
   color: var(--oz-mute);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 500;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -700,6 +700,142 @@ html[dir='rtl'] .zf-std-item:nth-child(even) {
   line-height: 1.35;
 }
 
+/* ── Landing motion ─────────────────────────────────────────────────────────
+   One gesture, the hero copy row's: things come up through a mask. Tied to
+   scroll with view() timelines, so it needs no script and a browser without
+   them (or reduced motion, which globals.css strips) shows the page as it is:
+   every base style above is already the final state. The element a timeline is
+   named on is never the one animated, so its own movement cannot feed back
+   into where it thinks it is. Column stagger is an offset on the range (--c),
+   never a delay. Prices, names and sizes never move. See DESIGN.md, Motion. */
+
+/* The mask. Padding gives accents and Arabic marks room inside the clip. */
+.zf-mask {
+  display: block;
+  overflow: hidden;
+  padding-block: 0.18em;
+  margin-block: -0.18em;
+  view-timeline: --zf-mask block;
+}
+.zf-mask > span {
+  display: block;
+}
+
+/* Column of each item in its grid (2 across on phones, 4 from 900px). */
+.zf-reveal > li {
+  --c: 0;
+  view-timeline: --zf-item block;
+}
+.zf-reveal > li:nth-child(2n) {
+  --c: 1;
+}
+@media (min-width: 900px) {
+  .zf-reveal > li:nth-child(4n + 2) {
+    --c: 1;
+  }
+  .zf-reveal > li:nth-child(4n + 3) {
+    --c: 2;
+  }
+  .zf-reveal > li:nth-child(4n + 4) {
+    --c: 3;
+  }
+}
+
+@keyframes zf-rise {
+  from {
+    transform: translateY(108%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes zf-uncover {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes zf-settle {
+  from {
+    scale: 1.12;
+  }
+  to {
+    scale: 1;
+  }
+}
+@keyframes zf-arrive {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  /* A scrubbed move follows the finger, so it wants a softer curve than the
+     time-based --oz-ease, which would be done within the first 15% of travel. */
+  .zf-mask,
+  .zf-reveal {
+    --scrub: cubic-bezier(0.33, 1, 0.68, 1);
+  }
+  .zf-mask > span {
+    animation: zf-rise var(--scrub) both;
+    animation-timeline: --zf-mask;
+    animation-range: entry 0% cover 34%;
+  }
+
+  /* Photos: the plate stays, the picture uncovers from its bottom edge and
+     settles. `scale` (not `transform`) so the hover zoom still composes. */
+  .zf-reveal .zf-card-img,
+  .zf-reveal .zf-cat {
+    view-timeline: --zf-plate block;
+  }
+  .zf-reveal > li {
+    --range: entry calc(var(--c) * 4%) cover calc(42% + var(--c) * 4%);
+  }
+  .zf-reveal .zf-cat-img {
+    animation: zf-uncover var(--scrub) both;
+    animation-timeline: --zf-plate;
+    animation-range: var(--range);
+  }
+  .zf-reveal .zf-cat-img > img {
+    animation: zf-settle var(--scrub) both;
+    animation-timeline: --zf-plate;
+    animation-range: var(--range);
+  }
+  .zf-reveal .zf-card-img > .oz-zoom {
+    animation: zf-uncover var(--scrub) both, zf-settle var(--scrub) both;
+    animation-timeline: --zf-plate;
+    animation-range: var(--range);
+  }
+  /* The tile's own name arrives once its photo is mostly there. */
+  .zf-reveal .zf-cat-name {
+    animation: zf-arrive var(--scrub) both;
+    animation-timeline: --zf-plate;
+    animation-range: entry calc(22% + var(--c) * 4%) cover calc(50% + var(--c) * 4%);
+  }
+
+  /* Standards: number, title, body, in that order, a row at a time. */
+  .zf-reveal .zf-std-item > * {
+    animation: zf-arrive var(--scrub) both;
+    animation-timeline: --zf-item;
+  }
+  .zf-reveal .zf-std-n {
+    animation-range: entry calc(var(--c) * 3%) cover calc(30% + var(--c) * 3%);
+  }
+  .zf-reveal .zf-std-title {
+    animation-range: entry calc(6% + var(--c) * 3%) cover calc(36% + var(--c) * 3%);
+  }
+  .zf-reveal .zf-std-body {
+    animation-range: entry calc(12% + var(--c) * 3%) cover calc(42% + var(--c) * 3%);
+  }
+}
+
 /* ── Footer (ZdFooter's shape) ──────────────────────────────────────────── */
 
 .zf-foot {
@@ -743,8 +879,45 @@ html[dir='rtl'] .zf-std-item:nth-child(even) {
 .zf-foot li a {
   display: inline-flex;
   align-items: center;
-  gap: 0.35em; /* a flex box drops the space between its text and the number */
+  flex-wrap: wrap; /* the number drops under its label rather than off a narrow column */
+  gap: 0 0.35em; /* a flex box drops the space between its text and the number */
   min-height: 2.75rem;
+}
+.zf-foot-social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.zf-foot-social a {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid rgb(244 243 240 / 0.4); /* ≥3:1 on ink: the button edge is the only cue it is a control */
+  border-radius: var(--zf-r-chip);
+  color: var(--oz-on-ink);
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+.zf-foot-social a:focus-visible {
+  outline: 2px solid var(--oz-on-ink);
+  outline-offset: 3px;
+}
+/* Hover-capable pointers only: on touch a fill would stick after the tap. */
+@media (hover: hover) {
+  .zf-foot-social a:hover {
+    background: var(--oz-on-ink);
+    border-color: var(--oz-on-ink);
+    color: var(--oz-ink);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zf-foot-social a {
+    transition: none;
+  }
 }
 .zf-foot-cols p {
   margin: 0;
@@ -758,7 +931,8 @@ html[dir='rtl'] .zf-std-item:nth-child(even) {
   font-size: min(15.5vw, 16rem);
   line-height: 0.78;
   color: var(--zf-foot-word);
-  margin: 0 -0.02em -0.06em;
+  /* The bottom margin clears the g's descender (it overshoots the 0.78 line box by ~0.15em) so the wordmark never runs into the rule and copyright below. */
+  margin: 0 -0.02em 0.18em;
   white-space: nowrap;
   user-select: none;
 }
@@ -924,6 +1098,7 @@ html[dir='rtl'] .zf-std-item:nth-child(even) {
 }
 .zf-count {
   color: var(--oz-mute);
+  white-space: nowrap;
 }
 .zf-search {
   display: flex;
@@ -1021,9 +1196,15 @@ html[dir='rtl'] .zf-select select {
   font-weight: 600;
 }
 .zf-empty {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
   padding-block: 4rem;
   color: var(--oz-mute);
   text-align: center;
+}
+.zf-empty .zf-chip {
+  color: var(--oz-ink);
 }
 .zf-grid-cat {
   padding-top: 1rem;

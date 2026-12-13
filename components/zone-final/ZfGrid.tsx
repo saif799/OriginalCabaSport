@@ -24,7 +24,9 @@ export default async function ZfGrid({ lng, items }: { lng: Locale; items: WallI
       <div className="zf-wrap">
         <div className="zf-head">
           <h2 id="zf-new" className="oz-heading zf-h2">
-            {t("zone.featured.heading")}
+            <span className="zf-mask">
+              <span>{t("zone.featured.heading")}</span>
+            </span>
           </h2>
           <Link href={localePath(lng, "/products")} className="group oz-label zf-more">
             <span className="oz-link">{t("zone.featured.viewAll")}</span>
@@ -32,7 +34,7 @@ export default async function ZfGrid({ lng, items }: { lng: Locale; items: WallI
           </Link>
         </div>
 
-        <ul className="zf-grid">
+        <ul className="zf-grid zf-reveal">
           {items.map((it, i) => {
             const p = it.product;
             return (

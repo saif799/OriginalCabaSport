@@ -468,12 +468,20 @@
   font-size: max(18px, calc(40 * var(--u)));
   line-height: 1.5;
   letter-spacing: 0.01em;
-  border-bottom: 1px solid rgb(255 255 255 / 0.35);
-  transition: border-color 0.3s ease;
+  /* A faint line with a bright one drawn along it from the inline-start edge. */
+  border-bottom: 1px solid transparent;
+  background:
+    linear-gradient(#fff, #fff) 0 100% / 0 1px no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.35)) 0 100% / 100% 1px no-repeat;
+  background-origin: border-box;
+  transition: background-size 0.55s var(--oz-ease);
+}
+html[dir="rtl"] .zfa-cta {
+  background-position: 100% 100%, 100% 100%;
 }
 .zfa-cta:hover,
 .zfa-cta:focus-visible {
-  border-bottom-color: rgb(255 255 255 / 0.75);
+  background-size: 100% 1px, 100% 1px;
 }
 .zfa-cta:focus-visible,
 .zfa-nav:focus-visible,

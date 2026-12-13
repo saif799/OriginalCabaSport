@@ -11,9 +11,11 @@ export default async function ZfStandards({ lng }: { lng: Locale }) {
     <section aria-labelledby="zf-std" className="zf-sec">
       <div className="zf-wrap">
         <h2 id="zf-std" className="oz-heading zf-h2">
-          {t("zoneFinal.standards.heading")}
+          <span className="zf-mask">
+            <span>{t("zoneFinal.standards.heading")}</span>
+          </span>
         </h2>
-        <ol className="zf-std">
+        <ol className="zf-std zf-reveal">
           {POINTS.map((key, i) => (
             <li key={key} className="zf-std-item">
               <span className="zf-std-n oz-label" dir="ltr" aria-hidden>

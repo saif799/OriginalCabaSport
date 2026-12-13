@@ -630,8 +630,23 @@ The footer uses an on-ink outline. The hero uses a 2px white outline offset 4px.
   - The first BASKET photo loads with `fetchPriority="high"`. The others load at
     low or auto priority.
   - Keep new effects in CSS or the Web Animations API. No animation libraries.
-- **What does not animate:** prices, grids, product cards on load, and page
-  sections on scroll.
+- **Landing sections, one gesture: things come up through a mask** (the hero
+  copy row's move, reused). Scroll-driven CSS only (`animation-timeline:
+  view()` inside `@supports`, so a browser without it simply shows the page);
+  no script. The base styles are the final state, so a failed or reduced-motion
+  render shows everything. Classes `zf-mask` / `zf-reveal` in `zone-final.css`,
+  added only by the landing's own components:
+  - Section headings rise out of a line mask.
+  - Category photos and "New in" photos uncover bottom-up (`clip-path`) while the
+    image settles from 1.12 to 1, with column stagger (a `--c` offset on the
+    range, never a delay, capped at three steps of 5%).
+  - Standards items bring their number, title and body in that order.
+  - Touch press (`:active`, `(hover: none)`) and keyboard focus give the same
+    image zoom as hover.
+  - The hero CTA's underline draws from the inline-start edge on hover/focus.
+- **What does not animate:** prices, product names, size chips and colour names
+  (text on a card is never hidden or moved), anything on a timer, the Catalogs,
+  the product page and the footer.
 
 ## Imagery
 
@@ -721,7 +736,7 @@ The footer uses an on-ink outline. The hero uses a 2px white outline offset 4px.
 | --- | --- |
 | `/` (`app/(storefront)/[lng]/page.tsx`) | Original Zone landing: `ZfShell` → Airzone hero (`data-oz-hero`) → `ZfCategories` → `ZfGrid` (New in) → `ZfStandards` → footer. It replaced the Collections-grid homepage of ADR-0006 and its FAQ section. |
 | `/products`, `/clothes`, `/accessories` (`components/storefront/CatalogPage.tsx`) | Original Zone: `ZfShell` → `ZfCatalog`. |
-| `/product/[shoeId]` | Being restyled into this look. It **must** follow every rule here, sit in `ZfShell`, and be added to `OWN_CHROME`. |
+| `/product/[shoeId]` | Original Zone: `ZfShell` → gallery, title and price, size picker and order form (`components/zone-final/zf-product.css`). In `OWN_CHROME`. |
 | `/collection/[slug]`, `/order/[orderId]/confirm` | Still legacy Court Line under the shared `StoreNav` / `StoreFooter`. Move them to this look when they are next touched. Do not extend Court Line. |
 
 ## Legacy: Court Line

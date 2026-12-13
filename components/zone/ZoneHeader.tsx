@@ -133,7 +133,7 @@ export default function ZoneHeader({
             {menuOpen ? <X className="size-5" strokeWidth={1.5} /> : <Menu className="size-5" strokeWidth={1.5} />}
           </button>
           <nav aria-label={t("zone.nav.label")} className="hidden lg:block">
-            <ul className="flex items-center gap-7">
+            <ul className="flex items-center gap-5 xl:gap-7">
               {items.map((item) => (
                 <li key={item.label}>
                   <Link href={item.href} className="oz-link oz-label">

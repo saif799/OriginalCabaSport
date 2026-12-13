@@ -172,12 +172,12 @@ html[lang|='ar'] .zf-pdp-h {
   display: inline-grid;
   place-items: center;
   flex: none;
-  min-width: 1.375rem;
-  height: 1.375rem;
+  min-width: 1.5rem;
+  height: 1.5rem;
   padding: 0 0.25rem;
   border: 1px solid var(--oz-ink);
   border-radius: var(--zf-r-chip);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -349,7 +349,7 @@ html[dir='rtl'] .zf-pdp-sizes {
 }
 .zf-mode-fees {
   color: var(--oz-mute);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 .zf-mode {
@@ -553,7 +553,7 @@ html[dir='rtl'] .zf-pdp-sizes {
 .zf-pdp-bar-price > :first-child,
 .zf-pdp-bar-meta {
   color: var(--oz-mute);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 .zf-pdp-bar-price > :last-child {
   font-size: 1.125rem;
@@ -708,7 +708,7 @@ html[lang|='ar'] .zf-pdp-bar .oz-btn {
   border-radius: var(--zf-r-chip);
   background: var(--zf-accent);
   color: var(--zf-on-accent);
-  font-size: 0.625rem;
+  font-size: 0.75rem;
 }
 .zf-gal-count {
   position: absolute;
@@ -718,7 +718,7 @@ html[lang|='ar'] .zf-pdp-bar .oz-btn {
   border: 1px solid var(--oz-line);
   border-radius: var(--zf-r-chip);
   background: var(--oz-paper);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;

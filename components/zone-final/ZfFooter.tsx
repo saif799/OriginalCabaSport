@@ -4,6 +4,7 @@ import { localePath, type Locale } from "@/i18n.config";
 import { BRAND, SOCIAL } from "@/lib/storefront/seo";
 import { CATALOG_PATHS } from "@/lib/storefront/catalogs";
 import Ltr from "@/components/storefront/Ltr";
+import { SOCIAL_ICONS } from "@/components/storefront/SocialIcons";
 
 /**
  * /zone-alt-d's footer (ZdFooter): the catalog doors, how to reach the shop,
@@ -19,6 +20,11 @@ export default async function ZfFooter({ lng }: { lng: Locale }) {
     { href: localePath(lng, CATALOG_PATHS.clothes), label: t("zone.nav.clothes") },
     { href: localePath(lng, CATALOG_PATHS.accessories), label: t("zone.nav.accessories") },
   ];
+
+  // An unset SOCIAL url is dropped, never linked to "#".
+  const socials = (["instagram", "facebook", "tiktok"] as const)
+    .map((key) => ({ key, href: SOCIAL[key] }))
+    .filter((s) => s.href);
 
   return (
     <footer className="zf-foot">
@@ -44,14 +50,26 @@ export default async function ZfFooter({ lng }: { lng: Locale }) {
                   {t("zone.footer.whatsapp")} <Ltr>+{BRAND.whatsapp}</Ltr>
                 </a>
               </li>
-              {SOCIAL.instagram && (
-                <li>
-                  <a href={SOCIAL.instagram} target="_blank" rel="noopener noreferrer" className="oz-link">
-                    {t("zone.footer.instagram")}
-                  </a>
-                </li>
-              )}
             </ul>
+            {socials.length > 0 && (
+              <div className="zf-foot-social">
+                {socials.map(({ key, href }) => {
+                  const Icon = SOCIAL_ICONS[key];
+                  return (
+                    <a
+                      key={key}
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={t(`zone.footer.${key}`)}
+                      title={t(`zone.footer.${key}`)}
+                    >
+                      <Icon aria-hidden width={18} height={18} strokeWidth={1.75} />
+                    </a>
+                  );
+                })}
+              </div>
+            )}
           </div>
           <div>
             <h2 className="zf-foot-h oz-label">{t("zone.footer.delivery")}</h2>

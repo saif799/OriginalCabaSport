@@ -547,42 +547,44 @@ export default function OrderForm({
         )}
       </div>
 
-      <div className="zf-sum">
-        <h3 className="oz-label zf-sum-h">{t("summary.heading")}</h3>
-        <div className="zf-sum-row">
-          <span>{t("summary.price")}</span>
-          <Ltr>{selectedSize ? formatDZD(productPrice) : t("summary.empty")}</Ltr>
-        </div>
-        <div className="zf-sum-row">
-          <span>{t("summary.delivery")}</span>
-          {codeWilaya ? (
-            hasTarif ? (
-              <Ltr>{formatDZD(fee)}</Ltr>
+      {/* Nothing to add up until a size is chosen: a block of dashes before
+          that is noise, so the summary appears with the first real figure. */}
+      {selectedSize && (
+        <div className="zf-sum">
+          <h3 className="oz-label zf-sum-h">{t("summary.heading")}</h3>
+          <div className="zf-sum-row">
+            <span>{t("summary.price")}</span>
+            <Ltr>{formatDZD(productPrice)}</Ltr>
+          </div>
+          <div className="zf-sum-row">
+            <span>{t("summary.delivery")}</span>
+            {codeWilaya ? (
+              hasTarif ? (
+                <Ltr>{formatDZD(fee)}</Ltr>
+              ) : (
+                <span>{t("summary.calculating")}</span>
+              )
             ) : (
-              <span>{t("summary.calculating")}</span>
-            )
-          ) : (
-            <Ltr>{t("summary.empty")}</Ltr>
-          )}
+              <Ltr>{t("summary.empty")}</Ltr>
+            )}
+          </div>
+          <div className="zf-sum-row zf-sum-total">
+            <span>{t("summary.total")}</span>
+            {feeKnown ? (
+              <Ltr>{formatDZD(total)}</Ltr>
+            ) : (
+              <span>
+                <Trans
+                  t={t}
+                  i18nKey="summary.totalBeforeFee"
+                  values={{ price: formatDZD(productPrice) }}
+                  components={[<Ltr key="price" />]}
+                />
+              </span>
+            )}
+          </div>
         </div>
-        <div className="zf-sum-row zf-sum-total">
-          <span>{t("summary.total")}</span>
-          {!selectedSize ? (
-            <Ltr>{t("summary.empty")}</Ltr>
-          ) : feeKnown ? (
-            <Ltr>{formatDZD(total)}</Ltr>
-          ) : (
-            <span>
-              <Trans
-                t={t}
-                i18nKey="summary.totalBeforeFee"
-                values={{ price: formatDZD(productPrice) }}
-                components={[<Ltr key="price" />]}
-              />
-            </span>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* By the CTA, not the heading: that is where the customer is looking
           after a tap, and the effect above scrolls it in after a tap on the

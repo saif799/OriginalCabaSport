@@ -848,6 +848,17 @@ html[dir='rtl'] .oz-link {
     opacity: 1;
   }
 }
+/* Keyboard focus gets the same zoom as hover; a touch press gets a quick one,
+ * since the tap is the only acknowledgement before the page changes. */
+.group:focus-visible .oz-zoom {
+  transform: scale(1.04);
+}
+@media (hover: none) {
+  .group:active .oz-zoom {
+    transform: scale(1.03);
+    transition-duration: 0.18s;
+  }
+}
 .oz-swap {
   opacity: 0;
   transition: opacity 0.5s var(--oz-ease);

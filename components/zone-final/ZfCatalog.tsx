@@ -25,7 +25,8 @@ type SortOption = "nouveautes" | "prix-asc" | "prix-desc";
 
 /** Cards rendered up front and per scroll step; divisible by 2, 3 and 4 columns. */
 const RENDER_SLICE = 24;
-const IMAGE_SIZES = "(min-width: 1280px) 22vw, (min-width: 900px) 30vw, 50vw";
+// The rail takes 15rem from 1024px up, so a column is narrower than its vw share looks.
+const IMAGE_SIZES = "(min-width: 1280px) 19vw, (min-width: 1024px) 25vw, (min-width: 900px) 30vw, 50vw";
 
 export type OtherKindProducts = { kind: Kind; products: { modelName: string; color: string }[] };
 
@@ -49,7 +50,7 @@ function filteredPrice(product: StorefrontProduct, sizes: string[]): number {
 }
 
 /**
- * The /products-final catalog: the live Catalog's behaviour (ProductsBrowser:
+ * The catalog (/products, /clothes, /accessories): the live Catalog's behaviour (ProductsBrowser:
  * search, size bar, model/size/price filters, sort, URL-kept state, slice
  * rendering) in the /zone-final world — ZfCards, the look tokens, a native
  * <dialog> for the phone filter sheet so it stays inside [data-zf] and
@@ -146,6 +147,10 @@ export default function ZfCatalog({
     setFilters((prev) => ({ ...prev, sizes }));
     setUrlParam("sizes", sizes.length > 0 ? sizes.join(",") : null);
   };
+  const clearEverything = () => {
+    setFilters({ models: [], sizes: [], minPrice: null, maxPrice: null, ProductName: "" });
+    for (const key of ["models", "sizes", "minPrice", "maxPrice", "ProductName"]) setUrlParam(key, null);
+  };
   const toggleSize = (token: string) =>
     setSizes(filters.sizes.includes(token) ? filters.sizes.filter((s) => s !== token) : [...filters.sizes, token]);
 
@@ -172,6 +177,7 @@ export default function ZfCatalog({
         maxPlaceholder: t("filters.maxPlaceholder"),
         remove: (label) => t("filters.remove", { label }),
         empty: t("filters.noModel"),
+        clearAll: t("filters.clearAll"),
       }}
       accentClassName="text-(--oz-ink)"
       accentHex="var(--oz-ink)"
@@ -233,7 +239,7 @@ export default function ZfCatalog({
                   <option value="prix-desc">{t("sort.priceDesc")}</option>
                 </select>
               </label>
-              <button type="button" className="zf-chip zf-filter-btn" onClick={() => {
+              <button type="button" className="zf-chip zf-filter-btn" aria-haspopup="dialog" onClick={() => {
                   const d = dialog.current;
                   if (!d) return;
                   d.showModal();
@@ -290,7 +296,12 @@ export default function ZfCatalog({
         {products.length === 0 ? (
           <p className="zf-empty">{t(`emptyCatalog.${kind}`)}</p>
         ) : sorted.length === 0 ? (
-          <p className="zf-empty">{t("empty")}</p>
+          <div className="zf-empty">
+            <p>{t("empty")}</p>
+            <button type="button" className="zf-chip" onClick={clearEverything}>
+              {t("filters.clearAll")}
+            </button>
+          </div>
         ) : (
           <>
             <ul className="zf-grid zf-grid-cat">

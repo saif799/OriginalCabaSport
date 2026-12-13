@@ -45,6 +45,7 @@
     "maxPlaceholder": "prix max",
     "remove": "Retirer {{label}}",
     "noModel": "Aucun modèle",
+    "clearAll": "Tout effacer",
     "apply_one": "Voir le {{count}} résultat",
     "apply_other": "Voir les {{count}} résultats"
   },

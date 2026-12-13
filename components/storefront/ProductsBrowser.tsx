@@ -276,6 +276,7 @@ export default function ProductsBrowser({
     maxPlaceholder: t("filters.maxPlaceholder"),
     remove: (label: string) => t("filters.remove", { label }),
     empty: t("filters.noModel"),
+    clearAll: t("filters.clearAll"),
   };
 
   const activeFilterCount =

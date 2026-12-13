@@ -33,6 +33,8 @@ type FilterLabels = {
   remove?: (label: string) => string;
   /** Shown when the model list has no matches. */
   empty?: string;
+  /** Names the clear-all control. */
+  clearAll?: string;
 };
 
 /** A group of size chips under one heading. */
@@ -107,6 +109,7 @@ export default function FilterTool<Size extends number | string = number>({
     // every string needs an English default rather than a French one.
     remove: labels?.remove ?? ((label: string) => `Remove ${label}`),
     empty: labels?.empty ?? "No model",
+    clearAll: labels?.clearAll ?? "Clear all",
   };
 
   const sections: FilterSizeSection<Size>[] = sizeSections ?? [
@@ -488,7 +491,9 @@ export default function FilterTool<Size extends number | string = number>({
         </h3>
         <div className="flex items-center space-x-2">
           {hasActiveFilters && (
-            <X strokeWidth={1.8} className={cn("cursor-pointer", accentClassName)} onClick={clearAll} />
+            <button type="button" onClick={clearAll} aria-label={resolvedLabels.clearAll} className="cursor-pointer">
+              <X strokeWidth={1.8} className={accentClassName} />
+            </button>
           )}
           <Filter className="size-6" color={hasActiveFilters ? accentHex : mutedHex} strokeWidth={2} />
         </div>
@@ -510,7 +515,7 @@ export default function FilterTool<Size extends number | string = number>({
               className="sf-body text-xs font-medium underline underline-offset-4"
               style={{ color: accentHex }}
             >
-              Tout effacer
+              {resolvedLabels.clearAll}
             </button>
           </div>
           <div className="flex flex-wrap gap-2">

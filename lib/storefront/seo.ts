@@ -50,9 +50,9 @@ export const BRAND = {
  * (NEXT_PUBLIC_WHATSAPP_NUMBER), the same number the order form uses.
  */
 export const SOCIAL: { instagram: string; facebook: string; tiktok: string } = {
-  instagram: "",
-  facebook: "",
-  tiktok: "",
+  instagram: "https://www.instagram.com/originalcabasport_dz",
+  facebook: "https://www.facebook.com/share/1FGScY7sgX/",
+  tiktok: "https://www.tiktok.com/@original.caba.sport.dz",
 };
 
 /**

@@ -49,6 +49,7 @@
     "maxPlaceholder": "أعلى سعر",
     "remove": "إزالة {{label}}",
     "noModel": "لا يوجد موديل",
+    "clearAll": "مسح الكل",
     "apply_zero": "لا توجد نتائج",
     "apply_one": "عرض النتيجة الوحيدة",
     "apply_two": "عرض النتيجتين",
