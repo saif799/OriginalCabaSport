@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Delete, Loader2, Lock } from "lucide-react";
+import { Loader2, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -14,11 +14,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 const PIN_LENGTH = 6;
-const PAD_DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 /**
- * The one sign-in screen (ADR-0015): a PIN pad, which alone says who is
- * signing in, with the Owner's password beside it.
+ * The one sign-in screen (ADR-0015): a PIN field, which alone says who is
+ * signing in, with the Owner's password beside it. No on-screen pad: the PIN is
+ * typed on the keyboard, and the sixth digit signs in.
  */
 export default function LoginForm({ next }: { next?: string }) {
   const [mode, setMode] = useState<"pin" | "password">("pin");
@@ -143,30 +143,12 @@ export default function LoginForm({ next }: { next?: string }) {
           )}
 
           {mode === "pin" ? (
-            <div className="grid grid-cols-3 gap-2">
-              {PAD_DIGITS.map((digit) => (
-                <PadKey
-                  key={digit}
-                  onClick={() => enterPin(value + digit)}
-                  disabled={submitting}
-                >
-                  {digit}
-                </PadKey>
-              ))}
-              <span className="flex items-center justify-center">
-                {submitting && <Loader2 className="h-5 w-5 animate-spin" />}
-              </span>
-              <PadKey onClick={() => enterPin(value + "0")} disabled={submitting}>
-                0
-              </PadKey>
-              <PadKey
-                onClick={() => setValue(value.slice(0, -1))}
-                disabled={submitting}
-                aria-label="Delete the last digit"
-              >
-                <Delete className="h-5 w-5" />
-              </PadKey>
-            </div>
+            submitting && (
+              <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Signing in…
+              </p>
+            )
           ) : (
             <Button type="submit" className="w-full" disabled={submitting}>
               {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -186,16 +168,5 @@ export default function LoginForm({ next }: { next?: string }) {
         </Button>
       </CardContent>
     </Card>
-  );
-}
-
-function PadKey(props: React.ComponentProps<typeof Button>) {
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      className="h-14 text-xl"
-      {...props}
-    />
   );
 }
