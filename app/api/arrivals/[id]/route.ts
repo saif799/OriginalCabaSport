@@ -8,6 +8,7 @@ import {
   shoes,
 } from "@/lib/schema";
 import { eq } from "drizzle-orm";
+import { getArrivalCosts } from "@/lib/arrivals/costs";
 
 export async function GET(
   request: Request,
@@ -33,6 +34,7 @@ export async function GET(
       .select({
         id: arrivalItems.id,
         received: arrivalItems.quantity,
+        cost: arrivalItems.cost,
         inventoryId: shoeInventory.id,
         size: shoeInventory.size,
         currentStock: shoeInventory.quantity,
@@ -49,7 +51,8 @@ export async function GET(
       .innerJoin(shoeModels, eq(shoes.modelId, shoeModels.id))
       .where(eq(arrivalItems.arrivalId, id));
 
-    return Response.json({ ...arrival, items });
+    // Cost rides here because only the Arrivages page opens this route.
+    return Response.json({ ...arrival, items, costLines: await getArrivalCosts(id) });
   } catch (error) {
     console.error("Failed to fetch arrival:", error);
     return Response.json(

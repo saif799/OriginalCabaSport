@@ -13,7 +13,7 @@ import { and, asc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 
 import { compareSizes, type Kind, type SizeScale } from "@/lib/catalog/kinds";
 import { db, type Executor } from "@/lib/db";
-import { resolveProductPrice } from "@/lib/helpers";
+import { resolveCost, resolveProductPrice } from "@/lib/helpers";
 import { shoeInventory, shoeModels, shoes } from "@/lib/schema";
 
 export type TillSize = {
@@ -25,6 +25,8 @@ export type TillSize = {
   price: number | null;
   /** The size carries a price of its own, apart from the colour's. */
   ownPrice: boolean;
+  /** The resolved Cost (null: no cost). Present only for those who may see Cost. */
+  cost?: number | null;
 };
 
 export type TillColour = {
@@ -39,6 +41,8 @@ export type TillColour = {
   /** The colour's price, before any size's own; null when unpriced. */
   price: number | null;
   sizes: TillSize[];
+  /** The colour's Cost, before any size's own. Present only for those who may see Cost. */
+  cost?: number | null;
   otherColours: { id: string; color: string; productCode: number | null }[];
 };
 
@@ -47,10 +51,17 @@ export const SEARCH_LIMIT = 12;
 
 const positive = (price: number) => (price > 0 ? price : null);
 
+/**
+ * `withCost` adds Cost (ADR-0017). The route passes `canSeeCost` of the
+ * Session: Cost never reaches anyone else, and the Labels page never asks.
+ */
+export type LookupOptions = { withCost?: boolean };
+
 async function loadColours(
   exec: typeof db,
   where: SQL | undefined,
   limit: number,
+  { withCost = false }: LookupOptions = {},
 ): Promise<TillColour[]> {
   const colours = await exec
     .select({
@@ -65,6 +76,8 @@ async function loadColours(
       sizeScale: shoeModels.sizeScale,
       basePrice: shoeModels.basePrice,
       modelArchived: shoeModels.archived,
+      colourCost: shoes.cost,
+      modelCost: shoeModels.cost,
     })
     .from(shoes)
     .innerJoin(shoeModels, eq(shoes.modelId, shoeModels.id))
@@ -85,6 +98,7 @@ async function loadColours(
       size: shoeInventory.size,
       quantity: shoeInventory.quantity,
       sizePrice: shoeInventory.priceOverride,
+      sizeCost: shoeInventory.cost,
     })
     .from(shoeInventory)
     .where(
@@ -114,6 +128,7 @@ async function loadColours(
     productCode: c.productCode,
     archived: c.colourArchived || c.modelArchived,
     price: positive(resolveProductPrice(c.basePrice, c.colourPrice, null)),
+    ...(withCost && { cost: resolveCost(c.modelCost, c.colourCost, null) }),
     sizes: sizes
       .filter((s) => s.shoeId === c.id)
       .map((s) => ({
@@ -124,6 +139,7 @@ async function loadColours(
           resolveProductPrice(c.basePrice, c.colourPrice, s.sizePrice),
         ),
         ownPrice: s.sizePrice != null,
+        ...(withCost && { cost: resolveCost(c.modelCost, c.colourCost, s.sizeCost) }),
       }))
       .sort((a, b) => compareSizes(a.size, b.size)),
     otherColours: siblings
@@ -136,6 +152,7 @@ async function loadColours(
 export async function findByProductCode(
   code: string,
   exec: Executor = db,
+  options: LookupOptions = {},
 ): Promise<TillColour | null> {
   const typed = code.trim();
   if (!/^\d{6}$/.test(typed)) return null;
@@ -143,6 +160,7 @@ export async function findByProductCode(
     exec as typeof db,
     eq(shoes.productCode, Number(typed)),
     1,
+    options,
   );
   return colour ?? null;
 }
@@ -151,8 +169,9 @@ export async function findByProductCode(
 export async function findColourById(
   id: string,
   exec: Executor = db,
+  options: LookupOptions = {},
 ): Promise<TillColour | null> {
-  const [colour] = await loadColours(exec as typeof db, eq(shoes.id, id), 1);
+  const [colour] = await loadColours(exec as typeof db, eq(shoes.id, id), 1, options);
   return colour ?? null;
 }
 
@@ -198,6 +217,7 @@ export async function findColoursByIds(
 export async function searchTill(
   query: string,
   exec: Executor = db,
+  options: LookupOptions = {},
 ): Promise<TillColour[]> {
   const words = query.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
@@ -207,7 +227,7 @@ export async function searchTill(
       return or(ilike(shoeModels.modelName, like), ilike(shoes.color, like));
     }),
   );
-  return loadColours(exec as typeof db, where, SEARCH_LIMIT);
+  return loadColours(exec as typeof db, where, SEARCH_LIMIT, options);
 }
 
 /** What a Basket line needs to show about one size: its name, count and price. */

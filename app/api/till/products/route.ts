@@ -1,4 +1,5 @@
-import { requireAdmin } from "@/lib/auth/guard";
+import { getSession, requireAdmin } from "@/lib/auth/guard";
+import { canSeeCost } from "@/lib/auth/pages";
 import {
   coloursOfModel,
   findByProductCode,
@@ -17,10 +18,13 @@ export async function GET(request: Request) {
   if (denied) return denied;
 
   const params = new URL(request.url).searchParams;
+  // Cost only for the Owner and whoever holds a page that shows it (ADR-0017).
+  const session = await getSession();
+  const options = { withCost: session ? canSeeCost(session) : false };
   try {
     const code = params.get("code");
     if (code !== null) {
-      const colour = await findByProductCode(code);
+      const colour = await findByProductCode(code, undefined, options);
       return Response.json({ colours: colour ? [colour] : [] });
     }
     const model = params.get("model");
@@ -29,10 +33,10 @@ export async function GET(request: Request) {
     }
     const id = params.get("id");
     if (id !== null) {
-      const colour = await findColourById(id);
+      const colour = await findColourById(id, undefined, options);
       return Response.json({ colours: colour ? [colour] : [] });
     }
-    return Response.json({ colours: await searchTill(params.get("q") ?? "") });
+    return Response.json({ colours: await searchTill(params.get("q") ?? "", undefined, options) });
   } catch (error) {
     console.error("Till lookup failed:", error);
     return Response.json({ error: "Lookup failed" }, { status: 500 });

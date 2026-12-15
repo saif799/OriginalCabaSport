@@ -10,6 +10,7 @@ import {
   stockMovements,
 } from "@/lib/schema";
 import { ArrivalError, saveArrival } from "@/lib/arrivals/saveArrival";
+import { resolveCost } from "@/lib/helpers";
 import { createTestDb, type TestDb } from "../testDb";
 import type { Executor } from "@/lib/db";
 
@@ -559,5 +560,190 @@ describe("saveArrival: the Model's Size Scale", () => {
     await save([{ mode: "existing", shoeId: white.id, sizes: [{ size: "42.0", quantity: 2 }] }]);
 
     expect(await stockOf(white.id)).toEqual({ "42": 3 });
+  });
+});
+
+/** The Cost each size of one colour resolves to in the catalog, as `{ size: cost }`. */
+async function costOf(shoeId: string) {
+  const rows = await db
+    .select({
+      size: shoeInventory.size,
+      sizeCost: shoeInventory.cost,
+      colourCost: shoes.cost,
+      modelCost: shoeModels.cost,
+    })
+    .from(shoeInventory)
+    .innerJoin(shoes, eq(shoeInventory.shoeId, shoes.id))
+    .innerJoin(shoeModels, eq(shoes.modelId, shoeModels.id))
+    .where(eq(shoeInventory.shoeId, shoeId));
+  return Object.fromEntries(
+    rows.map((r) => [r.size, resolveCost(r.modelCost, r.colourCost, r.sizeCost)]),
+  );
+}
+
+/** The Arrivage Cost of every size one arrivage received, as `{ size: cost }` per colour. */
+async function arrivageCostsOf(arrivalId: string) {
+  const rows = await db
+    .select({ shoeId: shoeInventory.shoeId, size: shoeInventory.size, cost: arrivalItems.cost })
+    .from(arrivalItems)
+    .innerJoin(shoeInventory, eq(arrivalItems.shoeInventoryId, shoeInventory.id))
+    .where(eq(arrivalItems.arrivalId, arrivalId));
+  const out: Record<string, Record<string, number | null>> = {};
+  for (const r of rows) (out[r.shoeId] ??= {})[r.size] = r.cost;
+  return out;
+}
+
+describe("saveArrival: Arrivage Cost and the last Cost paid", () => {
+  it("stores a line's Cost on every size it received and makes it the colour's Cost", async () => {
+    const model = await seedModel("Air Force 1");
+    const red = await seedColour(model.id, "Red", { "42": 1 });
+
+    const { arrivalId } = await save([
+      { mode: "existing", shoeId: red.id, cost: 6000, sizes: [
+        { size: "42", quantity: 2 },
+        { size: "43", quantity: 1 },
+      ] },
+    ]);
+
+    expect(await arrivageCostsOf(arrivalId)).toEqual({ [red.id]: { "42": 6000, "43": 6000 } });
+    expect(await costOf(red.id)).toEqual({ "42": 6000, "43": 6000 });
+  });
+
+  it("gives a new colour and its new sizes the line's Cost", async () => {
+    const model = await seedModel("Air Max", { cost: 5000 });
+
+    const { arrivalId, created } = await save([
+      { mode: "new", modelId: model.id, color: "Blue", cost: 5500, sizes: [{ size: "40", quantity: 3 }] },
+    ]);
+
+    expect(await arrivageCostsOf(arrivalId)).toEqual({ [created[0].shoeId]: { "40": 5500 } });
+    expect(await costOf(created[0].shoeId)).toEqual({ "40": 5500 });
+  });
+
+  it("stores a size's own Cost and makes it that size's Cost", async () => {
+    const model = await seedModel("Air Force 1");
+    const red = await seedColour(model.id, "Red");
+
+    const { arrivalId } = await save([
+      { mode: "existing", shoeId: red.id, cost: 6000, sizes: [
+        { size: "42", quantity: 1 },
+        { size: "46", quantity: 1, cost: 6500 },
+      ] },
+    ]);
+
+    expect(await arrivageCostsOf(arrivalId)).toEqual({ [red.id]: { "42": 6000, "46": 6500 } });
+    expect(await costOf(red.id)).toEqual({ "42": 6000, "46": 6500 });
+  });
+
+  it("takes a received size's old own Cost away, so the colour's new one applies", async () => {
+    const model = await seedModel("Air Force 1");
+    const red = await seedColour(model.id, "Red", {}, { cost: 5000 });
+    await db.insert(shoeInventory).values({ shoeId: red.id, size: "46", quantity: 0, cost: 5800 });
+
+    await save([
+      { mode: "existing", shoeId: red.id, cost: 6000, sizes: [{ size: "46", quantity: 1 }] },
+    ]);
+
+    expect(await costOf(red.id)).toEqual({ "46": 6000 });
+  });
+
+  it("leaves the own Cost of a size the arrivage did not receive", async () => {
+    const model = await seedModel("Air Force 1");
+    const red = await seedColour(model.id, "Red", {}, { cost: 5000 });
+    await db.insert(shoeInventory).values([
+      { shoeId: red.id, size: "42", quantity: 0 },
+      { shoeId: red.id, size: "46", quantity: 0, cost: 5800 },
+    ]);
+
+    await save([
+      { mode: "existing", shoeId: red.id, cost: 6000, sizes: [{ size: "42", quantity: 1 }] },
+    ]);
+
+    expect(await costOf(red.id)).toEqual({ "42": 6000, "46": 5800 });
+  });
+
+  it("stores no cost for a blank line and leaves the catalog as it was", async () => {
+    const model = await seedModel("Air Force 1", { cost: 4000 });
+    const red = await seedColour(model.id, "Red", {}, { cost: 5000 });
+    await db.insert(shoeInventory).values({ shoeId: red.id, size: "46", quantity: 0, cost: 5800 });
+
+    const { arrivalId } = await save([
+      { mode: "existing", shoeId: red.id, sizes: [
+        { size: "42", quantity: 1 },
+        { size: "46", quantity: 1 },
+      ] },
+    ]);
+
+    expect(await arrivageCostsOf(arrivalId)).toEqual({ [red.id]: { "42": null, "46": null } });
+    expect(await costOf(red.id)).toEqual({ "42": 5000, "46": 5800 });
+  });
+
+  it("keeps one Cost per size when one colour is staged on two lines", async () => {
+    const model = await seedModel("Air Force 1");
+    const red = await seedColour(model.id, "Red");
+
+    const { arrivalId } = await save([
+      { mode: "existing", shoeId: red.id, cost: 6000, sizes: [{ size: "42", quantity: 1 }] },
+      { mode: "new", modelId: model.id, color: "red", cost: 6000, sizes: [{ size: "42", quantity: 1 }] },
+    ]);
+
+    expect(await receivedIn(arrivalId)).toEqual({ [red.id]: { "42": 2 } });
+    expect(await arrivageCostsOf(arrivalId)).toEqual({ [red.id]: { "42": 6000 } });
+  });
+
+  it("leaves the catalog alone for sizes that came on a blank line of a costed colour", async () => {
+    const model = await seedModel("Air Force 1");
+    const red = await seedColour(model.id, "Red", {}, { cost: 5000 });
+    await db.insert(shoeInventory).values({ shoeId: red.id, size: "46", quantity: 0, cost: 5800 });
+
+    await save([
+      { mode: "existing", shoeId: red.id, cost: 6000, sizes: [{ size: "42", quantity: 1 }] },
+      { mode: "existing", shoeId: red.id, sizes: [{ size: "46", quantity: 1 }] },
+    ]);
+
+    expect(await costOf(red.id)).toEqual({ "42": 6000, "46": 5800 });
+  });
+
+  describe("refuses, saving nothing", () => {
+    async function expectRefused(lines: unknown, message: RegExp) {
+      const attempt = save(lines);
+      await expect(attempt).rejects.toBeInstanceOf(ArrivalError);
+      await expect(attempt).rejects.toThrow(message);
+      expect(await db.select().from(arrivals)).toEqual([]);
+    }
+
+    it.each([0, -100, 5999.5, "6000"])("a Cost of %s", async (cost) => {
+      const model = await seedModel("Air Force 1");
+      const red = await seedColour(model.id, "Red");
+      await expectRefused(
+        [{ mode: "existing", shoeId: red.id, cost, sizes: [{ size: "42", quantity: 1 }] }],
+        /whole number/,
+      );
+      await expectRefused(
+        [{ mode: "existing", shoeId: red.id, cost: 6000, sizes: [{ size: "42", quantity: 1, cost }] }],
+        /whole number/,
+      );
+    });
+
+    it("a size's own Cost on a blank line", async () => {
+      const model = await seedModel("Air Force 1");
+      const red = await seedColour(model.id, "Red");
+      await expectRefused(
+        [{ mode: "existing", shoeId: red.id, sizes: [{ size: "42", quantity: 1, cost: 6000 }] }],
+        /own Cost/,
+      );
+    });
+
+    it("one size given two different Costs", async () => {
+      const model = await seedModel("Air Force 1");
+      const red = await seedColour(model.id, "Red");
+      await expectRefused(
+        [
+          { mode: "existing", shoeId: red.id, cost: 6000, sizes: [{ size: "42", quantity: 1 }] },
+          { mode: "existing", shoeId: red.id, cost: 6500, sizes: [{ size: "43", quantity: 1 }] },
+        ],
+        /two different Costs/,
+      );
+    });
   });
 });

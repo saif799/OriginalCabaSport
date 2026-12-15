@@ -1,4 +1,5 @@
 import { requireAdminPage } from "@/lib/auth/guard";
+import { MODEL_COLUMNS_WITHOUT_COST } from "@/lib/catalog/cost";
 import Listings from "@/components/Listings";
 import { db } from "@/lib/db";
 import { primaryImageByShoeId } from "@/lib/images";
@@ -54,7 +55,7 @@ export default async function BorrowerDetailPage({
 
   const imageByShoe = await primaryImageByShoeId();
 
-  const models = await db.select().from(shoeModels);
+  const models = await db.select(MODEL_COLUMNS_WITHOUT_COST).from(shoeModels);
 
   const [borrowerRow] = await db
     .select({ name: borrower.name })

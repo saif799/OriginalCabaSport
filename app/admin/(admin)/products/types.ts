@@ -13,6 +13,10 @@ export type VariantRow = {
   priceOverride: number | null;
   compareAtPriceOverride: number | null;
   effectivePrice: number;
+  /** The colour's own Cost; null inherits the Model's. */
+  cost: number | null;
+  /** The colour's Cost, resolved colour → Model (ADR-0017); null is no cost. */
+  effectiveCost: number | null;
   imageCount: number;
   totalStock: number;
   /**
@@ -28,6 +32,8 @@ export type ModelRow = {
   modelName: string;
   basePrice: number;
   compareAtPrice: number | null;
+  /** The Model's Cost; null is none at this level. */
+  cost: number | null;
   archived: boolean;
   kind: Kind;
   sizeScale: SizeScale;

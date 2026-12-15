@@ -17,6 +17,9 @@ type Shoe = {
   color: string;
   priceOverride: number | null;
   compareAtPriceOverride: number | null;
+  /** The colour's own Cost (ADR-0017); null inherits the Model's. */
+  cost: number | null;
+  modelCost: number | null;
   modelBasePrice: number;
   modelCompareAtPrice: number | null;
   modelName: string;
@@ -28,6 +31,8 @@ type InventoryRow = {
   size: string;
   quantity: number;
   priceOverride: number | null;
+  /** The size's own Cost; null inherits the colour's. */
+  cost: number | null;
 };
 
 type ImageRow = {
@@ -60,6 +65,11 @@ export default function ProductEditClient({
       inventory.map((i) => [i.id, i.priceOverride != null ? String(i.priceOverride) : ""])
     )
   );
+  const [cost, setCost] = useState(shoe.cost != null ? String(shoe.cost) : "");
+  const [sizeCosts, setSizeCosts] = useState<Record<string, string>>(
+    Object.fromEntries(inventory.map((i) => [i.id, i.cost != null ? String(i.cost) : ""])),
+  );
+  const [savingCost, setSavingCost] = useState(false);
   const [color, setColor] = useState(shoe.color);
   const [archived, setArchived] = useState(shoe.archived);
   const [savingDetails, setSavingDetails] = useState(false);
@@ -96,6 +106,25 @@ export default function ProductEditClient({
       }
     } finally {
       setSaving(false);
+    }
+  };
+
+  /** Blank is no cost at this level; anything else goes to the server to judge. */
+  const typedCost = (text: string) => (text.trim() ? Number(text) : null);
+
+  const handleSaveCost = async () => {
+    setSavingCost(true);
+    try {
+      await patchShoe({
+        cost: typedCost(cost),
+        sizeCosts: inventory.map((i) => ({ inventoryId: i.id, cost: typedCost(sizeCosts[i.id] ?? "") })),
+      });
+      toast.success("Cost saved");
+      router.refresh();
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to save Cost");
+    } finally {
+      setSavingCost(false);
     }
   };
 
@@ -400,6 +429,48 @@ export default function ProductEditClient({
 
         <Button onClick={handleSavePricing} disabled={saving}>
           {saving ? "Saving..." : "Save Pricing"}
+        </Button>
+      </section>
+
+      {/* Cost Section (ADR-0017) */}
+      <section className="space-y-6 border rounded-lg p-6">
+        <h2 className="text-lg font-semibold">Cost</h2>
+        <p className="text-sm text-muted-foreground">
+          What one piece cost the shop, in DA. Model Cost:{" "}
+          {shoe.modelCost != null ? `${shoe.modelCost} DA` : "none"}. Leave a box blank to
+          inherit. Saving an arrivage with a Cost updates these for you.
+        </p>
+        <div className="space-y-2 max-w-xs">
+          <Label>Cost of this colour (DA)</Label>
+          <Input
+            type="number"
+            min={1}
+            placeholder={shoe.modelCost != null ? String(shoe.modelCost) : "no cost"}
+            value={cost}
+            onChange={(e) => setCost(e.target.value)}
+          />
+        </div>
+        <div className="space-y-3">
+          <h3 className="text-sm font-medium text-muted-foreground">Per-Size Cost</h3>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {inventory.map((inv) => (
+              <div key={inv.id} className="space-y-1">
+                <Label className="text-xs">Size {inv.size}</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  placeholder={cost || (shoe.modelCost != null ? String(shoe.modelCost) : "no cost")}
+                  value={sizeCosts[inv.id] ?? ""}
+                  onChange={(e) =>
+                    setSizeCosts((prev) => ({ ...prev, [inv.id]: e.target.value }))
+                  }
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+        <Button onClick={handleSaveCost} disabled={savingCost}>
+          {savingCost ? "Saving..." : "Save Cost"}
         </Button>
       </section>
 

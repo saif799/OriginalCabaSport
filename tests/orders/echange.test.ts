@@ -176,6 +176,22 @@ describe("placeEchange", () => {
     expect(await quantityOf(returnedPair.id)).toBe(0);
   });
 
+  it("freezes the Outgoing Pair's own Cost on the Échange's line", async () => {
+    const returnedPair = await seedVariant(1);
+    const outgoingPair = await seedVariant(3, "Black");
+    await db.update(shoeInventory).set({ cost: 6100 }).where(eq(shoeInventory.id, outgoingPair.id));
+    const original = await deliveredOrder([returnedPair.id]);
+
+    const result = await placeEchange(
+      echangeDraft(original.id, [{ orderItemId: original.lines[0].id, quantity: 1 }], [outgoingPair.id]),
+      deps(fakeProvider({ createOrder: async () => ({ tracking: "DHD-ECH-C" }) })),
+    );
+
+    expect(result.ok).toBe(true);
+    const lines = await db.select().from(orderItems).where(eq(orderItems.orderId, "DHD-ECH-C"));
+    expect(lines.map((l) => l.soldCost)).toEqual([6100]);
+  });
+
   it("exchanges each pair of an Original Order at most once", async () => {
     const returnedPair = await seedVariant(2);
     const outgoingPair = await seedVariant(5, "Black");

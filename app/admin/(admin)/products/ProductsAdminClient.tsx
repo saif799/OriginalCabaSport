@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDA } from "@/lib/format";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -70,6 +71,7 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
     modelName: string;
     basePrice: string;
     compareAtPrice: string;
+    cost: string;
     kind: Kind;
     sizeScale: SizeScale;
     websiteVisibility: WebsiteVisibility;
@@ -77,6 +79,7 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
     modelName: "",
     basePrice: "",
     compareAtPrice: "",
+    cost: "",
     kind: "shoes",
     sizeScale: "shoe-eu",
     websiteVisibility: "on-website",
@@ -172,6 +175,7 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
       modelName: model.modelName,
       basePrice: String(model.basePrice),
       compareAtPrice: model.compareAtPrice != null ? String(model.compareAtPrice) : "",
+      cost: model.cost != null ? String(model.cost) : "",
       kind: model.kind,
       sizeScale: model.sizeScale,
       websiteVisibility: model.websiteVisibility,
@@ -200,6 +204,7 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
       }
       const basePrice = Number(editForm.basePrice) || 0;
       const compareAtPrice = editForm.compareAtPrice ? Number(editForm.compareAtPrice) : null;
+      const cost = editForm.cost.trim() ? Number(editForm.cost) : null;
       const before = modelList.find((m) => m.modelId === modelId);
       // Sent only when changed, so a rename never trips a Kind or scale rule.
       const kind = editForm.kind !== before?.kind ? editForm.kind : undefined;
@@ -219,6 +224,7 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
           modelName,
           basePrice,
           compareAtPrice,
+          cost,
           kind,
           sizeScale,
           websiteVisibility,
@@ -240,19 +246,21 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
                 modelName,
                 basePrice,
                 compareAtPrice,
+                cost,
                 kind: kind ?? m.kind,
                 sizeScale: sizeScale ?? m.sizeScale,
                 websiteVisibility: websiteVisibility ?? m.websiteVisibility,
                 // Only a new base price moves a colour's price. The optimistic
                 // hasPrice ignores size overrides, so the refresh below swaps
                 // in the server's (priced the storefront's way).
-                variants: priceChanged
-                  ? m.variants.map((v) => ({
-                      ...v,
-                      effectivePrice: v.priceOverride ?? basePrice,
-                      hasPrice: (v.priceOverride ?? basePrice) > 0,
-                    }))
-                  : m.variants,
+                variants: m.variants.map((v) => ({
+                  ...v,
+                  effectiveCost: v.cost ?? cost,
+                  ...(priceChanged && {
+                    effectivePrice: v.priceOverride ?? basePrice,
+                    hasPrice: (v.priceOverride ?? basePrice) > 0,
+                  }),
+                })),
               }
             : m,
         ),
@@ -558,6 +566,17 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
                           className="h-8 w-24"
                         />
                       </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-xs text-muted-foreground">Cost</span>
+                        <Input
+                          type="number"
+                          min={1}
+                          placeholder="—"
+                          value={editForm.cost}
+                          onChange={(e) => setEditForm({ ...editForm, cost: e.target.value })}
+                          className="h-8 w-24"
+                        />
+                      </div>
                       <Button
                         size="sm"
                         variant="ghost"
@@ -586,6 +605,11 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
                           </span>
                         )}
                       </span>
+                      {model.cost != null && (
+                        <span className="text-xs text-muted-foreground">
+                          Cost {formatDA(model.cost)}
+                        </span>
+                      )}
                       <VisibilityButton
                         value={model.websiteVisibility}
                         onChange={(next) => setModelVisibility(model.modelId, next)}
@@ -645,6 +669,9 @@ export default function ProductsAdminClient({ models }: { models: ModelRow[] }) 
                             {v.priceOverride != null && (
                               <span className="ml-1 text-xs text-muted-foreground">(override)</span>
                             )}
+                          </span>
+                          <span className="min-w-[90px] text-muted-foreground">
+                            {v.effectiveCost != null ? `Cost ${formatDA(v.effectiveCost)}` : "no cost"}
                           </span>
                           <span className="text-muted-foreground">Stock: {v.totalStock}</span>
                           <span className="text-muted-foreground">

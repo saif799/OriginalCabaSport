@@ -21,6 +21,8 @@ export default async function ProductEditPage({ params }: Props) {
       archived: shoes.archived,
       priceOverride: shoes.priceOverride,
       compareAtPriceOverride: shoes.compareAtPriceOverride,
+      cost: shoes.cost,
+      modelCost: shoeModels.cost,
       modelBasePrice: shoeModels.basePrice,
       modelCompareAtPrice: shoeModels.compareAtPrice,
       modelName: shoeModels.modelName,
@@ -46,7 +48,7 @@ export default async function ProductEditPage({ params }: Props) {
   return (
     <AdminPage
       title={`Edit Product: ${shoe.modelName} — ${shoe.color}`}
-      description="Manage pricing, per-size overrides, and the R2 image gallery."
+      description="Manage pricing, Cost, per-size overrides, and the R2 image gallery."
       width="narrow"
       actions={
         /* Also half the stale-list fix: a forward Link navigation refetches

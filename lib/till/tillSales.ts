@@ -7,6 +7,7 @@
  * `placeOrder` does; without one they open their own `txClient()` transaction.
  */
 
+import { costsOf } from "@/lib/catalog/cost";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 import type { Actor } from "@/lib/auth/actor";
@@ -315,6 +316,9 @@ async function confirm(
     createdAt: now,
   });
 
+  // Each item line freezes the catalog Cost as it stands at Confirm: its Sold
+  // Cost. Never refused for having changed — a seller may not see Cost.
+  const costs = await costsOf(sizeIds, tx);
   await tx.insert(tillSaleLines).values(
     draft.lines.map((line, i) => ({
       tillSaleId: draft.id,
@@ -324,6 +328,7 @@ async function confirm(
       listPrice: mathLines[i].listPrice,
       // An untouched line is charged its List Price, frozen here beside it.
       chargedPrice: line.chargedPrice ?? mathLines[i].listPrice,
+      soldCost: "inventoryId" in line ? (costs.get(line.inventoryId) ?? null) : null,
     })),
   );
 

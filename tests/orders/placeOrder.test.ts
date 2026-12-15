@@ -207,3 +207,52 @@ describe("placeOrder: happy path", () => {
     expect(heldRows.reduce((sum, r) => sum + r.quantity, 0)).toBe(2);
   });
 });
+
+describe("placeOrder: Sold Cost", () => {
+  const soldCostsOf = async (orderId: string) =>
+    (await db.select().from(orderItems).where(eq(orderItems.orderId, orderId))).map(
+      (row) => row.soldCost,
+    );
+  const exec = () => db as unknown as Executor;
+
+  it("freezes each line's Cost, size over colour over Model, when the order is placed", async () => {
+    const inv = await seedVariant(3);
+    await db.update(shoeInventory).set({ cost: 6500 }).where(eq(shoeInventory.id, inv.id));
+
+    const result = await placeOrder(draftFor(inv, { source: "storefront" }), { provider: fakeProvider(), exec: exec() });
+    if (!result.ok) throw new Error(result.error);
+
+    expect(await soldCostsOf(result.orderId)).toEqual([6500]);
+  });
+
+  it("keeps the Cost it froze when the catalog's changes afterwards", async () => {
+    const inv = await seedVariant(3);
+    await db.update(shoes).set({ cost: 6000 }).where(eq(shoes.id, inv.shoeId));
+    const result = await placeOrder(draftFor(inv), { provider: fakeProvider(), exec: exec() });
+    if (!result.ok) throw new Error(result.error);
+
+    await db.update(shoes).set({ cost: 9000 }).where(eq(shoes.id, inv.shoeId));
+
+    expect(await soldCostsOf(result.orderId)).toEqual([6000]);
+  });
+
+  it("freezes no cost for a size nobody gave one", async () => {
+    const inv = await seedVariant(3);
+    const result = await placeOrder(draftFor(inv), { provider: fakeProvider(), exec: exec() });
+    if (!result.ok) throw new Error(result.error);
+    expect(await soldCostsOf(result.orderId)).toEqual([null]);
+  });
+
+  it("freezes a Borrower's sale like any other", async () => {
+    const inv = await seedVariant(3);
+    const [shoe] = await db.select().from(shoes).where(eq(shoes.id, inv.shoeId));
+    await db.update(shoeModels).set({ cost: 4800 }).where(eq(shoeModels.id, shoe.modelId));
+    const b = await seedBorrower();
+    await move({ reason: "lend", actor: null, borrowerId: b.id, items: [{ inventoryId: inv.id, quantity: 1 }] });
+
+    const result = await placeOrder(draftFor(inv, { borrowerId: b.id }), { provider: fakeProvider(), exec: exec() });
+    if (!result.ok) throw new Error(result.error);
+
+    expect(await soldCostsOf(result.orderId)).toEqual([4800]);
+  });
+});

@@ -2,7 +2,8 @@
 
 import { Fragment, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight, Tags } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ChevronDown, ChevronRight, Pencil, Tags } from "lucide-react";
 
 import {
   Table,
@@ -15,6 +16,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { historyHref } from "@/app/admin/(admin)/history/params";
+import { formatDA } from "@/lib/format";
+import type { ArrivalCostLine } from "@/lib/arrivals/costs";
+import { ArrivalCostEditor } from "./ArrivalCostEditor";
 
 export type ArrivalSummary = {
   id: string;
@@ -23,11 +27,17 @@ export type ArrivalSummary = {
   createdAt: string | Date;
   variantCount: number;
   totalPairs: number;
+  /** Σ pieces × Arrivage Cost; null when no size has a Cost. */
+  totalCost: number | null;
+  /** No size left blank. */
+  complete: boolean;
 };
 
 type ArrivalItem = {
   id: string;
   received: number;
+  /** This size's Arrivage Cost; null when left blank. */
+  cost: number | null;
   inventoryId: string;
   size: string;
   currentStock: number;
@@ -36,7 +46,10 @@ type ArrivalItem = {
   modelName: string;
 };
 
-type ArrivalDetail = ArrivalSummary & { items: ArrivalItem[] };
+type ArrivalDetail = ArrivalSummary & {
+  items: ArrivalItem[];
+  costLines: ArrivalCostLine[];
+};
 
 function formatDateTime(value: string | Date) {
   return new Date(value).toLocaleString(undefined, {
@@ -59,6 +72,16 @@ export function ArrivalsList({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [details, setDetails] = useState<Record<string, ArrivalDetail>>({});
   const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const router = useRouter();
+
+  const load = async (id: string) => {
+    const res = await fetch(`/api/arrivals/${id}`);
+    if (res.ok) {
+      const data: ArrivalDetail = await res.json();
+      setDetails((prev) => ({ ...prev, [id]: data }));
+    }
+  };
 
   const toggle = async (id: string) => {
     if (expandedId === id) {
@@ -69,11 +92,7 @@ export function ArrivalsList({
     if (!details[id]) {
       setLoadingId(id);
       try {
-        const res = await fetch(`/api/arrivals/${id}`);
-        if (res.ok) {
-          const data: ArrivalDetail = await res.json();
-          setDetails((prev) => ({ ...prev, [id]: data }));
-        }
+        await load(id);
       } catch {
         // leave the row expanded with the loading/empty state
       } finally {
@@ -100,6 +119,7 @@ export function ArrivalsList({
             <TableHead>Date</TableHead>
             <TableHead>Variants</TableHead>
             <TableHead>Pieces</TableHead>
+            <TableHead>Total Cost</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -137,26 +157,66 @@ export function ArrivalsList({
                   <TableCell>
                     <Badge variant="outline">{a.totalPairs}</Badge>
                   </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {a.totalCost === null ? (
+                      <span className="text-sm text-muted-foreground">No costs</span>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <span className="tabular-nums">{formatDA(a.totalCost)}</span>
+                        {!a.complete && (
+                          <Badge
+                            variant="outline"
+                            className="text-amber-700"
+                            title="Some lines have no Cost: this is not the whole bill"
+                          >
+                            incomplete
+                          </Badge>
+                        )}
+                      </div>
+                    )}
+                  </TableCell>
                 </TableRow>
 
                 {isOpen && (
                   <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={5} className="bg-muted/30 p-0">
+                    <TableCell colSpan={6} className="bg-muted/30 p-0">
                       {loadingId === a.id && !detail ? (
                         <div className="p-4 text-sm text-muted-foreground">
                           Loading…
                         </div>
                       ) : detail && detail.items.length > 0 ? (
                         <div className="space-y-2 p-3">
-                          {canPrintLabels && (
-                            <div className="flex justify-end">
+                          <div className="flex justify-end gap-2">
+                            {editingId !== a.id && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setEditingId(a.id)}
+                              >
+                                <Pencil className="size-4" />
+                                Correct costs
+                              </Button>
+                            )}
+                            {canPrintLabels && (
                               <Button variant="outline" size="sm" asChild>
                                 <Link href={`/admin/till/labels?arrival=${a.id}`}>
                                   <Tags className="size-4" />
                                   Print labels
                                 </Link>
                               </Button>
-                            </div>
+                            )}
+                          </div>
+                          {editingId === a.id && (
+                            <ArrivalCostEditor
+                              arrivalId={a.id}
+                              lines={detail.costLines}
+                              onCancel={() => setEditingId(null)}
+                              onSaved={async () => {
+                                setEditingId(null);
+                                await load(a.id);
+                                router.refresh();
+                              }}
+                            />
                           )}
                           <Table>
                             <TableHeader>
@@ -164,6 +224,7 @@ export function ArrivalsList({
                                 <TableHead>Product</TableHead>
                                 <TableHead>Size</TableHead>
                                 <TableHead>Received</TableHead>
+                                <TableHead>Cost</TableHead>
                                 <TableHead>Current stock</TableHead>
                               </TableRow>
                             </TableHeader>
@@ -189,6 +250,13 @@ export function ArrivalsList({
                                   </TableCell>
                                   <TableCell>{item.size}</TableCell>
                                   <TableCell>+{item.received}</TableCell>
+                                  <TableCell className="whitespace-nowrap tabular-nums">
+                                    {item.cost === null ? (
+                                      <span className="text-muted-foreground">no cost</span>
+                                    ) : (
+                                      formatDA(item.cost)
+                                    )}
+                                  </TableCell>
                                   <TableCell>
                                     <Badge
                                       variant={

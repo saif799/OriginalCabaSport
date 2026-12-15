@@ -63,6 +63,7 @@ import {
   type CartLine,
   type CreatedColour,
   type ModelColour,
+  lineCostPayload,
 } from "@/lib/arrivals/form";
 import {
   DEFAULT_SCALE,
@@ -88,6 +89,8 @@ type Model = {
   modelName: string;
   basePrice: number;
   compareAtPrice: number | null;
+  /** The Model's Cost: pre-fills a new colour's line (ADR-0017). */
+  cost: number | null;
   archived: boolean;
   kind: Kind;
   sizeScale: SizeScale;
@@ -490,6 +493,15 @@ export default function AddShoeForm() {
       .map((size) => ({ size, quantity: toQuantity(quantities[size]) }))
       .filter((s) => s.quantity > 0);
     if (lineSizes.length === 0) return null;
+    // A staged line keeps the Cost typed on it; a new one starts from the
+    // catalog's: the colour's (a new colour's is its Model's), and each size's
+    // own where it has one (ADR-0017).
+    const prefill = pickedColour ? pickedColour.cost : (model.cost ?? null);
+    const ownCosts = Object.fromEntries(
+      (pickedColour?.sizes ?? []).flatMap((s) =>
+        s.cost != null && s.cost !== prefill ? [[s.size, String(s.cost)]] : [],
+      ),
+    );
     return {
       key: lineKey,
       mode: pick.kind,
@@ -499,6 +511,8 @@ export default function AddShoeForm() {
       ...(pick.kind === "existing" ? { shoeId: pick.shoeId } : {}),
       ...(pickedColour?.archived ? { archived: true } : {}),
       sizes: lineSizes,
+      cost: stagedLine?.cost ?? (prefill === null ? "" : String(prefill)),
+      sizeCosts: stagedLine?.sizeCosts ?? ownCosts,
     };
   };
 
@@ -748,6 +762,17 @@ export default function AddShoeForm() {
     colourTriggerRef.current?.focus();
   };
 
+  /** Retypes a staged line's Cost, or one size's. Digits only, like a quantity. */
+  const setLineCost = (key: string, size: string | null, raw: string) =>
+    setCart((prev) =>
+      prev.map((l) => {
+        if (l.key !== key) return l;
+        if (size === null) return { ...l, cost: digitsOnly(raw, l.cost ?? "") };
+        const typed = digitsOnly(raw, l.sizeCosts?.[size] ?? "");
+        return { ...l, sizeCosts: { ...l.sizeCosts, [size]: typed } };
+      }),
+    );
+
   const removeLine = (key: string) => {
     const index = cart.findIndex((l) => l.key === key);
     if (index === -1) return;
@@ -887,16 +912,18 @@ export default function AddShoeForm() {
     setSaving(true);
     setSaveError("");
 
-    const lines = cart.map((l) =>
-      l.mode === "existing"
-        ? { mode: "existing" as const, shoeId: l.shoeId, sizes: l.sizes }
+    const lines = cart.map((l) => {
+      const { cost, sizes } = lineCostPayload(l);
+      return l.mode === "existing"
+        ? { mode: "existing" as const, shoeId: l.shoeId, cost, sizes }
         : {
             mode: "new" as const,
             modelId: l.modelId,
             color: l.color,
-            sizes: l.sizes,
-          },
-    );
+            cost,
+            sizes,
+          };
+    });
 
     try {
       const res = await fetch("/api/arrivals", {
@@ -1869,6 +1896,12 @@ export default function AddShoeForm() {
                     active={line.key === lineKey}
                     onSelect={() => editLine(line)}
                     onRemove={() => removeLine(line.key)}
+                    costSlot={
+                      <LineCost
+                        line={line}
+                        onChange={(size, raw) => setLineCost(line.key, size, raw)}
+                      />
+                    }
                   />
                 </li>
               ))}
@@ -2128,5 +2161,71 @@ function ArrivageReceipt({
         </Button>
       </div>
     </section>
+  );
+}
+
+/**
+ * A staged line's Cost per piece (ADR-0017): one box for the colour, and a
+ * box per size for a size that cost something else. Blank is allowed: those
+ * pieces get no cost and the catalog keeps its own.
+ */
+function LineCost({
+  line,
+  onChange,
+}: {
+  line: CartLine;
+  onChange: (size: string | null, raw: string) => void;
+}) {
+  const hasOwn = line.sizes.some((s) => (line.sizeCosts?.[s.size] ?? "") !== "");
+  const [open, setOpen] = useState(hasOwn);
+  const lineCost = line.cost ?? "";
+  return (
+    <div className="space-y-2 border-t px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          Cost
+          <Input
+            inputMode="numeric"
+            className="h-7 w-24 text-sm tabular-nums"
+            placeholder="no cost"
+            value={lineCost}
+            onChange={(e) => onChange(null, e.target.value)}
+            aria-label={`Cost per piece of ${line.modelName} ${line.color}`}
+          />
+          DA
+        </label>
+        {lineCost !== "" && line.sizes.length > 1 && (
+          <button
+            type="button"
+            className="text-xs text-muted-foreground underline-offset-2 hover:underline"
+            onClick={() => {
+              // Back to one Cost for the line: the sizes' own go.
+              if (open || hasOwn) for (const sz of line.sizes) onChange(sz.size, "");
+              setOpen(!(open || hasOwn));
+            }}
+            aria-expanded={open || hasOwn}
+          >
+            {open || hasOwn ? "Same Cost for every size" : "A size cost something else"}
+          </button>
+        )}
+      </div>
+      {lineCost !== "" && line.sizes.length > 1 && (open || hasOwn) && (
+        <div className="flex flex-wrap gap-2">
+          {line.sizes.map((s) => (
+            <label key={s.size} className="flex items-center gap-1 text-xs text-muted-foreground">
+              {s.size}
+              <Input
+                inputMode="numeric"
+                className="h-7 w-20 text-sm tabular-nums"
+                placeholder={lineCost}
+                value={line.sizeCosts?.[s.size] ?? ""}
+                onChange={(e) => onChange(s.size, e.target.value)}
+                aria-label={`Cost of size ${s.size}`}
+              />
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

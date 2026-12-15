@@ -13,6 +13,24 @@ export function resolveProductPrice(
   return modelBasePrice;
 }
 
+/** A Cost a screen may store: whole DZD above zero, or null for no cost (ADR-0017). */
+export function isValidCost(value: unknown): value is number | null {
+  return value === null || (typeof value === "number" && Number.isInteger(value) && value > 0);
+}
+
+/**
+ * Resolves a size's Cost (ADR-0017), the same way price resolves (ADR-0002):
+ * the size's own, else the colour's, else the Model's. Null is "no cost" —
+ * never 0, and nothing guesses one.
+ */
+export function resolveCost(
+  modelCost: number | null | undefined,
+  colourCost: number | null | undefined,
+  sizeCost: number | null | undefined,
+): number | null {
+  return sizeCost ?? colourCost ?? modelCost ?? null;
+}
+
 /**
  * Resolves the compare-at ("original") price used for strikethrough display.
  *

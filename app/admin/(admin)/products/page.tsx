@@ -1,7 +1,7 @@
 import { requireAdminPage } from "@/lib/auth/guard";
 import { db } from "@/lib/db";
 import { shoeModels, shoes, shoeInventory, shoeImages } from "@/lib/schema";
-import { resolveProductPrice } from "@/lib/helpers";
+import { resolveCost, resolveProductPrice } from "@/lib/helpers";
 import { pricedAndInStock } from "@/lib/catalog/listing";
 import ProductsAdminClient from "./ProductsAdminClient";
 import type { ModelRow, VariantRow } from "./types";
@@ -42,6 +42,7 @@ export default async function ProductsAdminPage() {
         modelName: m.modelName,
         basePrice: m.basePrice,
         compareAtPrice: m.compareAtPrice,
+        cost: m.cost,
         archived: m.archived,
         kind: m.kind,
         sizeScale: m.sizeScale,
@@ -71,6 +72,8 @@ export default async function ProductsAdminPage() {
       priceOverride: s.priceOverride,
       compareAtPriceOverride: s.compareAtPriceOverride,
       effectivePrice,
+      cost: s.cost,
+      effectiveCost: resolveCost(model.cost, s.cost, null),
       imageCount: imagesByShoe.get(s.id) ?? 0,
       totalStock: sizes.reduce((sum, size) => sum + size.quantity, 0),
       hasPrice: priced,

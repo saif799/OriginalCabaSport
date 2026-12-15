@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { shoes, shoeInventory, shoeImages } from "@/lib/schema";
 import { and, asc, eq, getTableColumns, ilike, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { isValidCost } from "@/lib/helpers";
 
 type Params = { params: Promise<{ shoeId: string }> };
 
@@ -53,6 +54,22 @@ export async function PATCH(request: Request, { params }: Params) {
     const body = await request.json();
     const { priceOverride, compareAtPriceOverride, priceOverrides, imageSortOrders, color, archived } =
       body;
+    // Cost (ADR-0017): the colour's own and each size's own; null clears one.
+    const { cost, sizeCosts } = body;
+    if (
+      (cost !== undefined && !isValidCost(cost)) ||
+      (sizeCosts !== undefined &&
+        (!Array.isArray(sizeCosts) ||
+          !sizeCosts.every(
+            (s: { inventoryId?: unknown; cost?: unknown }) =>
+              typeof s?.inventoryId === "string" && isValidCost(s.cost),
+          )))
+    ) {
+      return NextResponse.json(
+        { error: "A Cost must be a whole number of DZD above zero" },
+        { status: 400 },
+      );
+    }
 
     let nextColor: string | undefined;
     if (color !== undefined) {
@@ -97,7 +114,8 @@ export async function PATCH(request: Request, { params }: Params) {
       priceOverride !== undefined ||
       compareAtPriceOverride !== undefined ||
       nextColor !== undefined ||
-      archived !== undefined
+      archived !== undefined ||
+      cost !== undefined
     ) {
       await db
         .update(shoes)
@@ -110,8 +128,21 @@ export async function PATCH(request: Request, { params }: Params) {
             : {}),
           ...(nextColor !== undefined ? { color: nextColor } : {}),
           ...(archived !== undefined ? { archived: Boolean(archived) } : {}),
+          ...(cost !== undefined ? { cost } : {}),
         })
         .where(eq(shoes.id, shoeId));
+    }
+
+    if (Array.isArray(sizeCosts)) {
+      for (const { inventoryId, cost: sizeCost } of sizeCosts as {
+        inventoryId: string;
+        cost: number | null;
+      }[]) {
+        await db
+          .update(shoeInventory)
+          .set({ cost: sizeCost })
+          .where(and(eq(shoeInventory.id, inventoryId), eq(shoeInventory.shoeId, shoeId)));
+      }
     }
 
     if (Array.isArray(priceOverrides)) {

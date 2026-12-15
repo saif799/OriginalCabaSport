@@ -1,31 +1,15 @@
 import { currentActor, requireAdmin } from "@/lib/auth/guard";
-import { db, txClient } from "@/lib/db";
-import { arrivalItems, arrivals } from "@/lib/schema";
+import { txClient } from "@/lib/db";
+import { listArrivals } from "@/lib/arrivals/costs";
 import { revalidateStockPaths } from "@/lib/stock/revalidate";
 import { ArrivalError, saveArrival } from "@/lib/arrivals/saveArrival";
-import { desc, eq, sql } from "drizzle-orm";
 
 export async function GET(request: Request) {
   const denied = await requireAdmin(request);
   if (denied) return denied;
 
   try {
-    const rows = await db
-      .select({
-        id: arrivals.id,
-        reference: arrivals.reference,
-        note: arrivals.note,
-        createdAt: arrivals.createdAt,
-        variantCount: sql<number>`count(${arrivalItems.id})`.mapWith(Number),
-        totalPairs:
-          sql<number>`coalesce(sum(${arrivalItems.quantity}), 0)`.mapWith(
-            Number,
-          ),
-      })
-      .from(arrivals)
-      .leftJoin(arrivalItems, eq(arrivalItems.arrivalId, arrivals.id))
-      .groupBy(arrivals.id)
-      .orderBy(desc(arrivals.createdAt));
+    const rows = await listArrivals();
 
     return Response.json(rows);
   } catch (error) {

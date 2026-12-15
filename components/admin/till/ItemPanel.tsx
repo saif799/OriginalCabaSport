@@ -26,6 +26,9 @@ export function SizeButton({
   big?: boolean;
 }) {
   const own = size.ownPrice && size.price !== null && size.price !== colour.price;
+  // A size's Cost, only for those who may see Cost (absent otherwise), and
+  // only where it differs from the colour's shown above.
+  const ownCost = size.cost != null && size.cost !== colour.cost;
   const empty = size.quantity <= 0;
   return (
     <button
@@ -44,6 +47,11 @@ export function SizeButton({
       {own && (
         <span className="mt-0.5 text-xs text-emerald-700 tabular-nums">{formatDA(size.price!)}</span>
       )}
+      {ownCost && (
+        <span className="text-[11px] text-muted-foreground tabular-nums">
+          Cost {formatDA(size.cost!)}
+        </span>
+      )}
     </button>
   );
 }
@@ -51,7 +59,8 @@ export function SizeButton({
 /**
  * The Cockpit's lookup panel: the last colour scanned or searched, so the Till
  * doubles as "do you have it in black?". It shows what the counter needs and
- * nothing else — no cost, no Borrower holdings (the lookup never returns them).
+ * nothing else — no Borrower holdings, and Cost only when the lookup sent it
+ * (the Owner, or someone holding Products, Add Stock or Arrivages: ADR-0017).
  * A tap on a size adds one more of it, and a Model's other colours open here.
  *
  * When a scan is waiting on a size, this is where it is chosen (no pop-up over
@@ -99,6 +108,11 @@ export function ItemPanel({ till, awaitingSize }: { till: Till; awaitingSize: bo
           <p className="font-mono text-xs text-muted-foreground">
             {colour.productCode !== null ? `#${colour.productCode}` : "no Product Code"}
           </p>
+          {colour.cost !== undefined && (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {colour.cost === null ? "no cost" : `Cost ${formatDA(colour.cost)}`}
+            </p>
+          )}
         </div>
       </div>
 

@@ -1,4 +1,5 @@
 import { db, txClient, type Executor } from "@/lib/db";
+import { costsOf } from "@/lib/catalog/cost";
 import { orderItems, ordersTable, shoeInventory, shoeModels, shoes } from "@/lib/schema";
 import { applyMovement } from "@/lib/stock/movement";
 import type { Actor } from "@/lib/auth/actor";
@@ -253,6 +254,7 @@ export async function editOrder(
       id: orderItems.id,
       shoeInventoryId: orderItems.shoeInventoryId,
       quantity: orderItems.quantity,
+      soldCost: orderItems.soldCost,
     })
     .from(orderItems)
     .where(eq(orderItems.orderId, orderId));
@@ -400,14 +402,29 @@ export async function editOrder(
         );
       }
 
-      // 2. Remove old line items and insert new ones
+      // 2. Remove old line items and insert new ones. A size left on the
+      // order at the same quantity keeps the Sold Cost it was sold at; a line
+      // the edit adds or changes freezes the Cost as it stands now.
+      const untouched = new Map(
+        existingLines.map((l) => [`${l.shoeInventoryId}|${l.quantity}`, l.soldCost]),
+      );
+      const costs = await costsOf(
+        newItems.map((item) => item.inventoryId),
+        exec,
+      );
       await e.delete(orderItems).where(eq(orderItems.orderId, orderId));
       await e.insert(orderItems).values(
-        newItems.map((item) => ({
-          orderId,
-          shoeInventoryId: item.inventoryId,
-          quantity: item.quantity,
-        })),
+        newItems.map((item) => {
+          const key = `${item.inventoryId}|${item.quantity}`;
+          return {
+            orderId,
+            shoeInventoryId: item.inventoryId,
+            quantity: item.quantity,
+            soldCost: untouched.has(key)
+              ? untouched.get(key)!
+              : (costs.get(item.inventoryId) ?? null),
+          };
+        }),
       );
 
       // 3. Deduct new items from stock

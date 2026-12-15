@@ -1,4 +1,5 @@
 import { currentActor, requireAdmin } from "@/lib/auth/guard";
+import { SIZE_COLUMNS_WITHOUT_COST } from "@/lib/catalog/cost";
 import { db, txClient } from "@/lib/db";
 import { shoeInventory } from "@/lib/schema";
 import { applyMovement } from "@/lib/stock/movement";
@@ -9,7 +10,7 @@ export async function GET(request: Request) {
   if (denied) return denied;
 
   try {
-    const inventory = await db.select().from(shoeInventory);
+    const inventory = await db.select(SIZE_COLUMNS_WITHOUT_COST).from(shoeInventory);
     return Response.json(inventory);
   } catch (error) {
     return Response.json(

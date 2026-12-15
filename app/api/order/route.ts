@@ -1,4 +1,5 @@
 import { currentActor, requireAdmin } from "@/lib/auth/guard";
+import { MODEL_COLUMNS_WITHOUT_COST } from "@/lib/catalog/cost";
 import { db } from "@/lib/db";
 import { shoeModels } from "@/lib/schema";
 import { revalidateStockPaths } from "@/lib/stock/revalidate";
@@ -13,7 +14,7 @@ export async function GET(request: Request) {
   if (denied) return denied;
 
   try {
-    const models = await db.select().from(shoeModels);
+    const models = await db.select(MODEL_COLUMNS_WITHOUT_COST).from(shoeModels);
     return Response.json(models);
   } catch (error) {
     return Response.json({ error: "Failed to fetch models" }, { status: 500 });

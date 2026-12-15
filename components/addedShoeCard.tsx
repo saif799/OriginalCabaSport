@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +16,8 @@ export interface AddedShoeCardProps {
   active?: boolean;
   onSelect: () => void;
   onRemove: () => void;
+  /** Under the line: its Cost boxes. */
+  costSlot?: ReactNode;
 }
 
 /** One line of the arrivage: a colour and what arrived of it, size by size. */
@@ -26,17 +29,19 @@ export default function AddedShoeCard({
   active,
   onSelect,
   onRemove,
+  costSlot,
 }: AddedShoeCardProps) {
   const pieces = sizes.reduce((sum, s) => sum + s.quantity, 0);
 
   return (
     <div
       className={cn(
-        "flex w-full min-w-0 items-start gap-1 rounded-md border bg-card text-card-foreground shadow-xs transition-colors",
+        "w-full min-w-0 rounded-md border bg-card text-card-foreground shadow-xs transition-colors",
         isNew && !active && "border-amber-500",
         active && "border-primary ring-1 ring-primary/40",
       )}
     >
+    <div className="flex w-full min-w-0 items-start gap-1">
       <button
         type="button"
         onClick={onSelect}
@@ -85,6 +90,8 @@ export default function AddedShoeCard({
       >
         <X className="h-4 w-4" />
       </button>
+    </div>
+    {costSlot}
     </div>
   );
 }

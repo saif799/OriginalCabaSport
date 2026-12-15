@@ -3,7 +3,15 @@
 
 import { fixedSizes, parseSize, sortSizes, type SizeScale } from "@/lib/catalog/kinds";
 
-export type ArrivalSize = { size: string; quantity: number };
+export type ArrivalSize = {
+  size: string;
+  quantity: number;
+  /**
+   * In a payload: the size's own Arrivage Cost, apart from its line's. From
+   * `GET /api/shoes`: the size's own catalog Cost (null: none of its own).
+   */
+  cost?: number | null;
+};
 
 /** One line of the `POST /api/arrivals` payload. */
 export type ArrivalLine =
@@ -20,8 +28,10 @@ export type ModelColour = {
   archived: boolean;
   /** Its six-digit Product Code (ADR-0016); null on a colour the backfill has not reached. */
   productCode: number | null;
-  /** Every size the colour has, with its Physical Quantity. */
+  /** Every size the colour has, with its Physical Quantity and own Cost. */
   sizes: ArrivalSize[];
+  /** The colour's Cost (its own, else its Model's): what a line pre-fills with. */
+  cost: number | null;
 };
 
 /**
@@ -39,6 +49,10 @@ export type CartLine = {
   /** The existing colour was archived when staged: saving brings it back. */
   archived?: boolean;
   sizes: ArrivalSize[];
+  /** The line's Cost per piece as typed, digits only; blank leaves it with no cost (ADR-0017). */
+  cost?: string;
+  /** Sizes given a Cost of their own, by size, as typed. */
+  sizeCosts?: Record<string, string>;
 };
 
 export type ArrivageDraft = {
@@ -126,6 +140,16 @@ export function parseDraft(raw: string | null): ArrivageDraft | null {
           size: s.size,
           quantity: s.quantity,
         })),
+        ...(typeof line.cost === "string" ? { cost: line.cost } : {}),
+        ...(line.sizeCosts && typeof line.sizeCosts === "object"
+          ? {
+              sizeCosts: Object.fromEntries(
+                Object.entries(line.sizeCosts).filter(
+                  (e): e is [string, string] => typeof e[1] === "string",
+                ),
+              ),
+            }
+          : {}),
       });
     }
 
@@ -141,4 +165,31 @@ export function parseDraft(raw: string | null): ArrivageDraft | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * What a staged line sends of its Cost: the line's, and each received size
+ * given a different one. A size's own is sent only on a line with a Cost, as
+ * `saveArrival` requires. Typed text that isn't a number goes as-is, for the
+ * server to refuse.
+ */
+export function lineCostPayload(line: CartLine): {
+  cost: number | null;
+  sizes: ArrivalSize[];
+} {
+  const read = (text: string | undefined) =>
+    text && text.trim() !== "" ? Number(text.trim()) : null;
+  const cost = read(line.cost);
+  // A one-size line has no "other" size: its Cost is the line's, so a size's
+  // old own Cost is cleared, never sent unseen.
+  const ownAllowed = cost !== null && line.sizes.length > 1;
+  return {
+    cost,
+    sizes: line.sizes.map((s) => {
+      const own = ownAllowed ? read(line.sizeCosts?.[s.size]) : null;
+      return own === null || own === cost
+        ? { size: s.size, quantity: s.quantity }
+        : { size: s.size, quantity: s.quantity, cost: own };
+    }),
+  };
 }

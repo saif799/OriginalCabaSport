@@ -1,4 +1,5 @@
 import { requireAdminPage } from "@/lib/auth/guard";
+import { MODEL_COLUMNS_WITHOUT_COST } from "@/lib/catalog/cost";
 import Listings from "@/components/Listings";
 import AdminPage from "@/components/admin/AdminPage";
 import { db } from "@/lib/db";
@@ -65,7 +66,7 @@ export default async function InventoryPage() {
 
   const imageByShoe = await primaryImageByShoeId();
 
-  const models = await db.select().from(shoeModels);
+  const models = await db.select(MODEL_COLUMNS_WITHOUT_COST).from(shoeModels);
 
   const groupedMap = new Map<string, GroupedProduct>();
 

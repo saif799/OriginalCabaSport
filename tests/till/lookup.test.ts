@@ -8,6 +8,8 @@ import {
   findColourById,
   searchTill,
 } from "@/lib/till/lookup";
+import { shoeInventory, shoeModels, shoes } from "@/lib/schema";
+import { eq } from "drizzle-orm";
 import { createTestDb, type TestDb } from "../testDb";
 import { seedPiece } from "./seed";
 
@@ -85,7 +87,7 @@ describe("findByProductCode", () => {
     ]);
   });
 
-  it("returns no cost, no holdings and no whole shoes row", async () => {
+  it("returns no cost unless asked, no holdings and no whole shoes row", async () => {
     await seedPiece(db, { productCode: 123456 });
     const found = (await findByProductCode("123456", exec()))!;
     expect(Object.keys(found).sort()).toEqual([
@@ -200,5 +202,41 @@ describe("findColoursByIds", () => {
     const found = await findColoursByIds([b.shoeId, "nope", a.shoeId], exec());
     expect(found.map((c) => c.id)).toEqual([b.shoeId, a.shoeId]);
     expect(await findColoursByIds([], exec())).toEqual([]);
+  });
+});
+
+describe("the lookup with Cost (for those who may see it)", () => {
+  it("carries each size's resolved Cost and the colour's, from a code, an id or a search", async () => {
+    const s42 = await seedPiece(db, { productCode: 123456, modelName: "Air Max", color: "Red" });
+    const s43 = await seedPiece(db, { shoeId: s42.shoeId, modelId: s42.modelId, size: "43" });
+    await seedPiece(db, { shoeId: s42.shoeId, modelId: s42.modelId, size: "44" });
+    await db.update(shoeModels).set({ cost: 4000 }).where(eq(shoeModels.id, s42.modelId));
+    await db.update(shoes).set({ cost: 4500 }).where(eq(shoes.id, s42.shoeId));
+    await db.update(shoeInventory).set({ cost: 5200 }).where(eq(shoeInventory.id, s43.id));
+
+    const costs = (c: Awaited<ReturnType<typeof findColourById>>) => ({
+      colour: c!.cost,
+      sizes: Object.fromEntries(c!.sizes.map((s) => [s.size, s.cost])),
+    });
+    const expected = { colour: 4500, sizes: { "42": 4500, "43": 5200, "44": 4500 } };
+
+    expect(costs(await findByProductCode("123456", exec(), { withCost: true }))).toEqual(expected);
+    expect(costs(await findColourById(s42.shoeId, exec(), { withCost: true }))).toEqual(expected);
+    expect(costs((await searchTill("air red", exec(), { withCost: true }))[0])).toEqual(expected);
+  });
+
+  it("says no cost (null) for a size no level gives one", async () => {
+    await seedPiece(db, { productCode: 123456 });
+    const found = (await findByProductCode("123456", exec(), { withCost: true }))!;
+    expect(found.cost).toBeNull();
+    expect(found.sizes[0].cost).toBeNull();
+  });
+
+  it("carries none without being asked", async () => {
+    const piece = await seedPiece(db, { productCode: 123456 });
+    await db.update(shoes).set({ cost: 4500 }).where(eq(shoes.id, piece.shoeId));
+    const found = (await findByProductCode("123456", exec()))!;
+    expect(found).not.toHaveProperty("cost");
+    expect(found.sizes[0]).not.toHaveProperty("cost");
   });
 });

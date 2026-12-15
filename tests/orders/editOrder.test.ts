@@ -263,3 +263,79 @@ describe("editOrder", () => {
     }
   });
 });
+
+describe("editOrder: Sold Cost", () => {
+  beforeEach(async () => {
+    db = await createTestDb();
+    await db.insert(stautsGroupsTable).values([
+      { id: READY_TO_SHIP_STATUS_ID, name: "prete a expedier", external_statuses: [] },
+    ]);
+  });
+
+  const costOn = (invId: string, cost: number) =>
+    db.update(shoeInventory).set({ cost }).where(eq(shoeInventory.id, invId));
+
+  async function orderWith(lines: { invId: string; quantity: number; soldCost: number }[]) {
+    const orderId = `ORD-${crypto.randomUUID()}`;
+    await db.insert(ordersTable).values({
+      id: orderId, nom_client: "A", telephone: "0555111111", adresse: "X",
+      commune: "Alger", code_wilaya: "16", montant: "3000", type: 1, stop_desk: 0,
+      provider: "dhd", statusId: READY_TO_SHIP_STATUS_ID,
+    });
+    await db.insert(orderItems).values(
+      lines.map((l) => ({ orderId, shoeInventoryId: l.invId, quantity: l.quantity, soldCost: l.soldCost })),
+    );
+    return orderId;
+  }
+
+  function edit(orderId: string, selectedSizeShoeId?: string[]) {
+    return editOrder(
+      {
+        orderId, nom_client: "A", telephone: "0555111111", telephone_2: null,
+        adresse: "Y", commune: "Alger", code_wilaya: "16", montant: "3000",
+        remarque: null, stop_desk: 0, selectedSizeShoeId,
+      } as EditOrderDraft,
+      { provider: fakeProvider(), exec: db as unknown as Executor },
+    );
+  }
+
+  const soldCosts = async (orderId: string) =>
+    Object.fromEntries(
+      (await db.select().from(orderItems).where(eq(orderItems.orderId, orderId))).map((r) => [
+        r.shoeInventoryId,
+        r.soldCost,
+      ]),
+    );
+
+  it("keeps an untouched line's Sold Cost and freezes the current Cost on an added one", async () => {
+    const kept = await seedVariant(5, "42");
+    const added = await seedVariant(5, "43", "Black");
+    const orderId = await orderWith([{ invId: kept.id, quantity: 1, soldCost: 5000 }]);
+    await costOn(kept.id, 9000);
+    await costOn(added.id, 7000);
+
+    expect((await edit(orderId, [kept.id, added.id])).ok).toBe(true);
+
+    expect(await soldCosts(orderId)).toEqual({ [kept.id]: 5000, [added.id]: 7000 });
+  });
+
+  it("freezes the current Cost on a line whose quantity changed", async () => {
+    const inv = await seedVariant(5);
+    const orderId = await orderWith([{ invId: inv.id, quantity: 1, soldCost: 5000 }]);
+    await costOn(inv.id, 9000);
+
+    expect((await edit(orderId, [inv.id, inv.id])).ok).toBe(true);
+
+    expect(await soldCosts(orderId)).toEqual({ [inv.id]: 9000 });
+  });
+
+  it("leaves every Sold Cost alone when only the address changes", async () => {
+    const inv = await seedVariant(5);
+    const orderId = await orderWith([{ invId: inv.id, quantity: 1, soldCost: 5000 }]);
+    await costOn(inv.id, 9000);
+
+    expect((await edit(orderId)).ok).toBe(true);
+
+    expect(await soldCosts(orderId)).toEqual({ [inv.id]: 5000 });
+  });
+});

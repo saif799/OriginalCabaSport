@@ -43,7 +43,12 @@ export const shoeModels = pgTable("shoe_models", {
     .$type<WebsiteVisibility>()
     .notNull()
     .default("on-website"),
-});
+  // The Model's Cost (ADR-0017): what the shop paid for one Piece, whole DZD.
+  // The base of the same 3-level resolution as price (`resolveCost`). Null:
+  // no cost at this level, never 0. Only Products, Add Stock, Arrivages and
+  // (for those allowed) the Till's lookup may read it into a response.
+  cost: integer("cost"),
+}, (t) => [check("shoe_models_cost", sql`${t.cost} IS NULL OR ${t.cost} > 0`)]);
 
 export const shoes = pgTable(
   "shoes",
@@ -61,6 +66,8 @@ export const shoes = pgTable(
     // Optional colour-level overrides of the model's price. Null = inherit model.
     priceOverride: integer("price_override"),
     compareAtPriceOverride: integer("compare_at_price_override"),
+    // The colour's Cost, the last one paid (ADR-0017). Null = inherit the Model's.
+    cost: integer("cost"),
     // See shoeModels.archived — same flag, colour-variant scope.
     archived: boolean("archived").notNull().default(false),
   },
@@ -73,6 +80,7 @@ export const shoes = pgTable(
   (t) => [
     index("shoes_model_id_idx").on(t.modelId),
     uniqueIndex("shoes_product_code_idx").on(t.productCode),
+    check("shoes_cost", sql`${t.cost} IS NULL OR ${t.cost} > 0`),
   ],
 );
 
@@ -143,12 +151,17 @@ export const shoeInventory = pgTable(
     quantity: integer("quantity").notNull().default(0),
     // Optional size-specific price override (DZD). Null = use shoe basePrice.
     priceOverride: integer("price_override"),
+    // The size's own Cost (ADR-0017). Null = inherit the colour's, then the Model's.
+    cost: integer("cost"),
     createdAt: date("created_at").notNull().defaultNow(),
   },
   // Postgres does not index foreign keys. Without this, reading one Product's
   // size rows sequentially scans every size row in the catalog — which is what
   // both the product page and every catalog card do.
-  (t) => [index("shoe_inventory_shoe_id_idx").on(t.shoeId)],
+  (t) => [
+    index("shoe_inventory_shoe_id_idx").on(t.shoeId),
+    check("shoe_inventory_cost", sql`${t.cost} IS NULL OR ${t.cost} > 0`),
+  ],
 );
 
 export const LendedShoes = pgTable("lended_shoes", {
@@ -177,6 +190,9 @@ export const orderItems = pgTable("order_items", {
     .notNull()
     .references(() => shoeInventory.id),
   quantity: integer("quantity").notNull().default(1),
+  // The Sold Cost per Piece, frozen from the catalog when the line was sold
+  // (ADR-0017). Null: sold with no cost, kept for good.
+  soldCost: integer("sold_cost"),
   createdAt: date("created_at").notNull().defaultNow(),
 });
 
@@ -271,10 +287,13 @@ export const arrivalItems = pgTable("arrival_items", {
     .notNull()
     .references(() => shoeInventory.id),
   quantity: integer("quantity").notNull(),
+  // This size's Arrivage Cost per Piece (ADR-0017): typed on the Add Stock line,
+  // correctable later on /admin/arrivals. Null: left blank.
+  cost: integer("cost"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
-});
+}, (t) => [check("arrival_items_cost", sql`${t.cost} IS NULL OR ${t.cost} > 0`)]);
 
 /**
  * Someone the Owner added to work in the dashboard (ADR-0015). Disabled, never
@@ -400,6 +419,8 @@ export const tillSaleLines = pgTable(
     listPrice: integer("list_price"),
     /** Null only on a pre-till line. */
     chargedPrice: integer("charged_price"),
+    /** The Sold Cost per Piece, frozen at Confirm. Null: no cost, a Free Line, a pre-till line. */
+    soldCost: integer("sold_cost"),
   },
   (t) => [
     // A size once per sale (many Free Lines are fine: a null never collides).

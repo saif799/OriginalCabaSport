@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import {
   shoeInventory,
+  shoes,
   stockMovements,
   tillSaleLines,
   tillSales,
@@ -432,5 +433,55 @@ describe("voidTillSale", () => {
       ok: false,
       reason: "not-found",
     });
+  });
+});
+
+describe("confirmTillSale: Sold Cost", () => {
+  const soldCostsOf = async (saleId: string) =>
+    (await db.select().from(tillSaleLines).where(eq(tillSaleLines.tillSaleId, saleId))).map(
+      (row) => [row.freeName ?? row.shoeInventoryId, row.soldCost],
+    );
+
+  it("freezes each item line's Cost at Confirm, and none on a Free Line", async () => {
+    const costed = await seedPiece(db);
+    const bare = await seedPiece(db, { size: "43", shoeId: costed.shoeId, modelId: costed.modelId });
+    await db.update(shoes).set({ cost: 3200 }).where(eq(shoes.id, costed.shoeId));
+    await db.update(shoeInventory).set({ cost: 3500 }).where(eq(shoeInventory.id, costed.id));
+    // The size with no own Cost of its own takes the colour's.
+    const sale = await ok(
+      paid(draft({ lines: [line(costed.id), line(bare.id), { freeName: "Socks", quantity: 1, chargedPrice: 500 }] }), 10500),
+    );
+
+    expect(await soldCostsOf(sale.sale.id)).toEqual(
+      expect.arrayContaining([[costed.id, 3500], [bare.id, 3200], ["Socks", null]]),
+    );
+  });
+
+  it("freezes no cost for a piece nobody gave one", async () => {
+    const piece = await seedPiece(db);
+    const sale = await ok(paid(draft({ lines: [line(piece.id)] }), 5000));
+    expect(await soldCostsOf(sale.sale.id)).toEqual([[piece.id, null]]);
+  });
+
+  it("keeps the frozen Cost when the catalog's changes, and on a repeated Confirm", async () => {
+    const piece = await seedPiece(db);
+    await db.update(shoeInventory).set({ cost: 3000 }).where(eq(shoeInventory.id, piece.id));
+    const d = paid(draft({ lines: [line(piece.id)] }), 5000);
+    const sale = await ok(d);
+
+    await db.update(shoeInventory).set({ cost: 4000 }).where(eq(shoeInventory.id, piece.id));
+    await ok(d);
+
+    expect(await soldCostsOf(sale.sale.id)).toEqual([[piece.id, 3000]]);
+  });
+
+  it("keeps the Sold Cost on a sale voided the same day", async () => {
+    const piece = await seedPiece(db);
+    await db.update(shoeInventory).set({ cost: 3000 }).where(eq(shoeInventory.id, piece.id));
+    const sale = await ok(paid(draft({ lines: [line(piece.id)] }), 5000));
+
+    await voidTillSale(sale.sale.id, OWNER, NOON, exec());
+
+    expect(await soldCostsOf(sale.sale.id)).toEqual([[piece.id, 3000]]);
   });
 });

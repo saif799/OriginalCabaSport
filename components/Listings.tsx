@@ -27,7 +27,8 @@ import ProductCard from "./productCard";
 import { Input } from "./ui/input";
 import { GroupedProduct } from "@/app/admin/(admin)/page";
 import MultipleItemsOrder from "./multipleItemsOrder";
-type shoe_modelsType = Array<InferSelectModel<typeof shoeModels>>;
+// Never the Cost: Home and a Borrower's page don't show it (ADR-0017).
+type shoe_modelsType = Array<Omit<InferSelectModel<typeof shoeModels>, "cost">>;
 
 export type shoesType = {
   id: string;

@@ -32,8 +32,30 @@ function optionalText(raw: unknown): string | null {
   return (typeof raw === "string" && raw.trim()) || null;
 }
 
-function parseSizes(raw: unknown): Map<string, number> {
-  const sizes = new Map<string, number>();
+/**
+ * One Cost off the payload (ADR-0017): blank is no cost; anything else must be
+ * whole DZD above zero. Shared with the correction on /admin/arrivals.
+ */
+export function parseCost(raw: unknown): number | null {
+  if (raw === undefined || raw === null || raw === "") return null;
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1) {
+    throw new ArrivalError("A Cost must be a whole number of DZD above zero");
+  }
+  return raw;
+}
+
+/** A size received on a line: how many, and its Arrivage Cost (the size's own, else the line's). */
+type ReceivedSize = { quantity: number; cost: number | null; own: number | null };
+
+/** Two Costs for one size on one arrivage can't both be true. */
+function assertSameCost(a: ReceivedSize, b: ReceivedSize, size: string): void {
+  if (a.cost !== b.cost) {
+    throw new ArrivalError(`Size ${size} was given two different Costs on this arrivage`);
+  }
+}
+
+function parseSizes(raw: unknown, lineCost: number | null): Map<string, ReceivedSize> {
+  const sizes = new Map<string, ReceivedSize>();
   if (!Array.isArray(raw)) return sizes;
 
   for (const entry of raw) {
@@ -42,18 +64,32 @@ function parseSizes(raw: unknown): Map<string, number> {
     if (!size || !Number.isInteger(quantity) || quantity < 1) {
       throw new ArrivalError("Each size needs a quantity of 1 or more");
     }
-    sizes.set(size, (sizes.get(size) ?? 0) + quantity);
+    let own = parseCost(entry?.cost);
+    if (own !== null && lineCost === null) {
+      throw new ArrivalError(
+        `Size ${size} has its own Cost on a line with none: give the line a Cost first`,
+      );
+    }
+    // A size "given" the line's own Cost is just the line's.
+    if (own === lineCost) own = null;
+    const next = { quantity, cost: own ?? lineCost, own };
+    const seen = sizes.get(size);
+    if (seen) assertSameCost(seen, next, size);
+    sizes.set(size, { ...next, quantity: (seen?.quantity ?? 0) + quantity });
   }
   return sizes;
 }
 
-function parseLines(raw: unknown): { line: ArrivalLine; sizes: Map<string, number> }[] {
+function parseLines(
+  raw: unknown,
+): { line: ArrivalLine; cost: number | null; sizes: Map<string, ReceivedSize> }[] {
   if (!Array.isArray(raw) || raw.length === 0) {
     throw new ArrivalError("No lines to save");
   }
 
   return raw.map((line) => {
-    const sizes = parseSizes(line?.sizes);
+    const cost = parseCost(line?.cost);
+    const sizes = parseSizes(line?.sizes, cost);
     if (sizes.size === 0) {
       throw new ArrivalError("Each line needs at least one size");
     }
@@ -63,14 +99,14 @@ function parseLines(raw: unknown): { line: ArrivalLine; sizes: Map<string, numbe
       if (typeof line.modelId !== "string" || !line.modelId || !color) {
         throw new ArrivalError("A new colour needs a model and a colour name");
       }
-      return { line: { ...line, color } as ArrivalLine, sizes };
+      return { line: { ...line, color } as ArrivalLine, cost, sizes };
     }
 
     if (line?.mode === "existing") {
       if (typeof line.shoeId !== "string" || !line.shoeId) {
         throw new ArrivalError("An existing colour line needs its shoeId");
       }
-      return { line: line as ArrivalLine, sizes };
+      return { line: line as ArrivalLine, cost, sizes };
     }
 
     throw new ArrivalError("Each line must be a new or an existing colour");
@@ -169,15 +205,17 @@ export async function saveArrival(
         ? entry.line.modelId
         : shoeById.get(entry.line.shoeId)!.modelId;
     const model = modelById.get(modelId)!;
-    const sizes = new Map<string, number>();
-    for (const [raw, quantity] of entry.sizes) {
+    const sizes = new Map<string, ReceivedSize>();
+    for (const [raw, received] of entry.sizes) {
       const size = parseSize(model.sizeScale, raw);
       if (!size) {
         throw new ArrivalError(
           `${raw} is not a size on ${model.modelName}'s scale (${SIZE_SCALE_LABELS[model.sizeScale]})`,
         );
       }
-      sizes.set(size, (sizes.get(size) ?? 0) + quantity);
+      const seen = sizes.get(size);
+      if (seen) assertSameCost(seen, received, size);
+      sizes.set(size, { ...received, quantity: (seen?.quantity ?? 0) + received.quantity });
     }
     entry.sizes = sizes;
   }
@@ -196,11 +234,14 @@ export async function saveArrival(
 
   // One entry per Product the arrivage lands on, however many lines named it:
   // a colour staged twice is one Product receiving the sum.
-  const received = new Map<string, Map<string, number>>();
+  const received = new Map<string, Map<string, ReceivedSize>>();
+  // The colour's Cost from its line(s): the last Cost paid, written to the
+  // catalog. A colour only on blank lines has none here and keeps its own.
+  const lineCostByShoe = new Map<string, number>();
   const shoeInserts: { id: string; modelId: string; color: string }[] = [];
   const created: CreatedColour[] = [];
 
-  for (const { line, sizes } of parsed) {
+  for (const { line, cost, sizes } of parsed) {
     let shoeId: string;
     if (line.mode === "existing") {
       shoeId = line.shoeId;
@@ -221,9 +262,21 @@ export async function saveArrival(
       }
     }
 
-    const total = received.get(shoeId) ?? new Map<string, number>();
-    for (const [size, quantity] of sizes) {
-      total.set(size, (total.get(size) ?? 0) + quantity);
+    if (cost !== null) {
+      const known = lineCostByShoe.get(shoeId);
+      if (known !== undefined && known !== cost) {
+        throw new ArrivalError(
+          `${line.mode === "new" ? line.color : "One colour"} was given two different Costs on this arrivage`,
+        );
+      }
+      lineCostByShoe.set(shoeId, cost);
+    }
+
+    const total = received.get(shoeId) ?? new Map<string, ReceivedSize>();
+    for (const [size, piece] of sizes) {
+      const seen = total.get(size);
+      if (seen) assertSameCost(seen, piece, size);
+      total.set(size, { ...piece, quantity: (seen?.quantity ?? 0) + piece.quantity });
     }
     received.set(shoeId, total);
   }
@@ -249,17 +302,21 @@ export async function saveArrival(
   // as everything else, so the Movement Ledger records them.
   const inventoryInserts: { id: string; shoeId: string; size: string; quantity: 0 }[] = [];
   const movementItems: { inventoryId: string; quantity: number; created?: true }[] = [];
+  const costByInventoryId = new Map<string, ReceivedSize>();
 
   for (const [shoeId, sizes] of received) {
-    for (const [size, quantity] of sizes) {
-      const existingId = inventoryIdBySize.get(`${shoeId}|${size}`);
-      if (existingId) {
-        movementItems.push({ inventoryId: existingId, quantity });
+    for (const [size, piece] of sizes) {
+      const { quantity } = piece;
+      let inventoryId = inventoryIdBySize.get(`${shoeId}|${size}`);
+      if (inventoryId) {
+        movementItems.push({ inventoryId, quantity });
       } else {
-        const inventoryId = crypto.randomUUID();
+        inventoryId = crypto.randomUUID();
         inventoryInserts.push({ id: inventoryId, shoeId, size, quantity: 0 });
+        inventoryIdBySize.set(`${shoeId}|${size}`, inventoryId);
         movementItems.push({ inventoryId, quantity, created: true });
       }
+      costByInventoryId.set(inventoryId, piece);
     }
   }
 
@@ -318,8 +375,53 @@ export async function saveArrival(
       arrivalId,
       shoeInventoryId: item.inventoryId,
       quantity: item.quantity,
+      cost: costByInventoryId.get(item.inventoryId)!.cost,
     })),
   );
 
+  await writeLastCostPaid(
+    Array.from(lineCostByShoe, ([shoeId, cost]) => ({
+      shoeId,
+      cost,
+      // Only sizes that came on a costed line: a blank line writes nothing.
+      sizes: Array.from(received.get(shoeId)!)
+        .filter(([, piece]) => piece.cost !== null)
+        .map(([size, piece]) => ({
+          inventoryId: inventoryIdBySize.get(`${shoeId}|${size}`)!,
+          own: piece.own,
+        })),
+    })),
+    exec,
+  );
+
   return { arrivalId, created };
+}
+
+/** One colour's costed Arrivage line, as the catalog takes it. */
+export type CostedLine = {
+  shoeId: string;
+  /** The line's Cost: the colour's last Cost paid. */
+  cost: number;
+  /** Every size the line received, with the Cost it was given apart from the line's. */
+  sizes: { inventoryId: string; own: number | null }[];
+};
+
+/**
+ * Makes a costed line the catalog's last Cost paid (ADR-0017): the line's Cost
+ * becomes the colour's, and each size it received takes its own Cost, or loses
+ * the one it had so the colour's applies. Sizes the line didn't receive keep
+ * theirs. A blank line never gets here: it writes nothing.
+ */
+export async function writeLastCostPaid(lines: CostedLine[], exec: Executor): Promise<void> {
+  const e = exec as typeof db;
+  for (const line of lines) {
+    await e.update(shoes).set({ cost: line.cost }).where(eq(shoes.id, line.shoeId));
+    const byOwn = new Map<number | null, string[]>();
+    for (const size of line.sizes) {
+      byOwn.set(size.own, [...(byOwn.get(size.own) ?? []), size.inventoryId]);
+    }
+    for (const [own, ids] of byOwn) {
+      await e.update(shoeInventory).set({ cost: own }).where(inArray(shoeInventory.id, ids));
+    }
+  }
 }

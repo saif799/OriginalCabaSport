@@ -11,6 +11,8 @@
  * page takes an edit here — and tying it wrongly opens it to the wrong person.
  */
 
+import type { Actor } from "./actor";
+
 /**
  * The pages an Employee can be given, in sidebar order — which is also the
  * order that decides where one lands. Settings and Analytics are absent on
@@ -45,6 +47,18 @@ export const OWNER_PIN_ACCESS: readonly PageKey[] = ["till"];
 
 /** What a new Employee starts with: the Till alone, so adding a seller is one step. */
 export const NEW_EMPLOYEE_ACCESS: readonly GrantablePage[] = ["till"];
+
+/**
+ * The pages that show Cost (ADR-0017, the #34 note on ADR-0015). Whoever holds
+ * one sees Cost there and in the Till's lookup; nobody else sees it anywhere.
+ */
+export const COST_PAGES: readonly PageKey[] = ["products", "add-stock", "arrivals"];
+
+/** Whether a Session may see Cost: the Owner signed in either way, or one holding a Cost page. */
+export function canSeeCost(session: { actor: Actor; access: Access }): boolean {
+  if (session.actor.kind === "owner") return true;
+  return canOpen(session.access, COST_PAGES);
+}
 
 export const LOGIN_PATH = "/admin/login";
 export const NOT_ALLOWED_PATH = "/admin/not-allowed";
@@ -87,6 +101,7 @@ const API_PAGES: Record<string, Partial<Record<string, PageKey[]>>> = {
   "/api/admin/settings/whatsapp-message": { GET: ["orders"], PUT: ["orders"] },
   "/api/arrivals": { POST: ["add-stock"] },
   "/api/arrivals/*": { GET: ["arrivals"] },
+  "/api/arrivals/*/costs": { PATCH: ["arrivals"] },
   "/api/borrowers": { GET: ["home", "rebalance"], POST: ["borrowers"] },
   "/api/borrowers/*": { PATCH: ["borrowers"], DELETE: ["borrowers"] },
   // The Till's "Select or add customer" picker and the Customers page share

@@ -1,4 +1,5 @@
 import { db, txClient, type Executor } from "@/lib/db";
+import { costsOf } from "@/lib/catalog/cost";
 import { LendedShoes, orderItems, ordersTable, shoeInventory } from "@/lib/schema";
 import { MovementRefused, applyMovement } from "@/lib/stock/movement";
 import type { Actor } from "@/lib/auth/actor";
@@ -281,11 +282,17 @@ export async function placeParcel(
       borrowerId: borrowerId ?? null,
     });
 
+    // Each line freezes the catalog Cost as it stands now: its Sold Cost.
+    const costs = await costsOf(
+      items.map((item) => item.inventoryId),
+      exec,
+    );
     await e.insert(orderItems).values(
       items.map((item) => ({
         orderId: tracking,
         shoeInventoryId: item.inventoryId,
         quantity: item.quantity,
+        soldCost: costs.get(item.inventoryId) ?? null,
       })),
     );
 

@@ -1,4 +1,5 @@
 import { requireAdmin } from "@/lib/auth/guard";
+import { isValidCost } from "@/lib/helpers";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { shoeModels } from "@/lib/schema";
@@ -30,18 +31,26 @@ export async function PATCH(request: Request, { params }: Params) {
   const { modelId } = await params;
   try {
     const body = await request.json();
-    const { basePrice, compareAtPrice, modelName, archived } = body;
+    const { basePrice, compareAtPrice, modelName, archived, cost } = body;
 
     if (
       basePrice === undefined &&
       compareAtPrice === undefined &&
       modelName === undefined &&
       archived === undefined &&
+      cost === undefined &&
       body.kind === undefined &&
       body.sizeScale === undefined &&
       body.websiteVisibility === undefined
     ) {
       return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
+    }
+
+    if (cost !== undefined && !isValidCost(cost)) {
+      return NextResponse.json(
+        { error: "A Cost must be a whole number of DZD above zero" },
+        { status: 400 },
+      );
     }
 
     const websiteVisibility =
@@ -109,6 +118,7 @@ export async function PATCH(request: Request, { params }: Params) {
           : {}),
         ...(nextName !== undefined ? { modelName: nextName } : {}),
         ...(archived !== undefined ? { archived: Boolean(archived) } : {}),
+        ...(cost !== undefined ? { cost } : {}),
         ...(kind !== undefined ? { kind } : {}),
         ...(sizeScale !== undefined ? { sizeScale } : {}),
         ...(websiteVisibility !== undefined ? { websiteVisibility } : {}),
