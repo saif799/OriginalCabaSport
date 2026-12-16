@@ -1,5 +1,5 @@
 import { requireAdminPage } from "@/lib/auth/guard";
-import { canOpen, pagesForPath } from "@/lib/auth/pages";
+import { canOpen, pagesForApi, pagesForPath } from "@/lib/auth/pages";
 import { listArrivals } from "@/lib/arrivals/costs";
 import { ArrivalsList } from "./ArrivalsList";
 import AdminPage from "@/components/admin/AdminPage";
@@ -17,6 +17,8 @@ export default async function ArrivalsPage() {
       <ArrivalsList
         arrivals={rows}
         canPrintLabels={canOpen(session.access, pagesForPath("/admin/till/labels"))}
+        canAddLines={canOpen(session.access, pagesForPath("/admin/add-shoes"))}
+        canDelete={canOpen(session.access, pagesForApi("/api/arrivals/any", "DELETE"))}
       />
     </AdminPage>
   );

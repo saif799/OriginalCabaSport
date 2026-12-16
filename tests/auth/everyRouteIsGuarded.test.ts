@@ -58,6 +58,7 @@ describe("API routes", () => {
       .map((r) => `${r.method} ${r.url}`)
       .sort();
     expect(ownerOnly).toEqual([
+      "DELETE /api/arrivals/sample",
       "DELETE /api/notifier/sample",
       "GET /api/admin/collections",
       "GET /api/admin/products/sample",

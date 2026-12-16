@@ -1,6 +1,6 @@
 # Plan — Arrivage corrections & product model reorganisation
 
-Status: **draft, awaiting approval**. Produced by a grilling session; every decision below
+Status: **Part A superseded by [ADR-0018](../adr/0018-an-arrivage-can-be-corrected.md)** (no void, no frozen state). Part B: draft, awaiting approval. Produced by a grilling session; every decision below
 was chosen explicitly, not inferred. No code written yet.
 
 Two independent features:

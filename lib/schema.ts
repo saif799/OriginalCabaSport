@@ -275,9 +275,10 @@ export const arrivals = pgTable("arrivals", {
     .defaultNow(),
 });
 
-// One line per variant received in an arrivage. `quantity` is an immutable
-// snapshot of how many pairs of that variant arrived in THIS shipment, so the
-// history stays accurate even as live shoeInventory.quantity changes later.
+// One line per size received in an arrivage. `quantity` is how many pieces of
+// that size arrived in THIS shipment, kept apart from live
+// shoeInventory.quantity; it changes only when the arrivage is corrected
+// (ADR-0018), and stock moves by the same difference.
 export const arrivalItems = pgTable("arrival_items", {
   id: uuid().primaryKey().defaultRandom(),
   arrivalId: uuid("arrival_id")

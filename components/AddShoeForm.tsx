@@ -4,6 +4,7 @@ import type React from "react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   AlertCircle,
@@ -222,7 +223,13 @@ const EMPTY_NEW_MODEL: NewModel = {
   websiteVisibility: DEFAULT_WEBSITE_VISIBILITY.shoes,
 };
 
-export default function AddShoeForm() {
+/** An arrivage already saved, which this form adds lines to (ADR-0018). */
+export type AppendTo = { id: string; name: string };
+
+export default function AddShoeForm({ appendTo }: { appendTo?: AppendTo } = {}) {
+  const router = useRouter();
+  // Adding to a saved arrivage keeps its own draft, apart from a new one's.
+  const draftKey = appendTo ? `${DRAFT_KEY}:${appendTo.id}` : DRAFT_KEY;
   const [models, setModels] = useState<Model[]>([]);
   const [modelsState, setModelsState] = useState<
     "loading" | "ready" | "failed"
@@ -332,7 +339,7 @@ export default function AddShoeForm() {
   // localStorage, and rendering it straight away would mismatch on hydration.
   useEffect(() => {
     try {
-      const draft = parseDraft(window.localStorage.getItem(DRAFT_KEY));
+      const draft = parseDraft(window.localStorage.getItem(draftKey));
       if (draft && (draft.cart.length > 0 || draft.reference || draft.note)) {
         setCart(draft.cart);
         setReference(draft.reference);
@@ -349,17 +356,17 @@ export default function AddShoeForm() {
     if (!draftRestored) return;
     try {
       if (cart.length === 0 && !reference && !note) {
-        window.localStorage.removeItem(DRAFT_KEY);
+        window.localStorage.removeItem(draftKey);
       } else {
         window.localStorage.setItem(
-          DRAFT_KEY,
+          draftKey,
           JSON.stringify({ cart, reference, note, savedAt: Date.now() }),
         );
       }
     } catch {
       // Same as above — losing the autosave must not break entry.
     }
-  }, [draftRestored, cart, reference, note]);
+  }, [draftRestored, draftKey, cart, reference, note]);
 
   const colours = useMemo(
     () =>
@@ -929,11 +936,15 @@ export default function AddShoeForm() {
       const res = await fetch("/api/arrivals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          reference: reference.trim() || undefined,
-          note: note.trim() || undefined,
-          lines,
-        }),
+        body: JSON.stringify(
+          appendTo
+            ? { arrivalId: appendTo.id, lines }
+            : {
+                reference: reference.trim() || undefined,
+                note: note.trim() || undefined,
+                lines,
+              },
+        ),
       });
       const data = await res.json().catch(() => ({}));
 
@@ -941,6 +952,21 @@ export default function AddShoeForm() {
         const message = data?.error || `The server refused it (${res.status}).`;
         setSaveError(message);
         toast.error("Arrivage not saved");
+        return;
+      }
+
+      if (appendTo) {
+        // Back to the arrivage, which now lists the new lines.
+        setCart([]);
+        setRestoredDraft(null);
+        try {
+          window.localStorage.removeItem(draftKey);
+        } catch {
+          // Blocked storage: nothing to clear.
+        }
+        toast.success(`${plural(totalPieces, "piece")} added to ${appendTo.name}`);
+        router.push("/admin/arrivals");
+        router.refresh();
         return;
       }
 
@@ -1034,6 +1060,21 @@ export default function AddShoeForm() {
 
   return (
     <div className="w-full">
+      {appendTo && (
+        <div
+          role="status"
+          className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
+        >
+          <Plus className="h-4 w-4 shrink-0" />
+          <p className="min-w-48 flex-1 text-pretty">
+            Adding to <span className="font-medium">{appendTo.name}</span>: the
+            lines you save join that arrivage.
+          </p>
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/admin/arrivals">Back to Arrivages</Link>
+          </Button>
+        </div>
+      )}
       {restoredDraft && (
         <div
           role="status"
@@ -1809,6 +1850,7 @@ export default function AddShoeForm() {
             </span>
           </div>
 
+          {!appendTo && (
           <div className="space-y-2">
             <div className="space-y-1.5">
               <Label htmlFor="arrivage-reference">Reference</Label>
@@ -1829,6 +1871,7 @@ export default function AddShoeForm() {
               />
             </div>
           </div>
+          )}
 
           <div className="flex gap-2">
             <Button

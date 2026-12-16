@@ -30,6 +30,10 @@ export type MovementReason =
   // it is attributed to.
   | "echange-return"
   | "arrival"
+  // Pieces an Arrivage recorded that never came: a lowered line, a removed
+  // line or a deleted arrivage (ADR-0018). Takes them back out, floored at
+  // zero like a sale.
+  | "arrival-correction"
   | "lend"
   | "return";
 
@@ -51,9 +55,19 @@ type CorrectionItem = { inventoryId: string; newQuantity: number };
  */
 export type MovedBy = { actor: Actor | null };
 
+/** An arrivage's own movement: bringing pieces in, or taking back what it recorded wrongly. */
+type ArrivalMovement = {
+  reason: "arrival" | "arrival-correction";
+  items: ArrivalItem[];
+  /** The arrivage that brought the pairs in, or whose record is corrected. */
+  arrivalId?: string;
+  /** What was corrected, for the ledger: the arrivage may later be deleted. */
+  note?: string;
+};
+
 export type MovementInput = MovedBy &
   ({
-      reason: Exclude<MovementReason, "arrival">;
+      reason: Exclude<MovementReason, "arrival" | "arrival-correction">;
       items: QuantityItem[];
       borrowerId?: string;
       /** The order this movement belongs to, for the ledger and the notifier queue. */
@@ -64,12 +78,7 @@ export type MovementInput = MovedBy &
        */
       tillSaleId?: string;
     }
-  | {
-      reason: "arrival";
-      items: ArrivalItem[];
-      /** The arrivage that brought the pairs in. */
-      arrivalId?: string;
-    }
+  | ArrivalMovement
   | {
       reason: "correction";
       items: CorrectionItem[];
@@ -91,6 +100,7 @@ const DIRECTION: Record<MovementReason, "increment" | "decrement" | "none"> = {
   retour: "increment",
   "echange-return": "increment",
   arrival: "increment",
+  "arrival-correction": "decrement",
   lend: "none",
   return: "none",
 };
@@ -126,6 +136,7 @@ const FLAGS_NOTIFIER = new Set<MovementReason>([
   "retour",
   "echange-return",
   "arrival",
+  "arrival-correction",
 ]);
 
 /** The Model each size belongs to: its Kind, and its name for messages. */
@@ -180,6 +191,10 @@ async function readQuantity(exec: typeof db, inventoryId: string): Promise<numbe
     .limit(1)
     .for("update");
   return row?.quantity ?? 0;
+}
+
+function isArrivalMovement(input: MovementInput): input is MovedBy & ArrivalMovement {
+  return input.reason === "arrival" || input.reason === "arrival-correction";
 }
 
 async function runMovement(
@@ -237,10 +252,12 @@ async function runMovement(
   }
 
   const { reason, items } = input;
-  const borrowerId = input.reason === "arrival" ? undefined : input.borrowerId;
-  const orderId = input.reason === "arrival" ? undefined : input.orderId;
-  const tillSaleId = input.reason === "arrival" ? undefined : input.tillSaleId;
-  const arrivalId = input.reason === "arrival" ? input.arrivalId : undefined;
+  const onArrival = isArrivalMovement(input);
+  const borrowerId = onArrival ? undefined : input.borrowerId;
+  const orderId = onArrival ? undefined : input.orderId;
+  const tillSaleId = onArrival ? undefined : input.tillSaleId;
+  const arrivalId = onArrival ? input.arrivalId : undefined;
+  const note = (onArrival && input.note?.trim()) || null;
   const direction = DIRECTION[reason];
   const lendedSign = LENDED_SIGN[reason];
 
@@ -318,6 +335,7 @@ async function runMovement(
         orderId: orderId ?? null,
         tillSaleId: tillSaleId ?? null,
         arrivalId: arrivalId ?? null,
+        note,
       });
     }
   }

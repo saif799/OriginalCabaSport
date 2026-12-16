@@ -100,7 +100,8 @@ const API_PAGES: Record<string, Partial<Record<string, PageKey[]>>> = {
   // Under "settings" by name, but it is the Orders page's message template.
   "/api/admin/settings/whatsapp-message": { GET: ["orders"], PUT: ["orders"] },
   "/api/arrivals": { POST: ["add-stock"] },
-  "/api/arrivals/*": { GET: ["arrivals"] },
+  // Deleting an arrivage (DELETE) is on purpose absent: the Owner's alone (ADR-0018).
+  "/api/arrivals/*": { GET: ["arrivals"], PATCH: ["arrivals"] },
   "/api/arrivals/*/costs": { PATCH: ["arrivals"] },
   "/api/borrowers": { GET: ["home", "rebalance"], POST: ["borrowers"] },
   "/api/borrowers/*": { PATCH: ["borrowers"], DELETE: ["borrowers"] },

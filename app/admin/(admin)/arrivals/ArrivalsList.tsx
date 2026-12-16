@@ -3,7 +3,7 @@
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronRight, Pencil, Tags } from "lucide-react";
+import { ChevronDown, ChevronRight, ListChecks, Pencil, Tags } from "lucide-react";
 
 import {
   Table,
@@ -19,6 +19,7 @@ import { historyHref } from "@/app/admin/(admin)/history/params";
 import { formatDA } from "@/lib/format";
 import type { ArrivalCostLine } from "@/lib/arrivals/costs";
 import { ArrivalCostEditor } from "./ArrivalCostEditor";
+import { ArrivalEditor } from "./ArrivalEditor";
 
 export type ArrivalSummary = {
   id: string;
@@ -64,15 +65,22 @@ function formatDateTime(value: string | Date) {
 export function ArrivalsList({
   arrivals,
   canPrintLabels,
+  canDelete,
+  canAddLines,
 }: {
   arrivals: ArrivalSummary[];
   /** Holds the Till too, so the Labels page will open for them. */
   canPrintLabels: boolean;
+  /** The Owner's password Session: deleting an arrivage is theirs alone. */
+  canDelete: boolean;
+  /** Holds Add Stock too, where lines are added to an arrivage. */
+  canAddLines: boolean;
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [details, setDetails] = useState<Record<string, ArrivalDetail>>({});
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [correctingId, setCorrectingId] = useState<string | null>(null);
   const router = useRouter();
 
   const load = async (id: string) => {
@@ -184,10 +192,35 @@ export function ArrivalsList({
                         <div className="p-4 text-sm text-muted-foreground">
                           Loading…
                         </div>
-                      ) : detail && detail.items.length > 0 ? (
+                      ) : detail && correctingId === a.id ? (
+                        <div className="p-3">
+                          <ArrivalEditor
+                            key={detail.items.map((i) => `${i.id}=${i.received}`).join()}
+                            arrivalId={a.id}
+                            reference={detail.reference}
+                            note={detail.note}
+                            lines={detail.items}
+                            canDelete={canDelete}
+                            canAddLines={canAddLines}
+                            onChanged={() => load(a.id)}
+                            onDone={() => setCorrectingId(null)}
+                          />
+                        </div>
+                      ) : detail ? (
                         <div className="space-y-2 p-3">
                           <div className="flex justify-end gap-2">
-                            {editingId !== a.id && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setEditingId(null);
+                                setCorrectingId(a.id);
+                              }}
+                            >
+                              <ListChecks className="size-4" />
+                              Edit
+                            </Button>
+                            {editingId !== a.id && detail.items.length > 0 && (
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -197,7 +230,7 @@ export function ArrivalsList({
                                 Correct costs
                               </Button>
                             )}
-                            {canPrintLabels && (
+                            {canPrintLabels && detail.items.length > 0 && (
                               <Button variant="outline" size="sm" asChild>
                                 <Link href={`/admin/till/labels?arrival=${a.id}`}>
                                   <Tags className="size-4" />
@@ -218,6 +251,11 @@ export function ArrivalsList({
                               }}
                             />
                           )}
+                          {detail.items.length === 0 ? (
+                            <div className="p-2 text-sm text-muted-foreground">
+                              No items in this arrivage.
+                            </div>
+                          ) : (
                           <Table>
                             <TableHeader>
                               <TableRow>
@@ -272,6 +310,7 @@ export function ArrivalsList({
                               ))}
                             </TableBody>
                           </Table>
+                          )}
                         </div>
                       ) : (
                         <div className="p-4 text-sm text-muted-foreground">

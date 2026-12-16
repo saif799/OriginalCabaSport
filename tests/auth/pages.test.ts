@@ -174,6 +174,15 @@ describe("pagesForApi", () => {
   });
 });
 
+describe("correcting an arrivage", () => {
+  it("opens to the Arrivages page; deleting one is the Owner's alone", () => {
+    expect(pagesForApi("/api/arrivals/abc", "PATCH")).toEqual(["arrivals"]);
+    expect(pagesForApi("/api/arrivals/abc", "DELETE")).toEqual([]);
+    expect(canOpen(["arrivals"], pagesForApi("/api/arrivals/abc", "DELETE"))).toBe(false);
+    expect(canOpen("all", pagesForApi("/api/arrivals/abc", "DELETE"))).toBe(true);
+  });
+});
+
 describe("canOpen", () => {
   it("opens everything to the Owner's password", () => {
     expect(canOpen("all", [])).toBe(true);

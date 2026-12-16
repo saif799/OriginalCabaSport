@@ -2,7 +2,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/guard";
 import { txClient } from "@/lib/db";
 import { correctArrivalCosts } from "@/lib/arrivals/costs";
-import { ArrivalError } from "@/lib/arrivals/saveArrival";
+import { ArrivalError, ArrivalNotFound } from "@/lib/arrivals/saveArrival";
 
 /**
  * Corrects an arrivage's costs (ADR-0017). On a colour's latest arrivage the
@@ -29,6 +29,9 @@ export async function PATCH(
     revalidatePath("/admin/products");
     return Response.json({ success: true });
   } catch (error) {
+    if (error instanceof ArrivalNotFound) {
+      return Response.json({ error: error.message }, { status: 404 });
+    }
     if (error instanceof ArrivalError) {
       return Response.json({ error: error.message }, { status: 400 });
     }

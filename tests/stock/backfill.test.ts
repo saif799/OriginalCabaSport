@@ -323,6 +323,20 @@ describe("reconstructMovements", () => {
       expect(told(rows)).toMatchObject([{ reason: "sale", orderId: null, at: "2026-10-08T11:00:00.000Z" }]);
     });
 
+    it("still rebuilds a pre-ledger arrivage that was only corrected live (ADR-0018)", () => {
+      const arrivedAt = new Date("2026-06-01T09:00:00Z");
+      const rows = reconstructMovements({
+        ...NOTHING,
+        live: [
+          liveRow({ reason: "arrival-correction", arrivalId: "a-old", note: "Arrivage x: size 38 received 5 → 3" }),
+          liveRow({ reason: "arrival", arrivalId: "a-old", note: "Arrivage x: size 39 received 1 → 2" }),
+        ],
+        arrivalItems: [{ arrivalId: "a-old", inventoryId: "s38", quantity: 3, arrivedAt }],
+      });
+
+      expect(rows).toMatchObject([{ reason: "arrival", arrivalId: "a-old", delta: 3 }]);
+    });
+
     it("never matches a live row that carries a Till Sale id to a pre-till sale", () => {
       // A live Till Sale row sits within a moment of a pre-till sale of the
       // same size, but it belongs to its own sale: the pre-till one is still

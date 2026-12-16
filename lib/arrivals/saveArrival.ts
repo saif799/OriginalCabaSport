@@ -15,9 +15,15 @@ import { and, eq, inArray, or } from "drizzle-orm";
 import { cleanColorName, colorKey } from "./colorKey";
 import type { ArrivalLine, CreatedColour } from "./form";
 import { findMalformedModelIds, findUnknownModelIds } from "./validate";
+import { supersededColours } from "./latest";
 
 /** Straight off the request body: validated here, not by the caller. */
 export type ArrivalInput = {
+  /**
+   * Add the lines to this arrivage instead of recording a new one (ADR-0018):
+   * its reference and note stay as they are.
+   */
+  arrivalId?: unknown;
   reference?: unknown;
   note?: unknown;
   lines: unknown;
@@ -28,7 +34,22 @@ export type ArrivalResult = { arrivalId: string; created: CreatedColour[] };
 /** The payload is wrong in a way the owner can fix; the message says how. */
 export class ArrivalError extends Error {}
 
-function optionalText(raw: unknown): string | null {
+/** The arrivage named does not exist (any more). */
+export class ArrivalNotFound extends ArrivalError {
+  constructor() {
+    super("This arrivage no longer exists");
+  }
+}
+
+/** An arrivage id as Postgres will take it: anything else names no arrivage. */
+export function isArrivalId(raw: unknown): raw is string {
+  return (
+    typeof raw === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw)
+  );
+}
+
+export function optionalText(raw: unknown): string | null {
   return (typeof raw === "string" && raw.trim()) || null;
 }
 
@@ -117,7 +138,8 @@ function parseLines(
  * Saves one arrivage: resolves every line to the Product it lands on, creates
  * the colours and sizes that do not exist yet, and brings every piece in as an
  * `arrival` Stock Movement. Every size is checked against its Model's Size
- * Scale.
+ * Scale. With `arrivalId` the lines are added to that arrivage instead
+ * (ADR-0018): a size already on it takes the pieces on its own line.
  *
  * Runs entirely on `exec`, reads included, so the caller decides the
  * transaction — `POST /api/arrivals` passes a `txClient()` transaction, and
@@ -132,6 +154,22 @@ export async function saveArrival(
 ): Promise<ArrivalResult> {
   const e = exec as typeof db;
   const parsed = parseLines(input.lines);
+
+  // Appending to an arrivage that already exists: held until the end, so it
+  // cannot be deleted under this save.
+  let appendTo: { id: string; createdAt: Date } | null = null;
+  if (input.arrivalId !== undefined && input.arrivalId !== null) {
+    const [found] =
+      isArrivalId(input.arrivalId)
+        ? await e
+            .select({ id: arrivals.id, createdAt: arrivals.createdAt })
+            .from(arrivals)
+            .where(eq(arrivals.id, input.arrivalId))
+            .for("update")
+        : [];
+    if (!found) throw new ArrivalNotFound();
+    appendTo = found;
+  }
 
   // Guard before writing: a bad modelId is otherwise only caught by Postgres
   // mid-insert, which rolls the whole arrivage back behind a generic 500. Both
@@ -320,7 +358,38 @@ export async function saveArrival(
     }
   }
 
-  const arrivalId = crypto.randomUUID();
+  const arrivalId = appendTo?.id ?? crypto.randomUUID();
+
+  // A size already on the arrivage being appended to takes the new pieces on
+  // its own line, at the Cost that line carries: one size, one Arrivage Cost.
+  const linesOnArrival = new Map<string, { id: string; quantity: number; cost: number | null }>();
+  if (appendTo) {
+    const knownIds = movementItems.filter((i) => !i.created).map((i) => i.inventoryId);
+    const rows = knownIds.length
+      ? await e
+          .select({
+            id: arrivalItems.id,
+            inventoryId: arrivalItems.shoeInventoryId,
+            quantity: arrivalItems.quantity,
+            cost: arrivalItems.cost,
+            size: shoeInventory.size,
+          })
+          .from(arrivalItems)
+          .innerJoin(shoeInventory, eq(arrivalItems.shoeInventoryId, shoeInventory.id))
+          .where(
+            and(
+              eq(arrivalItems.arrivalId, appendTo.id),
+              inArray(arrivalItems.shoeInventoryId, knownIds),
+            ),
+          )
+      : [];
+    for (const row of rows) {
+      if (linesOnArrival.has(row.inventoryId)) continue;
+      const piece = costByInventoryId.get(row.inventoryId)!;
+      assertSameCost({ ...piece, cost: row.cost }, piece, row.size);
+      linesOnArrival.set(row.inventoryId, row);
+    }
+  }
 
   // Order matters: parents (arrival, shoes, inventory) before children
   // (arrival_items). All ids are pre-generated so children can reference
@@ -328,11 +397,13 @@ export async function saveArrival(
   // ledger row and the restock notifier flag land with the stock change. A
   // size this arrivage created is marked `created`: recorded, but never
   // flagged as a restock.
-  await e.insert(arrivals).values({
-    id: arrivalId,
-    reference: optionalText(input.reference),
-    note: optionalText(input.note),
-  });
+  if (!appendTo) {
+    await e.insert(arrivals).values({
+      id: arrivalId,
+      reference: optionalText(input.reference),
+      note: optionalText(input.note),
+    });
+  }
   if (shoeInserts.length) {
     // A new colour gets its Product Code here, with its row, and keeps it.
     const codes = await drawProductCodes(shoeInserts.length, exec);
@@ -370,17 +441,37 @@ export async function saveArrival(
     exec,
   );
 
-  await e.insert(arrivalItems).values(
-    movementItems.map((item) => ({
-      arrivalId,
-      shoeInventoryId: item.inventoryId,
-      quantity: item.quantity,
-      cost: costByInventoryId.get(item.inventoryId)!.cost,
-    })),
-  );
+  for (const item of movementItems) {
+    const line = linesOnArrival.get(item.inventoryId);
+    if (line) {
+      await e
+        .update(arrivalItems)
+        .set({ quantity: line.quantity + item.quantity })
+        .where(eq(arrivalItems.id, line.id));
+    }
+  }
+  const newItems = movementItems.filter((item) => !linesOnArrival.has(item.inventoryId));
+  if (newItems.length) {
+    await e.insert(arrivalItems).values(
+      newItems.map((item) => ({
+        arrivalId,
+        shoeInventoryId: item.inventoryId,
+        quantity: item.quantity,
+        cost: costByInventoryId.get(item.inventoryId)!.cost,
+      })),
+    );
+  }
+
+  // Appended to an older arrivage, a colour a later one has since received
+  // keeps that later Cost: only the last Cost paid is the catalog's.
+  const superseded = appendTo
+    ? await supersededColours(appendTo.createdAt, Array.from(lineCostByShoe.keys()), exec)
+    : new Set<string>();
 
   await writeLastCostPaid(
-    Array.from(lineCostByShoe, ([shoeId, cost]) => ({
+    Array.from(lineCostByShoe)
+      .filter(([shoeId]) => !superseded.has(shoeId))
+      .map(([shoeId, cost]) => ({
       shoeId,
       cost,
       // Only sizes that came on a costed line: a blank line writes nothing.

@@ -4,7 +4,7 @@ import type { MovementReason } from "./movement";
 export type LedgerReason = MovementReason | "correction";
 
 /**
- * How the stock history groups the nine reasons for a reader: by what happened
+ * How the stock history groups the ten reasons for a reader: by what happened
  * to the pairs, not by which code path moved them. One family is one colour on
  * the page and one chip in its filter.
  *
@@ -26,6 +26,7 @@ export type EventFamily = (typeof EVENT_FAMILIES)[number];
 
 const FAMILY_OF: Record<LedgerReason, EventFamily> = {
   arrival: "arrived",
+  "arrival-correction": "correction",
   sale: "sold",
   "borrower-sale": "sold",
   cancel: "cancel",
@@ -133,6 +134,8 @@ export function eventSubLabel(
       return "Retour";
     case "echange-return":
       return "Échange";
+    case "arrival-correction":
+      return "Arrivage";
     default:
       return null;
   }

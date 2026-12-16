@@ -1,8 +1,9 @@
 import { db, type Executor } from "@/lib/db";
 import { arrivalItems, arrivals, shoeInventory, shoeModels, shoes } from "@/lib/schema";
 import { compareSizes } from "@/lib/catalog/kinds";
-import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
-import { ArrivalError, parseCost, writeLastCostPaid } from "./saveArrival";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { ArrivalNotFound, ArrivalError, parseCost, writeLastCostPaid } from "./saveArrival";
+import { supersededColours } from "./latest";
 
 /**
  * An Arrivage's costs after it was saved (ADR-0017): its Total Cost, the costs
@@ -129,7 +130,7 @@ export async function correctArrivalCosts(
     .select({ id: arrivals.id, createdAt: arrivals.createdAt })
     .from(arrivals)
     .where(eq(arrivals.id, arrivalId));
-  if (!arrival) throw new ArrivalError("This arrivage no longer exists");
+  if (!arrival) throw new ArrivalNotFound();
 
   const onArrival = await getArrivalCosts(arrivalId, exec);
   const byShoe = new Map(onArrival.map((line) => [line.shoeId, line]));
@@ -172,21 +173,11 @@ export async function correctArrivalCosts(
   if (costed.length === 0) return;
 
   // A colour whose latest arrivage this is: no later arrivage received any of its sizes.
-  const later = await e
-    .selectDistinct({ shoeId: shoeInventory.shoeId })
-    .from(arrivalItems)
-    .innerJoin(arrivals, eq(arrivalItems.arrivalId, arrivals.id))
-    .innerJoin(shoeInventory, eq(arrivalItems.shoeInventoryId, shoeInventory.id))
-    .where(
-      and(
-        gt(arrivals.createdAt, arrival.createdAt),
-        inArray(
-          shoeInventory.shoeId,
-          costed.map((p) => p.known.shoeId),
-        ),
-      ),
-    );
-  const superseded = new Set(later.map((row) => row.shoeId));
+  const superseded = await supersededColours(
+    arrival.createdAt,
+    costed.map((p) => p.known.shoeId),
+    exec,
+  );
 
   await writeLastCostPaid(
     costed

@@ -46,6 +46,8 @@ export type BackfillSources = {
     /** Set on a Till Sale's rows: those are linked, never matched by time. */
     tillSaleId?: string | null;
     arrivalId: string | null;
+    /** Set on an Arrivage Correction's rows (ADR-0018), never on the save itself. */
+    note?: string | null;
     lendedDelta: number;
     occurredAt: Date;
   }[];
@@ -155,7 +157,11 @@ export function reconstructMovements(sources: BackfillSources): ReconstructedMov
   for (const row of sources.live) {
     if (row.orderId && SALE_REASONS.has(row.reason)) liveSales.add(row.orderId);
     if (row.orderId && REVERSAL_REASONS.has(row.reason)) liveReversals.add(row.orderId);
-    if (row.arrivalId) liveArrivals.add(row.arrivalId);
+    // Only the save itself makes an arrivage the ledger's: a correction of an
+    // older one (ADR-0018) is live too, but the receipt still needs rebuilding.
+    if (row.arrivalId && row.reason === "arrival" && !row.note) {
+      liveArrivals.add(row.arrivalId);
+    }
     if (!firstLive || row.occurredAt < firstLive) firstLive = row.occurredAt;
   }
 
@@ -361,6 +367,7 @@ async function loadSources(e: typeof db): Promise<BackfillSources> {
         orderId: stockMovements.orderId,
         tillSaleId: stockMovements.tillSaleId,
         arrivalId: stockMovements.arrivalId,
+        note: stockMovements.note,
         lendedDelta: stockMovements.lendedDelta,
         occurredAt: stockMovements.occurredAt,
       })
